@@ -1083,8 +1083,10 @@
             saveHistoryState();
             renderThumbnails();
             renderActiveSlide();
-            toggleBackstage(false);
-            showToast('Loaded presentation template', 'success');
+            if(!force){
+                toggleBackstage(false);
+                showToast('Loaded presentation template', 'success');
+            }
         }
 
         // Factory Object Helpers
