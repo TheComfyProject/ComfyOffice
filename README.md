@@ -19,8 +19,6 @@ No install. No account. No server. Works offline.
 | Documents with TOC, footnotes, and read-aloud | Spreadsheets with a real formula engine and `.xlsx` I/O | Presentations with themes, transitions, and `.pptx` export |
 | [Open](https://thecomfyproject.github.io/ComfyOffice/ComfyOffice-Notes.html) | [Open](https://thecomfyproject.github.io/ComfyOffice/ComfyOffice-Grids.html) | [Open](https://thecomfyproject.github.io/ComfyOffice/ComfyOffice-Slides.html) |
 
-![ComfyOffice Notes](docs/screenshots/notes.png)
-
 </div>
 
 ## ✨ Highlights
