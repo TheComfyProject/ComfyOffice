@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ComfyOffice</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: #111827; color: #f3f4f6; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem 1rem; }
+  h1 { font-size: 2.5rem; font-weight: 300; margin-bottom: .5rem; }
+  .version { color: #9ca3af; margin-bottom: 2.5rem; }
+  .apps { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
+  .app { display: block; width: 220px; padding: 1.5rem; border-radius: 12px; text-decoration: none; color: #fff; transition: transform .15s, filter .15s; }
+  .app:hover { transform: translateY(-3px); filter: brightness(1.1); }
+  .app h2 { font-size: 1.25rem; margin-bottom: .5rem; }
+  .app p { font-size: .875rem; opacity: .85; line-height: 1.5; }
+  .slides { background: #c43e1c; }
+  .grids { background: #004b1c; }
+  .notes { background: #185abd; }
+  .note { margin-top: 2.5rem; color: #9ca3af; font-size: .875rem; text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <h1>ComfyOffice</h1>
+  <p class="version">Version 1.0-public</p>
+  <div class="apps">
+    <a class="app slides" href="ComfyOffice-Slides.html">
+      <h2>Slides</h2>
+      <p>プレゼンテーション作成。.pptx書き出し対応。</p>
+    </a>
+    <a class="app grids" href="ComfyOffice-Grids.html">
+      <h2>Grids</h2>
+      <p>表計算。数式・複数シート、.xlsx入出力対応。</p>
+    </a>
+    <a class="app notes" href="ComfyOffice-Notes.html">
+      <h2>Notes</h2>
+      <p>文書作成。目次・脚注・検索置換対応。</p>
+    </a>
+  </div>
+  <p class="note">ブラウザだけで動きます。作業内容はIndexedDBに自動保存され、外部に送信されません。</p>
+</body>
+</html>

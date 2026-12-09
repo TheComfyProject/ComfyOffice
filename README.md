@@ -1,0 +1,126 @@
+# ComfyOffice
+
+**Version 1.0-public**
+
+ComfyOffice is a small suite of office-style productivity apps that run entirely in your web browser. It consists of three applications — **Slides** (presentations), **Grids** (spreadsheets), and **Notes** (documents) — each shipped as a single, self-contained HTML file.
+
+There is nothing to install, no account to create, and no server involved. Open a file in a modern browser and start working. Because every dependency is embedded directly in each HTML file, the apps also work completely offline: you can download them, copy them to a USB stick, or host them anywhere static files can be served.
+
+## Highlights
+
+- **Zero installation** — each app is one HTML file. Double-click it or open it from a web page.
+- **Self-contained** — all JavaScript libraries, styles, icons, and fonts are inlined. No CDN requests, no external dependencies, no tracking.
+- **Offline-friendly** — works without a network connection once you have the file.
+- **Private by design** — your documents never leave your device. There is no backend, no analytics, and no telemetry.
+- **Automatic saving** — work is saved automatically to your browser's IndexedDB storage and restored the next time you open the app.
+- **Familiar interface** — a ribbon-style toolbar modeled after the office software most people already know, so there is very little to learn.
+
+## The Apps
+
+### ComfyOffice Slides
+
+A presentation editor for building slide decks in the browser.
+
+- Five built-in templates to start from, plus blank decks
+- Add, duplicate, delete, and reorder slides; slide sorter view included
+- Place text boxes, shapes, tables, images, and callout boxes anywhere on a slide
+- Drag and resize elements directly with the mouse, with elements kept inside the slide bounds
+- Rich text formatting: fonts, sizes, bold/italic/underline, alignment, and colors
+- Five visual themes (Classic Light, Modern Slate, Emerald Executive, Dark Cyber, Sunset Warmth)
+- Slide transitions (fade, slide, bounce, and more) and element animations
+- Freehand pen drawing, with ink stored per slide
+- Full-screen slide show mode with a laser pointer
+- Export to PowerPoint format (`.pptx`), including images and text styling
+- Save and load decks as JSON for backup or moving between devices
+- Undo/redo history and a dark theme toggle
+
+### ComfyOffice Grids
+
+A spreadsheet application with a canvas-rendered grid and a real formula engine.
+
+- 1,000 rows × 100 columns with smooth scrolling and range selection
+- Formulas with arithmetic, comparison, and text concatenation operators
+- Built-in functions including `SUM`, `AVERAGE`, `COUNT`, `MAX`, `MIN`, `IF`, `CONCAT`, `ROUND`, `ABS`, and `SQRT`
+- Cell ranges, nested functions, multiple arguments, and absolute references (`$A$1`)
+- Correct recalculation order, with `#CIRCULAR!`, `#VALUE!`, and `#DIV/0!` error values where appropriate
+- Multiple sheets per workbook: add, rename-safe creation, and switch between sheets
+- Cell formatting: fonts, sizes, bold/italic/underline/strikethrough, colors, alignment, and number formats (general, currency, percent)
+- Merge and unmerge cells, insert/delete rows and columns (formula references shift accordingly), and sort ranges
+- Copy, cut, and paste ranges, with relative references adjusted to the paste position
+- Find and replace across the sheet
+- Three templates (financial statement, project tracker, monthly budget)
+- Import and export Excel (`.xlsx`), CSV, and HTML tables; formulas and numeric types are preserved in `.xlsx` export
+- Grid statistics, zoom controls, dark theme, and undo/redo (up to 30 steps)
+
+### ComfyOffice Notes
+
+A document editor for writing and formatting text documents.
+
+- Rich text formatting: fonts, sizes, bold/italic/underline/strikethrough, superscript/subscript, and text color
+- Paragraph styles (normal, headings, quote), lists, and line spacing controls
+- Insert tables (with a hover dimension picker), pictures, dividers, page breaks, cover pages, dates, and alert boxes
+- Automatic table of contents generation from headings
+- Footnotes with automatic numbering
+- Find and replace that works on the text itself without damaging document structure
+- Read-aloud using your browser's speech synthesis
+- Four document templates, including a business report
+- Page setup: margins, paper size (Letter/A4/Legal), orientation, and watermarks
+- Word count and document statistics, including proper counting for Japanese and other CJK text
+- Export to HTML, plain text (`.txt`), and Word-compatible `.doc`; print or save as PDF through the browser
+- Print layout, web layout, and read mode views, plus a dark mode
+
+## Getting Started
+
+### Option 1: Use it online
+
+If this repository is published with GitHub Pages, just open the project page in your browser and pick an app from the start screen (`index.html`). Everything runs locally in your browser tab.
+
+### Option 2: Download and run locally
+
+1. Download `ComfyOffice-Slides.html`, `ComfyOffice-Grids.html`, and/or `ComfyOffice-Notes.html`.
+2. Open the file in any modern browser (Chrome, Edge, Firefox, Safari, and Chromium-based browsers should all work).
+3. That's it. No build step, no dependencies, no network connection required.
+
+Each file is fully self-contained, so a single file is all you need for that app.
+
+## Data Storage and Privacy
+
+ComfyOffice has no server component. Nothing you type is uploaded anywhere.
+
+- Your work is **automatically saved to IndexedDB** in your browser as you edit, and restored when you reopen the app.
+- Each app keeps its own database, so Slides, Grids, and Notes never overwrite each other.
+- If IndexedDB is unavailable (for example in some private-browsing modes), the apps fall back to `localStorage` and tell you so in the status bar.
+- **Important:** because storage lives in your browser, clearing your browser data (or using a different browser/profile/device) will make your saved work inaccessible. For anything important, use each app's export feature to save a file copy (`.pptx`/JSON for Slides, `.xlsx`/CSV for Grids, HTML/TXT/DOC for Notes).
+- The apps warn you before closing the tab if there are unsaved changes.
+
+## Known Limitations
+
+ComfyOffice is a personal project, not a full replacement for a commercial office suite. Please be aware of the following:
+
+- **File-format compatibility is partial.** Exported `.pptx` and `.xlsx` files open in mainstream office software, but complex formatting may not survive a round trip perfectly.
+- **Notes cannot open `.docx` files.** It exports a Word-compatible `.doc` (HTML-based) instead. It can open HTML and plain-text files.
+- **No real-time collaboration or cloud sync.** Documents live in one browser on one device unless you export and move them yourself.
+- **Mobile support is minimal.** The layouts adapt to small screens and basic touch input works, but the apps are designed primarily for desktop use with a mouse and keyboard.
+- **Very large documents** may become slow, since everything is rendered and stored locally in a single page.
+
+## Development Notes
+
+- Each app is a **single HTML file** containing its markup, styles, and application logic.
+- Third-party libraries are **inlined into the files** rather than loaded from a CDN, so the apps keep working offline and never break because a CDN changed or went down. This makes the files larger (roughly 0.4–2.3 MB), which is an acceptable trade-off for portability.
+- Styling is built with Tailwind CSS (compiled ahead of time and embedded), icons come from Font Awesome Free, and the spreadsheet/presentation file handling uses SheetJS and PptxGenJS. Drag-and-drop in Slides uses Interact.js.
+- See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the full list of embedded libraries and their licenses.
+- There is no build system to run: edit the HTML file, reload it in a browser, and you are done.
+
+## License
+
+ComfyOffice is released under the [MIT License](LICENSE).
+
+Copyright (c) 2026 TheComfyProject
+
+Embedded third-party libraries remain under their own licenses; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for details and attribution.
+
+## Disclaimer
+
+ComfyOffice is an independent personal project. It is **not affiliated with, endorsed by, or connected to Microsoft** in any way. Microsoft, Office, PowerPoint, Excel, and Word are trademarks of the Microsoft group of companies. The interface is inspired by common office-software conventions purely for familiarity.
+
+The software is provided "as is", without warranty of any kind. Keep backups of important documents by exporting them to files.
