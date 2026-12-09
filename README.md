@@ -7,7 +7,7 @@
 Documents, spreadsheets, and presentations — right in your browser.
 No install. No account. No server. Works offline.
 
-[![Version](https://img.shields.io/badge/version-1.0--public-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v1.0-public)
+[![Version](https://img.shields.io/badge/version-1.0--public-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v1.1)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyOffice/)
 [![Offline](https://img.shields.io/badge/works-offline-success)](#getting-started)
