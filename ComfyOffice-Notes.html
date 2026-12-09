@@ -203,6 +203,36 @@
             #editor { padding:24px !important; }
             #horizontal-ruler > div { width:100% !important; }
         }
+
+        .footnotes{border-top:1px solid #d1d5db;margin-top:2rem;padding-top:.75rem;font-size:.8rem;color:#4b5563}
+        .footnotes ol{list-style:decimal;padding-left:1.5rem}
+        .footnote-ref{cursor:pointer}
+        body.dark-mode header{background:#1f3a5f}
+        body.dark-mode nav,body.dark-mode footer{background:#252526;color:#d4d4d4;border-color:#3f3f46}
+        body.dark-mode .bg-white,body.dark-mode .bg-office-ribbonBg{background-color:#252526!important;color:#e5e7eb}
+        body.dark-mode .bg-gray-100,body.dark-mode .bg-gray-50{background-color:#2d2d30!important}
+        body.dark-mode .text-gray-700,body.dark-mode .text-gray-600,body.dark-mode .text-gray-800{color:#d4d4d4!important}
+        body.dark-mode select,body.dark-mode input[type=text]{background:#3c3c3c;color:#f0f0f0;border-color:#555}
+        body.dark-mode #horizontal-ruler{background:#2d2d30}
+        body.dark-mode .ribbon-tab{color:#d4d4d4}
+        @media (max-width:700px){
+            #page-container{width:100%!important;min-height:auto!important;margin:8px auto}
+            #editor{padding:20px!important;min-height:60vh;overflow-wrap:anywhere}
+            #editor table{display:block;overflow-x:auto;max-width:100%}
+            #editor img{max-width:100%;height:auto}
+            #doc-title{max-width:38vw}
+            footer{flex-wrap:wrap;gap:4px}
+            #horizontal-ruler{display:none!important}
+            header{flex-wrap:wrap;max-width:100vw}
+            html,body{max-width:100vw;overflow-x:hidden}
+            nav{overflow-x:auto;max-width:100vw}
+            #editor-container{padding:8px}
+            footer{max-width:100vw}
+        }
+        @media print{
+            #watermark-display{visibility:visible!important;display:block!important;position:fixed;top:45%;left:50%}
+            .page-break{break-after:page;page-break-after:always;visibility:hidden}
+        }
         @media print {
             header, nav, footer, #backstage-overlay, #export-modal, #find-modal,
             #stats-modal, #image-modal, #toast-container, #horizontal-ruler { display:none !important; }
@@ -259,9 +289,7 @@
 
         <!-- User & Share Actions -->
         <div class="flex items-center space-x-2">
-            <div class="w-7 h-7 rounded-full bg-blue-800 border border-blue-400 flex items-center justify-center font-bold text-xs text-white cursor-pointer" title="Local document" aria-hidden="true">
-                JS
-            </div>
+            <button onclick="openStatsModal()" class="w-7 h-7 rounded-full bg-blue-800 border border-blue-400 flex items-center justify-center text-xs text-white cursor-pointer" title="Document statistics (local document)" aria-label="Document statistics"><i class="fa-solid fa-user"></i></button>
         </div>
     </header>
 
@@ -341,7 +369,7 @@
                     </div>
 
                     <div class="flex items-center space-x-1">
-                        <button onclick="execCmd('bold')" id="btn-bold" class="w-6 h-6 hover:bg-gray-100 rounded flex items-center justify-center font-bold text-gray-700 text-xs bg-blue-100 text-blue-700" title="Bold (Ctrl+B)">B</button>
+                        <button onclick="execCmd('bold')" id="btn-bold" class="w-6 h-6 hover:bg-gray-100 rounded flex items-center justify-center font-bold text-gray-700 text-xs" title="Bold (Ctrl+B)">B</button>
                         <button onclick="execCmd('italic')" id="btn-italic" class="w-6 h-6 hover:bg-gray-100 rounded flex items-center justify-center italic font-serif text-gray-700 text-xs" title="Italic (Ctrl+I)">I</button>
                         <button onclick="execCmd('underline')" id="btn-underline" class="w-6 h-6 hover:bg-gray-100 rounded flex items-center justify-center underline text-gray-700 text-xs" title="Underline (Ctrl+U)">U</button>
                         <button onclick="execCmd('strikeThrough')" id="btn-strikethrough" class="w-6 h-6 hover:bg-gray-100 rounded flex items-center justify-center line-through text-gray-700 text-xs" title="Strikethrough">S</button>
@@ -379,7 +407,7 @@
                         </button>
                         
                         <!-- Line Spacing Dropdown -->
-                        <select onchange="setLineSpacing(this.value)" class="text-xs border border-gray-300 rounded px-1 py-0.5 bg-white text-gray-700 focus:outline-none" title="Line Spacing">
+                        <select id="line-spacing-select" onchange="setLineSpacing(this.value)" class="text-xs border border-gray-300 rounded px-1 py-0.5 bg-white text-gray-700 focus:outline-none" title="Line Spacing">
                             <option value="1.0">1.0 Spacing</option>
                             <option value="1.15" selected="">1.15 Spacing</option>
                             <option value="1.5">1.5 Spacing</option>
@@ -514,7 +542,7 @@
                 <div class="flex items-center space-x-2 mb-1">
                     <div>
                         <label class="text-[10px] text-gray-500 block">Margins</label>
-                        <select onchange="changeMargins(this.value)" class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white">
+                        <select id="margin-select" onchange="changeMargins(this.value)" class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white">
                             <option value="normal">Normal (1 in)</option>
                             <option value="narrow">Narrow (0.5 in)</option>
                             <option value="moderate">Moderate (0.75 in)</option>
@@ -523,14 +551,14 @@
                     </div>
                     <div>
                         <label class="text-[10px] text-gray-500 block">Orientation</label>
-                        <select onchange="changeOrientation(this.value)" class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white">
+                        <select id="orientation-select" onchange="changeOrientation(this.value)" class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white">
                             <option value="portrait">Portrait</option>
                             <option value="landscape">Landscape</option>
                         </select>
                     </div>
                     <div>
                         <label class="text-[10px] text-gray-500 block">Page Size</label>
-                        <select onchange="changePageSize(this.value)" class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white">
+                        <select id="page-size-select" onchange="changePageSize(this.value)" class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white">
                             <option value="letter">Letter (8.5 x 11")</option>
                             <option value="a4">A4 (210 x 297 mm)</option>
                             <option value="legal">Legal (8.5 x 14")</option>
@@ -549,7 +577,7 @@
                     </div>
                     <div>
                         <label class="text-[10px] text-gray-500 block">Watermark</label>
-                        <select onchange="setWatermark(this.value)" class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white">
+                        <select id="watermark-select" onchange="setWatermark(this.value)" class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white">
                             <option value="NONE">None</option>
                             <option value="DRAFT">DRAFT</option>
                             <option value="CONFIDENTIAL">CONFIDENTIAL</option>
@@ -641,7 +669,7 @@
 
     <!-- RULER BAR -->
     <div id="horizontal-ruler" class="bg-gray-200 h-5 border-b border-gray-300 relative no-print select-none overflow-hidden flex items-center justify-center">
-        <div class="w-[816px] h-full ruler-ticks-h relative bg-gray-100 border-x border-gray-400 flex items-center justify-between text-[8px] text-gray-500 px-2">
+        <div id="ruler-inner" class="h-full ruler-ticks-h relative bg-gray-100 border-x border-gray-400 flex items-center justify-between text-[8px] text-gray-500 px-2" style="width:816px">
             <span>1"</span><span>2"</span><span>3"</span><span>4"</span><span>5"</span><span>6"</span><span>7"</span><span>8"</span>
         </div>
     </div>
@@ -716,7 +744,7 @@
             <button onclick="openStatsModal()" class="hover:text-blue-600 transition">
                 <span id="stat-words">169</span> words
             </button>
-            <span class="hidden sm:inline border-l border-gray-300 pl-4"><i class="fa-solid fa-language mr-1"></i>English (United States)</span>
+            <span class="hidden sm:inline border-l border-gray-300 pl-4"><i class="fa-solid fa-language mr-1"></i><span id="doc-language">English</span></span>
             
         </div>
 
@@ -1009,6 +1037,21 @@
         let autosaveTimer = null;
         let pageSizeKey = 'letter';
         let pageOrientation = 'portrait';
+        let marginKey = 'normal';
+        let pageColor = '#ffffff';
+        let watermarkText = 'NONE';
+        let viewMode = 'print';
+        let rulersOn = true;
+        let gridlinesOn = false;
+        let applyingSettings = false;
+        let lastEditorRange = null;
+        let tabId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        let baseSavedAt = 0;
+        let conflictPending = false;
+        let replaceUndo = null;
+        let replaceUndoSeq = -1;
+        let syncChannel = null;
+        try { syncChannel = new BroadcastChannel('comfyoffice-notes-sync'); } catch (e) {}
         const AUTOSAVE_KEY = 'comfyoffice-notes-v1';
         // Storage: IndexedDB primary, localStorage fallback
         let storageMode = 'pending'; // 'idb' | 'local' | 'none'
@@ -1024,7 +1067,7 @@
             
             // Listeners for real-time document statistics and ribbon sync
             const editor = document.getElementById('editor');
-            editor.addEventListener('input', () => { userEdited = true; markDirty(); updateStatistics(); });
+            editor.addEventListener('input', () => { userEdited = true; markDirty(); updateStatistics(); scheduleFootnoteRenumber(); });
             document.getElementById('doc-title').addEventListener('input', () => { userEdited = true; markDirty(); });
             document.querySelectorAll('#bs-content-new > div[onclick]').forEach(card => {
                 card.setAttribute('role', 'button'); card.setAttribute('tabindex', '0');
@@ -1036,6 +1079,26 @@
             editor.addEventListener('keyup', updateRibbonSelectionState);
             editor.addEventListener('mouseup', updateRibbonSelectionState);
             editor.addEventListener('click', handleFormatPainterApply);
+            editor.addEventListener('keyup', () => { if (formatPainterStyle) handleFormatPainterApply(); });
+            document.addEventListener('selectionchange', () => {
+                const sel = window.getSelection();
+                if (sel.rangeCount && editor.contains(sel.anchorNode)) { lastEditorRange = sel.getRangeAt(0).cloneRange(); updateCurrentPage(); }
+            });
+            document.getElementById('find-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); findText(); } });
+            document.getElementById('replace-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); replaceText(); } });
+            document.addEventListener('click', e => {
+                const menu = document.getElementById('table-picker-menu');
+                if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target) && !e.target.closest('[onclick*="toggleTablePicker"]')) menu.classList.add('hidden');
+            });
+            document.addEventListener('keydown', trapModalFocus);
+            document.querySelectorAll('button[title]').forEach(b => { if (!b.textContent.trim() && !b.getAttribute('aria-label')) b.setAttribute('aria-label', b.title); });
+            document.querySelectorAll('button').forEach(b => { if (!b.textContent.trim() && !b.getAttribute('aria-label')) b.setAttribute('aria-label', 'Close'); });
+            const langEl = document.getElementById('doc-language');
+            if (langEl) { try { langEl.textContent = new Intl.DisplayNames([navigator.language], {type:'language'}).of(navigator.language) + ' (' + navigator.language + ')'; } catch(e) { langEl.textContent = navigator.language || 'English'; } }
+            ['dragover','drop'].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
+            document.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) handleImportFile(f); });
+            if (syncChannel) syncChannel.onmessage = onSyncMessage;
+            updateRuler();
 
             // Register Keyboard Shortcuts
             document.addEventListener('keydown', handleKeyboardShortcuts);
@@ -1047,15 +1110,30 @@
         }
         function sanitizeHtml(html) {
             const doc = new DOMParser().parseFromString(String(html), 'text/html');
-            doc.querySelectorAll('script,style,iframe,object,embed,link,meta,form,base,title').forEach(el => el.remove());
+            doc.querySelectorAll('script,style,iframe,object,embed,link,meta,form,base,title,video,audio,source,track,input,button,select,textarea,canvas,svg,math,details,summary,dialog,template,noscript,frame,frameset,applet,map,area').forEach(el => el.remove());
+            const safeStyle = /^(color|background-color|font-family|font-size|font-weight|font-style|text-align|text-decoration|line-height|letter-spacing|vertical-align|float|clear|border|border-.+|margin|margin-.+|padding|padding-.+|width|max-width|min-width|height|max-height|list-style|list-style-type|border-collapse|white-space|word-break|overflow-wrap)$/;
+            const safeClass = /^(text-|bg-|border|p[xytrbl]?-|m[xytrbl]?-|font-|italic|underline|line-through|list-|space-|rounded|shadow|w-full|max-w-full|h-auto|float-|uppercase|tracking-|leading-|page-break|footnote|toc-box|no-print|min-w-|pl-|pr-|pt-|pb-|mt-|mb-|ml-|mr-|mx-|my-|-mx-16|-mt-16)/;
             doc.body.querySelectorAll('*').forEach(el => {
                 [...el.attributes].forEach(attr => {
                     const name = attr.name.toLowerCase(), val = attr.value.trim();
-                    if (name.startsWith('on') || name === 'srcdoc' || name === 'formaction') el.removeAttribute(attr.name);
+                    if (name.startsWith('on') || ['srcdoc','formaction','srcset','poster','background','ping','dynsrc','lowsrc','usemap','style'].includes(name) && name !== 'style') el.removeAttribute(attr.name);
                     else if ((name === 'href' || name === 'src' || name === 'xlink:href') &&
                              !/^(https?:|mailto:|#|data:image\/|blob:)/i.test(val)) el.removeAttribute(attr.name);
-                    else if (name === 'style' && /expression|javascript:|url\s*\(\s*['"]?\s*javascript:/i.test(val)) el.removeAttribute(attr.name);
+                    else if (name === 'class') {
+                        const kept = val.split(/\s+/).filter(c => safeClass.test(c) && !/^(fixed|absolute|inset|z-|hidden|opacity|pointer|select)/.test(c));
+                        if (kept.length) el.setAttribute('class', kept.join(' ')); else el.removeAttribute('class');
+                    } else if (name === 'style') {
+                        const kept = [];
+                        val.split(';').forEach(decl => {
+                            const idx = decl.indexOf(':'); if (idx < 0) return;
+                            const prop = decl.slice(0, idx).trim().toLowerCase(), v = decl.slice(idx + 1).trim();
+                            if (safeStyle.test(prop) && !/url\s*\(|expression|javascript:|-moz-binding|behavior/i.test(v)) kept.push(prop + ':' + v);
+                        });
+                        if (kept.length) el.setAttribute('style', kept.join(';')); else el.removeAttribute('style');
+                    }
                 });
+                if (el.tagName === 'IMG') { el.setAttribute('referrerpolicy', 'no-referrer'); el.setAttribute('loading', 'lazy'); }
+                if (el.tagName === 'A') { el.setAttribute('rel', 'noopener noreferrer'); }
             });
             return doc.body.innerHTML;
         }
@@ -1108,9 +1186,16 @@
         async function autosave() {
             if (!restoreComplete) return;
             const seq = editSeq;
+            if (conflictPending) {
+                if (!confirm('Another tab saved a newer version. Overwrite it with this tab? Cancel keeps the other version (reload to load it).')) {
+                    setSaveStatus('Save paused — newer version in another tab'); return;
+                }
+                conflictPending = false;
+            }
             const data = {
                 title: document.getElementById('doc-title').value,
-                html: cleanEditorHtml(), savedAt: Date.now()
+                html: cleanEditorHtml(), savedAt: Date.now(), tabId,
+                settings: { marginKey, pageOrientation, pageSizeKey, pageColor, watermarkText, isDarkMode, viewMode, rulersOn, gridlinesOn, zoom: currentZoom }
             };
             try {
                 if (storageMode === 'idb') {
@@ -1120,6 +1205,8 @@
                 } else {
                     throw new Error('No storage available');
                 }
+                baseSavedAt = data.savedAt;
+                if (syncChannel) syncChannel.postMessage({ type: 'saved', tabId, savedAt: data.savedAt });
                 if (seq === editSeq) {
                     isDirty = false;
                     setSaveStatus('Saved locally ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) +
@@ -1130,10 +1217,43 @@
                 showToast('Autosave failed: ' + (e && e.message ? e.message : 'storage error'), 'warning');
             }
         }
+        function applySettings(st) {
+            if (!st) return;
+            applyingSettings = true;
+            try {
+                if (st.marginKey) { document.getElementById('margin-select').value = st.marginKey; changeMargins(st.marginKey); }
+                if (st.pageSizeKey) { pageSizeKey = st.pageSizeKey; document.getElementById('page-size-select').value = st.pageSizeKey; }
+                if (st.pageOrientation) { pageOrientation = st.pageOrientation; document.getElementById('orientation-select').value = st.pageOrientation; }
+                if (st.pageColor) { document.getElementById('page-bg-color').value = st.pageColor; changePageColor(st.pageColor); }
+                if (st.watermarkText) { document.getElementById('watermark-select').value = st.watermarkText; setWatermark(st.watermarkText); }
+                if (typeof st.isDarkMode === 'boolean' && st.isDarkMode !== isDarkMode) toggleDarkMode();
+                if (typeof st.rulersOn === 'boolean') { document.getElementById('toggle-ruler').checked = st.rulersOn; toggleRulers(st.rulersOn); }
+                if (typeof st.gridlinesOn === 'boolean') { document.getElementById('toggle-gridlines').checked = st.gridlinesOn; toggleGridlines(st.gridlinesOn); }
+                if (st.zoom) setZoom(st.zoom);
+                applyPageDimensions();
+                if (st.viewMode) setViewMode(st.viewMode);
+            } finally { applyingSettings = false; }
+        }
+        async function onSyncMessage(e) {
+            const msg = e.data || {};
+            if (msg.type !== 'saved' || msg.tabId === tabId || !(msg.savedAt > baseSavedAt)) return;
+            if (isDirty || userEdited) {
+                conflictPending = true;
+                setSaveStatus('Newer version saved in another tab — saving will ask before overwriting');
+                showToast('Another tab saved a newer version. Your edits here are not overwritten yet.', 'warning');
+            } else {
+                try {
+                    const data = storageMode === 'idb' ? await idbGet(AUTOSAVE_KEY) : JSON.parse(localStorage.getItem(AUTOSAVE_KEY) || 'null');
+                    if (data && data.savedAt > baseSavedAt) { applyRestoredData(data); showToast('Updated from another tab', 'info'); }
+                } catch (err) {}
+            }
+        }
         function applyRestoredData(data) {
             document.getElementById('editor').innerHTML = sanitizeHtml(data.html);
             if (data.title) document.getElementById('doc-title').value = data.title;
-            userEdited = true; isDirty = false;
+            baseSavedAt = data.savedAt || baseSavedAt;
+            applySettings(data.settings);
+            userEdited = false; isDirty = false;
             setSaveStatus('Restored local autosave');
             toggleBackstage(false);
             updateStatistics();
@@ -1178,7 +1298,7 @@
         }
         function confirmOverwrite() {
             if (!userEdited) return true;
-            return confirm('Replace the current document? Unsaved edits will be lost (a local autosave copy remains until the next edit).');
+            return confirm('Replace the current document? Your current edits will be replaced (Ctrl+Z right after can undo this).');
         }
         async function pasteText() {
             const editor = document.getElementById('editor');
@@ -1210,9 +1330,24 @@
         }
 
         // Executive Command Helper (execCommand wrapper)
+        function ensureEditorSelection() {
+            const editor = document.getElementById('editor');
+            const sel = window.getSelection();
+            if (sel.rangeCount && editor.contains(sel.anchorNode)) return true;
+            editor.focus();
+            const range = document.createRange();
+            if (lastEditorRange && editor.contains(lastEditorRange.startContainer)) {
+                range.setStart(lastEditorRange.startContainer, lastEditorRange.startOffset);
+                range.setEnd(lastEditorRange.endContainer, lastEditorRange.endOffset);
+            } else { range.selectNodeContents(editor); range.collapse(false); }
+            sel.removeAllRanges(); sel.addRange(range);
+            return true;
+        }
         function execCmd(command, value = null) {
+            ensureEditorSelection();
             try { document.execCommand(command, false, value); } catch (e) { /* unsupported in this environment */ }
             document.getElementById('editor').focus();
+            userEdited = true; markDirty(); updateStatistics();
             updateRibbonSelectionState();
         }
 
@@ -1251,18 +1386,15 @@
 
         // Document Formatting Actions
         function setFontSize(size) {
-            const selection = window.getSelection();
-            if (!selection.rangeCount) return;
-            execCmd('fontSize', '7'); // Temporary fallback font size
-            
-            // Adjust nested span sizes manually for precise pt/px values
-            const fontElements = document.getElementById('editor').getElementsByTagName('font');
-            for (let el of fontElements) {
-                if (el.getAttribute('size') === '7') {
-                    el.removeAttribute('size');
-                    el.style.fontSize = size;
-                }
-            }
+            ensureEditorSelection();
+            const editor = document.getElementById('editor');
+            editor.querySelectorAll('font[size="7"]').forEach(el => el.dataset.preexistingSize7 = '1');
+            try { document.execCommand('fontSize', false, '7'); } catch (e) {}
+            editor.querySelectorAll('font[size="7"]').forEach(el => {
+                if (el.dataset.preexistingSize7) { delete el.dataset.preexistingSize7; return; }
+                el.removeAttribute('size'); el.style.fontSize = size;
+            });
+            userEdited = true; markDirty(); updateStatistics();
         }
 
         function adjustFontSize(delta) {
@@ -1272,24 +1404,28 @@
             select.selectedIndex = newIndex;
             setFontSize(select.value);
         }
-
         function setLineSpacing(val) {
+            ensureEditorSelection();
             const editor = document.getElementById('editor');
-            const selection = window.getSelection();
-            if (selection.rangeCount > 0) {
-                let node = selection.anchorNode;
-                while (node && node !== editor && node.nodeType !== 1) {
-                    node = node.parentNode;
-                }
-                if (node && node !== editor) {
-                    node.style.lineHeight = val;
-                    showToast(`Line spacing set to ${val}`, 'info');
-                }
-            }
+            const sel = window.getSelection();
+            let node = sel.rangeCount ? sel.anchorNode : null;
+            if (node && node.nodeType !== 1) node = node.parentElement;
+            const block = node && node.closest ? node.closest('p,h1,h2,h3,h4,h5,h6,li,blockquote,td,th,div') : null;
+            if (block && editor.contains(block)) block.style.lineHeight = val;
+            else editor.style.lineHeight = val;
+            userEdited = true; markDirty();
+            showToast(`Line spacing set to ${val}`, 'info');
         }
-
         function clearFormatting() {
-            execCmd('removeFormat');
+            ensureEditorSelection();
+            try { document.execCommand('removeFormat'); } catch (e) {}
+            const sel = window.getSelection();
+            let node = sel.rangeCount ? sel.anchorNode : null;
+            if (node && node.nodeType !== 1) node = node.parentElement;
+            if (node && node.closest && node.closest('h1,h2,h3,h4,h5,h6,blockquote')) {
+                try { document.execCommand('formatBlock', false, '<p>'); } catch (e) {}
+            }
+            userEdited = true; markDirty(); updateStatistics();
             showToast('Cleared text formatting', 'info');
         }
 
@@ -1298,7 +1434,16 @@
         }
 
         // Format Painter Logic
+        function cancelFormatPainter() {
+            if (!formatPainterStyle) return false;
+            formatPainterStyle = null;
+            document.getElementById('btn-format-painter').classList.remove('bg-blue-100', 'text-blue-700');
+            showToast('Format Painter cancelled', 'info');
+            return true;
+        }
         function activateFormatPainter() {
+            if (formatPainterStyle) { cancelFormatPainter(); return; }
+            ensureEditorSelection();
             const selection = window.getSelection();
             if (selection.rangeCount > 0) {
                 const node = selection.anchorNode.parentNode;
@@ -1326,22 +1471,38 @@
             catch (e) { span.appendChild(range.extractContents()); range.insertNode(span); }
             formatPainterStyle = null;
             document.getElementById('btn-format-painter').classList.remove('bg-blue-100', 'text-blue-700');
-            markDirty(); updateStatistics();
+            userEdited = true; markDirty(); updateStatistics();
             showToast('Format applied successfully', 'success');
         }
 
         // Selection State Syncing with Ribbon Buttons
         function updateRibbonSelectionState() {
             try {
-                const isBold = document.queryCommandState('bold');
-                const isItalic = document.queryCommandState('italic');
-                const isUnderline = document.queryCommandState('underline');
-                const isStrikethrough = document.queryCommandState('strikeThrough');
-
-                toggleButtonActive('btn-bold', isBold);
-                toggleButtonActive('btn-italic', isItalic);
-                toggleButtonActive('btn-underline', isUnderline);
-                toggleButtonActive('btn-strikethrough', isStrikethrough);
+                toggleButtonActive('btn-bold', document.queryCommandState('bold'));
+                toggleButtonActive('btn-italic', document.queryCommandState('italic'));
+                toggleButtonActive('btn-underline', document.queryCommandState('underline'));
+                toggleButtonActive('btn-strikethrough', document.queryCommandState('strikeThrough'));
+                const sel = window.getSelection();
+                if (sel.rangeCount && document.getElementById('editor').contains(sel.anchorNode)) {
+                    let node = sel.anchorNode; if (node.nodeType !== 1) node = node.parentElement;
+                    if (node) {
+                        const cs = getComputedStyle(node);
+                        const fam = document.getElementById('font-family-select');
+                        const famName = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim();
+                        [...fam.options].forEach(o => { if (o.value.toLowerCase() === famName.toLowerCase()) fam.value = o.value; });
+                        const sizeSel = document.getElementById('font-size-select');
+                        let best = null, bestDiff = 1e9;
+                        [...sizeSel.options].forEach(o => { const d = Math.abs(parseFloat(o.value) - parseFloat(cs.fontSize)); if (d < bestDiff) { bestDiff = d; best = o.value; } });
+                        if (best) sizeSel.value = best;
+                        const rgb = cs.color.match(/\d+/g);
+                        if (rgb) document.getElementById('text-color').value = '#' + rgb.slice(0,3).map(x => (+x).toString(16).padStart(2,'0')).join('');
+                        const align = cs.textAlign;
+                        toggleButtonActive('btn-align-left', align === 'left' || align === 'start');
+                        toggleButtonActive('btn-align-center', align === 'center');
+                        toggleButtonActive('btn-align-right', align === 'right' || align === 'end');
+                        toggleButtonActive('btn-align-justify', align === 'justify');
+                    }
+                }
             } catch (e) {}
         }
 
@@ -1427,6 +1588,7 @@
                     </div>
                 </div><p><br></p>`;
             document.getElementById('editor').insertAdjacentHTML('afterbegin', html);
+            userEdited = true; markDirty(); updateStatistics();
             showToast('Cover page inserted', 'success');
         }
 
@@ -1451,43 +1613,79 @@
                 </div><p><br></p>`;
             execCmd('insertHTML', html);
         }
-
         function insertTableOfContents() {
             const editor = document.getElementById('editor');
-            const headings = editor.querySelectorAll('h1, h2, h3');
+            const headings = [...editor.querySelectorAll('h1, h2, h3')].filter(h => !h.closest('.toc-box'));
             const box = document.createElement('div');
-            box.className = 'bg-gray-50 border border-gray-200 p-4 rounded-md my-4';
+            box.className = 'toc-box bg-gray-50 border border-gray-200 p-4 rounded-md my-4';
             const title = document.createElement('h3');
             title.className = 'font-bold text-gray-800 text-sm mb-2';
             title.textContent = 'Table of Contents';
             const ul = document.createElement('ul');
             ul.className = 'space-y-1 text-xs text-blue-700';
             headings.forEach((h, idx) => {
-                h.id = 'toc-' + idx;
+                if (!h.id) { let id = 'toc-' + idx; let k = 1; while (document.getElementById(id)) id = 'toc-' + idx + '-' + (k++); h.id = id; }
                 const li = document.createElement('li');
                 li.className = h.tagName.toLowerCase() === 'h1' ? 'pl-0 font-semibold' : 'pl-4';
                 const a = document.createElement('a');
-                a.href = '#toc-' + idx;
+                a.href = '#' + h.id;
                 a.textContent = h.textContent.trim();
                 li.appendChild(a); ul.appendChild(li);
             });
             if (!headings.length) { const li = document.createElement('li'); li.textContent = '(No headings found)'; ul.appendChild(li); }
             box.append(title, ul);
-            editor.focus();
+            ensureEditorSelection();
             const sel = window.getSelection();
-            if (sel.rangeCount && editor.contains(sel.anchorNode)) {
-                const range = sel.getRangeAt(0); range.deleteContents(); range.insertNode(box);
-                range.setStartAfter(box); range.collapse(true);
-            } else editor.appendChild(box);
-            markDirty(); updateStatistics();
+            const range = sel.getRangeAt(0); range.deleteContents(); range.insertNode(box);
+            range.setStartAfter(box); range.collapse(true);
+            userEdited = true; markDirty(); updateStatistics();
             showToast('Table of contents generated', 'success');
         }
-
+        let footnoteTimer = null;
+        function scheduleFootnoteRenumber() { clearTimeout(footnoteTimer); footnoteTimer = setTimeout(renumberFootnotes, 600); }
+        function renumberFootnotes() {
+            const editor = document.getElementById('editor');
+            const refs = [...editor.querySelectorAll('.footnote-ref')];
+            let section = editor.querySelector('.footnotes');
+            if (!refs.length) { if (section) section.remove(); return; }
+            if (!section) {
+                section = document.createElement('div'); section.className = 'footnotes';
+                section.innerHTML = '<ol></ol>'; editor.appendChild(section);
+            }
+            const ol = section.querySelector('ol') || section.appendChild(document.createElement('ol'));
+            const items = {};
+            ol.querySelectorAll('li[data-footnote-id]').forEach(li => items[li.dataset.footnoteId] = li);
+            const ordered = [];
+            refs.forEach((ref, i) => {
+                const id = ref.dataset.footnoteId || ('fn-' + (i + 1));
+                ref.dataset.footnoteId = id;
+                ref.textContent = '[' + (i + 1) + ']';
+                let li = items[id];
+                if (!li) { li = document.createElement('li'); li.dataset.footnoteId = id; li.textContent = ref.dataset.footnoteText || ''; }
+                li.id = id; ordered.push(li);
+            });
+            ol.replaceChildren(...ordered);
+            if (section !== editor.lastElementChild) editor.appendChild(section);
+        }
         function insertFootnote() {
-            const n = document.getElementById('editor').querySelectorAll('.footnote-ref').length + 1;
-            execCmd('insertHTML', '<sup class="footnote-ref text-blue-600 font-bold">[' + n + ']</sup>');
-            markDirty(); updateStatistics();
-            showToast('Footnote reference [' + n + '] added', 'info');
+            const text = prompt('Footnote text:');
+            if (text === null) return;
+            ensureEditorSelection();
+            const id = 'fn-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+            const sup = document.createElement('sup');
+            sup.className = 'footnote-ref text-blue-600 font-bold';
+            sup.dataset.footnoteId = id; sup.dataset.footnoteText = text; sup.textContent = '[*]';
+            const sel = window.getSelection(); const range = sel.getRangeAt(0);
+            range.deleteContents(); range.insertNode(sup);
+            range.setStartAfter(sup); range.collapse(true);
+            const editor = document.getElementById('editor');
+            let section = editor.querySelector('.footnotes');
+            if (!section) { section = document.createElement('div'); section.className = 'footnotes'; section.innerHTML = '<ol></ol>'; editor.appendChild(section); }
+            const li = document.createElement('li'); li.dataset.footnoteId = id; li.id = id; li.textContent = text;
+            section.querySelector('ol').appendChild(li);
+            renumberFootnotes();
+            userEdited = true; markDirty(); updateStatistics();
+            showToast('Footnote added', 'success');
         }
 
         // Image Insertion Modal
@@ -1497,131 +1695,134 @@
         function closeImageModal() {
             document.getElementById('image-modal').classList.add('hidden');
         }
-
         function insertImage() {
-            const urlInput = document.getElementById('image-url-input').value;
-            const fileInput = document.getElementById('image-file-input').files[0];
-
+            const urlInput = document.getElementById('image-url-input');
+            const fileInputEl = document.getElementById('image-file-input');
+            const fileInput = fileInputEl.files[0];
+            const url = urlInput.value.trim();
             if (fileInput) {
+                if (fileInput.size > 10 * 1024 * 1024) { showToast('Image is too large (max 10 MB)', 'warning'); return; }
                 const reader = new FileReader();
-                reader.onload = function(e) {
-                    appendImageToEditor(e.target.result);
-                };
+                reader.onload = e => appendImageToEditor(e.target.result);
+                reader.onerror = () => showToast('Could not read that image file', 'warning');
                 reader.readAsDataURL(fileInput);
-            } else if (urlInput) {
-                appendImageToEditor(urlInput);
-            }
+            } else if (url) {
+                appendImageToEditor(url);
+            } else { showToast('Choose an image file or enter a URL', 'warning'); return; }
+            urlInput.value = ''; fileInputEl.value = '';
             closeImageModal();
         }
-
         function appendImageToEditor(src) {
             if (!/^(https?:|data:image\/|blob:)/i.test(String(src).trim())) {
                 showToast('Only http(s) or uploaded images can be inserted', 'warning'); return;
             }
-            const editor = document.getElementById('editor');
-            const wrap = document.createElement('div');
-            wrap.className = 'my-4 text-center';
-            const img = document.createElement('img');
-            img.src = src; img.alt = 'Inserted image';
-            img.className = 'max-w-full h-auto rounded shadow-md inline-block border border-gray-200';
-            const cap = document.createElement('p');
-            cap.className = 'text-xs text-gray-500 mt-1 italic';
-            cap.textContent = 'Figure: Image Description';
-            wrap.append(img, cap);
-            editor.focus();
-            const sel = window.getSelection();
-            if (sel.rangeCount && editor.contains(sel.anchorNode)) {
-                const range = sel.getRangeAt(0); range.deleteContents(); range.insertNode(wrap);
-            } else editor.appendChild(wrap);
-            markDirty(); updateStatistics();
-            showToast('Image inserted into document', 'success');
+            const probe = new Image();
+            probe.onload = () => {
+                const editor = document.getElementById('editor');
+                const wrap = document.createElement('div');
+                wrap.className = 'my-4 text-center';
+                const img = document.createElement('img');
+                img.src = src; img.alt = 'Inserted image'; img.referrerPolicy = 'no-referrer';
+                img.className = 'max-w-full h-auto rounded shadow-md inline-block border border-gray-200';
+                const cap = document.createElement('p');
+                cap.className = 'text-xs text-gray-500 mt-1 italic';
+                cap.textContent = 'Figure: Image Description';
+                wrap.append(img, cap);
+                ensureEditorSelection();
+                const sel = window.getSelection(); const range = sel.getRangeAt(0);
+                range.deleteContents(); range.insertNode(wrap);
+                userEdited = true; markDirty(); updateStatistics();
+                showToast('Image inserted into document', 'success');
+            };
+            probe.onerror = () => showToast('Image could not be loaded — check the URL or file', 'warning');
+            probe.src = src;
         }
 
         // Layout Options
         function changeMargins(type) {
+            marginKey = type;
             const page = document.getElementById('editor');
-            if (type === 'narrow') page.style.padding = '24px';
-            else if (type === 'wide') page.style.padding = '96px';
-            else if (type === 'moderate') page.style.padding = '48px';
-            else page.style.padding = '64px'; // Normal
-            showToast(`Margins updated to ${type}`, 'info');
+            const px = { narrow: 48, moderate: 72, wide: 120, normal: 96 }[type] || 96;
+            page.style.padding = px + 'px';
+            if (!applyingSettings) { userEdited = true; markDirty(); showToast(`Margins updated to ${type}`, 'info'); }
+            updateRuler();
         }
-
-        function applyPageDimensions() {
+        function pageDimensions() {
             const sizes = { letter: [816, 1056], a4: [794, 1123], legal: [816, 1344] };
             let [w, h] = sizes[pageSizeKey] || sizes.letter;
             if (pageOrientation === 'landscape') [w, h] = [h, w];
+            return [w, h];
+        }
+        function updateRuler() {
+            const inner = document.getElementById('ruler-inner');
+            if (!inner) return;
+            const [w] = pageDimensions();
+            const displayW = viewMode === 'web' ? Math.min(window.innerWidth - 32, w) : viewMode === 'read' ? 700 : w;
+            inner.style.width = (displayW * currentZoom / 100) + 'px';
+            const inches = Math.max(1, Math.round(displayW / 96));
+            inner.innerHTML = Array.from({length: inches}, (_, i) => '<span>' + (i + 1) + '&quot;</span>').join('');
+        }
+        function applyPageDimensions() {
+            const [w, h] = pageDimensions();
             const page = document.getElementById('page-container');
-            page.style.width = w + 'px'; page.style.minHeight = h + 'px';
-            updateStatistics();
+            if (viewMode === 'web') { page.style.width = '100%'; page.style.minHeight = h + 'px'; }
+            else if (viewMode === 'read') { page.style.width = '700px'; page.style.minHeight = h + 'px'; }
+            else { page.style.width = w + 'px'; page.style.minHeight = h + 'px'; }
+            updateRuler(); updateStatistics();
         }
         function changeOrientation(orient) {
             pageOrientation = orient; applyPageDimensions();
-            showToast(`Orientation set to ${orient}`, 'info');
+            if (!applyingSettings) { userEdited = true; markDirty(); showToast(`Orientation set to ${orient}`, 'info'); }
         }
-
         function changePageSize(size) {
             pageSizeKey = size; applyPageDimensions();
-            showToast(`Page size changed to ${size.toUpperCase()}`, 'info');
+            if (!applyingSettings) { userEdited = true; markDirty(); showToast(`Page size changed to ${size.toUpperCase()}`, 'info'); }
         }
-
         function changePageColor(color) {
+            pageColor = color;
             document.getElementById('page-container').style.backgroundColor = color;
+            if (!applyingSettings) { userEdited = true; markDirty(); }
         }
-
         function setWatermark(text) {
+            watermarkText = text;
             const watermark = document.getElementById('watermark-display');
-            if (text === 'NONE') {
-                watermark.classList.add('hidden');
-            } else {
-                watermark.innerText = text;
-                watermark.classList.remove('hidden');
-            }
-            showToast(`Watermark: ${text}`, 'info');
+            if (text === 'NONE') watermark.classList.add('hidden');
+            else { watermark.innerText = text; watermark.classList.remove('hidden'); }
+            if (!applyingSettings) { userEdited = true; markDirty(); showToast(`Watermark: ${text}`, 'info'); }
         }
 
         // View Modes & Displays
         function setViewMode(mode) {
+            viewMode = mode;
             const page = document.getElementById('page-container');
-            const ruler = document.getElementById('horizontal-ruler');
-            
             ['print', 'web', 'read'].forEach(m => {
                 const btn = document.getElementById(`view-btn-${m}`);
                 if (btn) btn.classList.remove('text-blue-600', 'font-semibold');
             });
-
             const activeBtn = document.getElementById(`view-btn-${mode}`);
             if (activeBtn) activeBtn.classList.add('text-blue-600', 'font-semibold');
-
-            if (mode === 'web') {
-                page.style.width = '100%';
-                page.style.boxShadow = 'none';
-                ruler.classList.add('hidden');
-            } else if (mode === 'read') {
-                page.style.width = '700px';
-                page.style.boxShadow = 'none';
-                ruler.classList.add('hidden');
-            } else { // Print Layout
-                applyPageDimensions();
-                page.style.boxShadow = '0 4px 16px rgba(0, 0, 0, 0.15)';
-                ruler.classList.remove('hidden');
-            }
+            page.style.boxShadow = mode === 'print' ? '0 4px 16px rgba(0, 0, 0, 0.15)' : 'none';
+            applyPageDimensions();
+            toggleRulers(rulersOn);
+            if (!applyingSettings) { userEdited = true; markDirty(); }
         }
-
         function toggleRulers(show) {
-            document.getElementById('horizontal-ruler').style.display = show ? 'flex' : 'none';
+            rulersOn = !!show;
+            const ruler = document.getElementById('horizontal-ruler');
+            ruler.style.display = (show && viewMode === 'print') ? 'flex' : 'none';
+            const cb = document.getElementById('toggle-ruler'); if (cb) cb.checked = rulersOn;
+            if (!applyingSettings) { userEdited = true; markDirty(); }
+            updateRuler();
         }
-
         function toggleGridlines(show) {
-            const container = document.getElementById('page-container');
-            if (show) container.classList.add('gridlines-active');
-            else container.classList.remove('gridlines-active');
+            gridlinesOn = !!show;
+            document.getElementById('page-container').classList.toggle('gridlines-active', gridlinesOn);
+            if (!applyingSettings) { userEdited = true; markDirty(); }
         }
-
         function toggleDarkMode() {
             isDarkMode = !isDarkMode;
             document.body.classList.toggle('dark-mode', isDarkMode);
-            showToast(isDarkMode ? 'Dark theme enabled' : 'Light theme enabled', 'info');
+            if (!applyingSettings) { userEdited = true; markDirty(); showToast(isDarkMode ? 'Dark theme enabled' : 'Light theme enabled', 'info'); }
         }
 
         // Zoom Slider & Scaling
@@ -1632,6 +1833,8 @@
             const container = document.getElementById('page-container');
             container.style.transform = `scale(${currentZoom / 100})`;
             container.style.transformOrigin = 'top center';
+            updateRuler();
+            if (!applyingSettings && restoreComplete) { userEdited = true; markDirty(); }
         }
 
         function zoomAdjust(delta) {
@@ -1659,59 +1862,57 @@ function collectTextNodes() {
             while ((n = walker.nextNode())) nodes.push(n);
             return nodes;
         }
+        function textMap() {
+            const nodes = collectTextNodes(); let text = ''; const map = [];
+            nodes.forEach(node => { map.push({ node, start: text.length, end: text.length + node.nodeValue.length }); text += node.nodeValue; });
+            return { text, map };
+        }
+        function findMatches(query) {
+            const { text, map } = textMap(); const q = query.toLowerCase(); const out = []; let idx = 0;
+            while ((idx = text.toLowerCase().indexOf(q, idx)) !== -1) { out.push({ start: idx, end: idx + query.length }); idx += Math.max(1, query.length); }
+            return { matches: out, map };
+        }
         function findText() {
             clearHighlights();
             const query = document.getElementById('find-input').value;
             if (!query) return;
-            const q = query.toLowerCase(); let count = 0;
-            collectTextNodes().forEach(node => {
-                let idx;
-                while ((idx = node.nodeValue.toLowerCase().indexOf(q)) !== -1) {
-                    const match = node.splitText(idx);
-                    match.splitText(query.length);
-                    const mark = document.createElement('mark');
-                    mark.className = 'word-highlight';
-                    mark.textContent = match.nodeValue;
-                    match.replaceWith(mark);
-                    node = mark.nextSibling;
-                    if (!node) break;
-                    count++;
-                }
+            const { matches, map } = findMatches(query);
+            [...matches].reverse().forEach(m => {
+                map.filter(e => e.end > m.start && e.start < m.end).reverse().forEach(e => {
+                    const from = Math.max(0, m.start - e.start), to = Math.min(e.node.nodeValue.length, m.end - e.start);
+                    let node = e.node;
+                    if (to < node.nodeValue.length) node.splitText(to);
+                    const mid = from > 0 ? node.splitText(from) : node;
+                    const mark = document.createElement('mark'); mark.className = 'word-highlight';
+                    mark.textContent = mid.nodeValue; mid.replaceWith(mark);
+                });
             });
-            showToast(count ? `Found ${count} match(es)` : 'No matches found', count ? 'info' : 'warning');
+            showToast(matches.length ? `Found ${matches.length} match(es)` : 'No matches found', matches.length ? 'info' : 'warning');
+        }
+        function doReplace(limit) {
+            const findVal = document.getElementById('find-input').value;
+            const replaceVal = document.getElementById('replace-input').value;
+            if (!findVal) return 0;
+            clearHighlights();
+            const { matches, map } = findMatches(findVal);
+            const chosen = limit ? matches.slice(0, limit) : matches;
+            [...chosen].reverse().forEach(m => {
+                const segs = map.filter(e => e.end > m.start && e.start < m.end);
+                segs.forEach((e, i) => {
+                    const from = Math.max(0, m.start - e.start), to = Math.min(e.node.nodeValue.length, m.end - e.start);
+                    e.node.nodeValue = e.node.nodeValue.slice(0, from) + (i === 0 ? replaceVal : '') + e.node.nodeValue.slice(to);
+                });
+            });
+            if (chosen.length) { userEdited = true; markDirty(); updateStatistics(); }
+            return chosen.length;
         }
         function replaceText() {
-            const findVal = document.getElementById('find-input').value;
-            const replaceVal = document.getElementById('replace-input').value;
-            if (!findVal) return;
-            clearHighlights();
-            for (const node of collectTextNodes()) {
-                const idx = node.nodeValue.toLowerCase().indexOf(findVal.toLowerCase());
-                if (idx !== -1) {
-                    node.nodeValue = node.nodeValue.slice(0, idx) + replaceVal + node.nodeValue.slice(idx + findVal.length);
-                    markDirty(); updateStatistics();
-                    showToast('Replaced 1 occurrence', 'success');
-                    return;
-                }
-            }
-            showToast('No matches found', 'warning');
+            const n = doReplace(1);
+            showToast(n ? 'Replaced 1 occurrence' : 'No matches found', n ? 'success' : 'warning');
         }
         function replaceAllText() {
-            const findVal = document.getElementById('find-input').value;
-            const replaceVal = document.getElementById('replace-input').value;
-            if (!findVal) return;
-            clearHighlights();
-            const q = findVal.toLowerCase(); let count = 0;
-            collectTextNodes().forEach(node => {
-                let out = '', rest = node.nodeValue, idx;
-                while ((idx = rest.toLowerCase().indexOf(q)) !== -1) {
-                    out += rest.slice(0, idx) + replaceVal;
-                    rest = rest.slice(idx + findVal.length); count++;
-                }
-                node.nodeValue = out + rest;
-            });
-            if (count) { markDirty(); updateStatistics(); }
-            showToast(count ? `Replaced all ${count} occurrences` : 'No matches found', count ? 'success' : 'warning');
+            const n = doReplace(0);
+            showToast(n ? `Replaced all ${n} occurrences` : 'No matches found', n ? 'success' : 'warning');
         }
         function clearHighlights() {
             const editor = document.getElementById('editor');
@@ -1735,7 +1936,7 @@ function collectTextNodes() {
             const breaks = editor.querySelectorAll('.page-break').length;
             const pages = Math.max(1, Math.ceil((editor.scrollHeight || pageH) / pageH), breaks + 1);
             document.getElementById('stat-words').textContent = words;
-            document.getElementById('stat-pages').textContent = pages;
+            document.getElementById('stat-pages').textContent = Math.min(pages, currentPageNumber(pageH));
             document.getElementById('stat-pages-total').textContent = pages;
             document.getElementById('modal-stat-pages').textContent = pages;
             document.getElementById('modal-stat-words').textContent = words;
@@ -1746,6 +1947,17 @@ function collectTextNodes() {
             document.getElementById('modal-stat-reading-time').textContent = `${readingTime} min`;
         }
 
+        function currentPageNumber(pageH) {
+            try {
+                const sel = window.getSelection();
+                if (sel.rangeCount && document.getElementById('editor').contains(sel.anchorNode)) {
+                    let node = sel.anchorNode; if (node.nodeType !== 1) node = node.parentElement;
+                    if (node) return Math.max(1, Math.floor((node.offsetTop || 0) / (pageH || 900)) + 1);
+                }
+            } catch (e) {}
+            return 1;
+        }
+        function updateCurrentPage() { updateStatistics(); }
         function openStatsModal() {
             updateStatistics();
             document.getElementById('stats-modal').classList.remove('hidden');
@@ -1757,29 +1969,56 @@ function collectTextNodes() {
 
         // Global Search Bar Handler
         function handleGlobalSearch(event) {
-            if (event.key === 'Enter') {
-                const q = event.target.value.toLowerCase();
-                if (q.includes('print')) window.print();
-                else if (q.includes('save')) saveDocument();
-                else if (q.includes('find')) openFindModal();
-                else if (q.includes('dark')) toggleDarkMode();
-                else if (q.includes('word') || q.includes('stat')) openStatsModal();
-                else showToast(`No matching command for "${q}"`, 'warning');
-                event.target.value = '';
-            }
+            if (event.key !== 'Enter') return;
+            const q = event.target.value.trim().toLowerCase();
+            if (!q) return;
+            const cmds = [
+                ['print', () => window.print()], ['export pdf', exportToPDF], ['pdf', exportToPDF],
+                ['save export download', saveDocument], ['find replace search', openFindModal],
+                ['dark mode theme light', toggleDarkMode], ['word count statistics stats', openStatsModal],
+                ['table insert', () => { switchTab('insert'); document.getElementById('table-picker-menu').classList.remove('hidden'); }],
+                ['image picture photo insert', openImageModal], ['cover page insert', insertCoverPage],
+                ['page break insert', insertPageBreak], ['footnote insert', insertFootnote],
+                ['table of contents toc insert', insertTableOfContents], ['callout note warning insert', () => insertCallout('note')],
+                ['date time insert', insertDateTime], ['horizontal line rule insert', insertHorizontalRule],
+                ['read aloud speak stop reading', speakText], ['bold', () => execCmd('bold')],
+                ['italic', () => execCmd('italic')], ['underline', () => execCmd('underline')],
+                ['heading 1 h1', () => applyHeading('h1')], ['heading 2 h2', () => applyHeading('h2')],
+                ['clear formatting', clearFormatting], ['undo', () => execCmd('undo')], ['redo', () => execCmd('redo')],
+                ['select all', () => execCmd('selectAll')], ['paste', pasteText],
+                ['watermark draft confidential', () => { switchTab('layout'); document.getElementById('watermark-select').focus(); }],
+                ['margins orientation page size layout', () => switchTab('layout')],
+                ['ruler gridlines view zoom', () => switchTab('view')],
+                ['zoom in', () => zoomAdjust(10)], ['zoom out', () => zoomAdjust(-10)],
+                ['web layout view', () => setViewMode('web')], ['print layout view', () => setViewMode('print')],
+                ['read mode view', () => setViewMode('read')],
+                ['new blank document template', () => loadTemplate('blank')],
+                ['resume template', () => loadTemplate('resume')], ['report template', () => loadTemplate('report')],
+                ['minutes template', () => loadTemplate('minutes')],
+                ['line spacing double', () => setLineSpacing('2.0')],
+            ];
+            let best = null, bestScore = 0;
+            cmds.forEach(([keys, fn]) => {
+                let score = 0;
+                keys.split(' ').forEach(k => { if (k === q) score += 10; else if (k.startsWith(q) || q.startsWith(k)) score += 5;  });
+                if (score > bestScore) { bestScore = score; best = fn; }
+            });
+            if (best && bestScore > 0) { best(); event.target.value = ''; }
+            else showToast(`No matching command for "${q}"`, 'warning');
         }
 
         // Speech Read Aloud (Web Speech API)
         function speakText() {
-            const text = document.getElementById('editor').innerText;
-            if ('speechSynthesis' in window && text) {
-                window.speechSynthesis.cancel();
-                const utterance = new SpeechSynthesisUtterance(text);
-                window.speechSynthesis.speak(utterance);
-                showToast('Reading document aloud...', 'info');
-            } else {
-                showToast('Speech synthesis not supported in browser', 'warning');
+            if (!('speechSynthesis' in window)) { showToast('Speech synthesis not supported in browser', 'warning'); return; }
+            if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                window.speechSynthesis.cancel(); showToast('Reading stopped', 'info'); return;
             }
+            const text = document.getElementById('editor').innerText;
+            if (!text.trim()) { showToast('Nothing to read', 'warning'); return; }
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.onend = () => showToast('Finished reading', 'info');
+            window.speechSynthesis.speak(utterance);
+            showToast('Reading document aloud... (run again to stop)', 'info');
         }
 
         // Document Export Modal Controls
@@ -1792,27 +2031,49 @@ function collectTextNodes() {
         }
 
         // Document Storage & File Export Operations (TXT, DOCX, HTML)
+        function exportHtmlContent() {
+            const editor = document.getElementById('editor');
+            const clone = editor.cloneNode(true);
+            clone.querySelectorAll('.word-highlight').forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
+            const srcEls = [editor, ...editor.querySelectorAll('*')];
+            const dstEls = [clone, ...clone.querySelectorAll('*')];
+            const props = ['color','background-color','font-family','font-size','font-weight','font-style','text-align','text-decoration','line-height','letter-spacing','margin-top','margin-right','margin-bottom','margin-left','padding-top','padding-right','padding-bottom','padding-left','border-top','border-right','border-bottom','border-left','border-collapse','list-style-type','float','max-width','width','height','vertical-align','text-transform'];
+            srcEls.forEach((src, i) => {
+                const dst = dstEls[i]; if (!dst) return;
+                const cs = getComputedStyle(src);
+                dst.removeAttribute('class');
+                dst.style.cssText = props.map(p => p + ':' + cs.getPropertyValue(p)).join(';');
+            });
+            clone.removeAttribute('id'); clone.removeAttribute('contenteditable');
+            return sanitizeHtml(clone.innerHTML);
+        }
         function exportDocument(format) {
             if (format === 'docx') format = 'doc';
             let rawTitle = document.getElementById('doc-title').value.trim() || 'Document';
             const baseTitle = rawTitle.replace(/\.(docx|html|htm|txt|doc)$/i, '').replace(/[\\/:*?"<>|]/g, '_') || 'Document';
-            const content = cleanEditorHtml();
-            const css = "body{font-family:'Segoe UI',Arial,sans-serif;line-height:1.6;color:#242424;max-width:816px;margin:40px auto;padding:0 24px}" +
+            const content = exportHtmlContent();
+            const [pw, ph] = pageDimensions();
+            const wm = watermarkText !== 'NONE' ? `<div style="position:fixed;top:45%;left:50%;transform:translate(-50%,-50%) rotate(-45deg);font-size:5rem;font-weight:900;color:rgba(200,200,200,0.35);pointer-events:none;white-space:nowrap">${escapeHtml(watermarkText)}</div>` : '';
+            const css = `@page{size:${pw / 96}in ${ph / 96}in;margin:0}` +
+                `body{font-family:'Segoe UI',Arial,sans-serif;line-height:1.6;color:#242424;background:${pageColor};max-width:${pw}px;margin:0 auto;padding:${document.getElementById('editor').style.padding || '96px'};box-sizing:border-box}` +
                 "table{border-collapse:collapse;width:100%}td,th{border:1px solid #d1d5db;padding:8px 12px}" +
                 "blockquote{border-left:4px solid #0f6cbd;padding-left:1rem;color:#4b5563;font-style:italic}" +
-                "img{max-width:100%;height:auto}.page-break{break-after:page;page-break-after:always;border:none;color:transparent}";
+                "img{max-width:100%;height:auto}.page-break{break-after:page;page-break-after:always;border:none;color:transparent;font-size:0}" +
+                ".footnotes{border-top:1px solid #d1d5db;margin-top:2rem;padding-top:.75rem;font-size:.8rem}";
             let blob, filename;
             if (format === 'html') {
-                const fullHtml = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>${escapeHtml(baseTitle)}</title>\n<style>${css}</style>\n</head>\n<body>\n${content}\n</body>\n</html>`;
+                const fullHtml = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>${escapeHtml(baseTitle)}</title>\n<style>${css}</style>\n</head>\n<body>\n${wm}${content}\n</body>\n</html>`;
                 blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
                 filename = `${baseTitle}.html`;
             } else if (format === 'doc') {
                 const wordHtml = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>` +
-                `<head><meta charset='utf-8'><title>${escapeHtml(baseTitle)}</title><style>${css}</style></head><body>${content}</body></html>`;
+                `<head><meta charset='utf-8'><title>${escapeHtml(baseTitle)}</title><style>${css}</style></head><body>${wm}${content}</body></html>`;
                 blob = new Blob(['\ufeff' + wordHtml], { type: 'application/msword' });
                 filename = `${baseTitle}.doc`;
             } else if (format === 'txt') {
-                blob = new Blob([document.getElementById('editor').innerText || ''], { type: 'text/plain;charset=utf-8' });
+                const clone = document.getElementById('editor').cloneNode(true);
+                clone.querySelectorAll('.page-break').forEach(el => el.remove());
+                blob = new Blob([clone.innerText || clone.textContent || ''], { type: 'text/plain;charset=utf-8' });
                 filename = `${baseTitle}.txt`;
             }
             if (blob) {
@@ -1831,19 +2092,22 @@ function collectTextNodes() {
             toggleBackstage(false);
             window.print();
         }
-
-        function openLocalFile(event) {
-            const file = event.target.files[0];
-            event.target.value = '';
+        function snapshotForUndo() {
+            replaceUndo = { html: document.getElementById('editor').innerHTML, title: document.getElementById('doc-title').value };
+            replaceUndoSeq = editSeq + 1;
+        }
+        function handleImportFile(file) {
             if (!file) return;
             const ext = (file.name.split('.').pop() || '').toLowerCase();
             if (ext === 'docx') { showToast('DOCX import is not supported. Save as HTML or TXT first.', 'warning'); return; }
             if (!['html','htm','txt','doc'].includes(ext)) { showToast('Unsupported file type', 'warning'); return; }
+            if (file.size > 10 * 1024 * 1024) { showToast('File is too large (max 10 MB)', 'warning'); return; }
             if (!confirmOverwrite()) return;
             const reader = new FileReader();
             reader.onload = function(e) {
                 const raw = String(e.target.result);
                 if (raw.includes('\u0000')) { showToast('That file looks like a binary document and cannot be imported', 'warning'); return; }
+                snapshotForUndo();
                 const editor = document.getElementById('editor');
                 if (ext === 'txt') {
                     editor.innerHTML = raw.split(/\r?\n/).map(line => '<p>' + (escapeHtml(line) || '<br>') + '</p>').join('');
@@ -1851,17 +2115,24 @@ function collectTextNodes() {
                     editor.innerHTML = sanitizeHtml(raw);
                 }
                 document.getElementById('doc-title').value = file.name.replace(/\.docx$/i, '.doc');
-                userEdited = true; markDirty();
-                updateStatistics();
+                userEdited = true; markDirty(); replaceUndoSeq = editSeq;
+                renumberFootnotes(); updateStatistics();
                 toggleBackstage(false);
-                showToast(`Opened ${file.name}`, 'success');
+                showToast(`Opened ${file.name} (Ctrl+Z to undo)`, 'success');
             };
+            reader.onerror = () => showToast('Could not read that file', 'warning');
             reader.readAsText(file);
+        }
+        function openLocalFile(event) {
+            const file = event.target.files[0];
+            event.target.value = '';
+            handleImportFile(file);
         }
 
         // Templates Generator
         function loadTemplate(type) {
             if (!confirmOverwrite()) return;
+            snapshotForUndo();
             const editor = document.getElementById('editor');
             if (type === 'blank') {
                 editor.innerHTML = '<p><br></p>';
@@ -1914,24 +2185,49 @@ function collectTextNodes() {
                 `;
                 document.getElementById('doc-title').value = 'Meeting_Minutes.doc';
             }
-            userEdited = true; markDirty();
+            userEdited = true; markDirty(); replaceUndoSeq = editSeq;
             toggleBackstage(false);
             updateStatistics();
-            showToast('Loaded template', 'info');
+            showToast('Loaded template (Ctrl+Z to undo)', 'info');
         }
 
         // Keyboard Shortcuts Handler
+        function trapModalFocus(e) {
+            if (e.key !== 'Tab') return;
+            const modal = [...document.querySelectorAll('[role="dialog"]')].find(m => !m.classList.contains('hidden'));
+            if (!modal) return;
+            const focusables = [...modal.querySelectorAll('button,input,select,textarea,a[href],[tabindex]')].filter(el => !el.disabled && el.offsetParent !== null);
+            if (!focusables.length) return;
+            const first = focusables[0], last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
         function handleKeyboardShortcuts(e) {
-            if (e.key === 'Escape') { closeExportModal(); closeFindModal(); closeStatsModal(); closeImageModal(); toggleBackstage(false); return; }
-            if (e.ctrlKey || e.metaKey) {
-                switch(e.key.toLowerCase()) {
-                    case 'b': e.preventDefault(); execCmd('bold'); break;
-                    case 'i': e.preventDefault(); execCmd('italic'); break;
-                    case 'u': e.preventDefault(); execCmd('underline'); break;
-                    case 's': e.preventDefault(); saveDocument(); break;
-                    case 'f': e.preventDefault(); openFindModal(); break;
-                    case 'p': e.preventDefault(); window.print(); break;
-                }
+            if (e.key === 'Escape') {
+                if (cancelFormatPainter()) return;
+                const menu = document.getElementById('table-picker-menu');
+                if (menu && !menu.classList.contains('hidden')) { menu.classList.add('hidden'); return; }
+                closeExportModal(); closeFindModal(); closeStatsModal(); closeImageModal(); toggleBackstage(false); return;
+            }
+            if (!(e.ctrlKey || e.metaKey)) return;
+            const t = e.target;
+            const inField = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+            const key = e.key.toLowerCase();
+            if (key === 'z' && replaceUndo && editSeq === replaceUndoSeq && !inField) {
+                e.preventDefault();
+                document.getElementById('editor').innerHTML = replaceUndo.html;
+                document.getElementById('doc-title').value = replaceUndo.title;
+                replaceUndo = null; userEdited = true; markDirty(); updateStatistics();
+                showToast('Undid document replacement', 'info');
+                return;
+            }
+            switch(key) {
+                case 'b': if (!inField) { e.preventDefault(); execCmd('bold'); } break;
+                case 'i': if (!inField) { e.preventDefault(); execCmd('italic'); } break;
+                case 'u': if (!inField) { e.preventDefault(); execCmd('underline'); } break;
+                case 's': e.preventDefault(); saveDocument(); break;
+                case 'f': e.preventDefault(); openFindModal(); break;
+                case 'p': e.preventDefault(); window.print(); break;
             }
         }
     </script>

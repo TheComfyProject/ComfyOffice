@@ -165,6 +165,16 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             border-top-color: #31c46d;
         }
         #gridCanvas { touch-action: none; }
+        html, body { max-width: 100%; overflow-x: hidden; }
+        body > nav { overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+        .ribbon-content { overflow-x: auto; max-width: 100%; scrollbar-width: thin; }
+        .ribbon-content > * { flex-shrink: 0; }
+        #doc-title { max-width: 42vw; }
+        #formula-input { min-width: 0; }
+        @media (max-width: 640px) {
+            header, footer { flex-wrap: wrap; }
+            #zoom-slider { width: 56px; }
+        }
         @media print {
             .no-print, header, nav, footer { display: none !important; }
             body { overflow: visible; height: auto; }
@@ -326,6 +336,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                         <option value="Currency">Currency ($)</option>
                         <option value="Percent">Percent (%)</option>
                         <option value="Number">Number (1,234.00)</option>
+                        <option value="Date">Date (yyyy-mm-dd)</option>
                     </select>
                     <div class="flex items-center justify-center space-x-2">
                         <button onclick="applyCellFormat('numFormat', 'Currency')" class="px-1.5 py-0.5 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded text-xs font-semibold text-gray-700" title="Format as Currency">$</button>
@@ -349,6 +360,10 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                     <button onclick="deleteSelectedRow()" class="p-1 hover:bg-gray-100 border border-gray-200 rounded text-xs flex flex-col items-center" title="Delete Row">
                         <i class="fa-solid fa-trash text-rose-600"></i>
                         <span class="text-[9px]">Del Row</span>
+                    </button>
+                    <button onclick="deleteSelectedCol()" class="p-1 hover:bg-gray-100 border border-gray-200 rounded text-xs flex flex-col items-center" title="Delete Column">
+                        <i class="fa-solid fa-trash text-rose-600"></i>
+                        <span class="text-[9px]">Del Col</span>
                     </button>
                 </div>
                 <span class="text-[9px] text-gray-400 uppercase tracking-wider font-semibold">Cells</span>
@@ -407,10 +422,36 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         </div>
 
         <!-- OTHER TAB PLACEHOLDERS -->
-        <div id="ribbon-insert" class="ribbon-content hidden text-xs text-gray-500 py-2">Insert shapes, charts, images, and tables.</div>
-        <div id="ribbon-layout" class="ribbon-content hidden text-xs text-gray-500 py-2">Configure grid print areas, page orientation, and margins.</div>
-        <div id="ribbon-data" class="ribbon-content hidden text-xs text-gray-500 py-2">Data validation, CSV import, and data filtering tools.</div>
-        <div id="ribbon-review" class="ribbon-content hidden text-xs text-gray-500 py-2">Spell check, cell comments, and sheet protection.</div>
+        <div id="ribbon-insert" class="ribbon-content hidden flex items-center space-x-2 py-1">
+            <button onclick="insertRow()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Insert Row</button>
+            <button onclick="insertCol()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Insert Column</button>
+            <button onclick="addNewSheet()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">New Sheet</button>
+            <button onclick="mergeSelectedCells()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Merge Cells</button>
+            <button onclick="insertDateTime()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Date &amp; Time</button>
+        </div>
+        <div id="ribbon-layout" class="ribbon-content hidden flex items-center space-x-2 py-1">
+            <label class="text-xs">Orientation
+                <select id="page-orientation" onchange="setPageSetup('orientation', this.value)" class="text-xs border border-gray-300 rounded px-1 py-0.5 bg-white">
+                    <option value="portrait">Portrait</option><option value="landscape">Landscape</option>
+                </select></label>
+            <label class="text-xs">Margins
+                <select id="page-margins" onchange="setPageSetup('margins', this.value)" class="text-xs border border-gray-300 rounded px-1 py-0.5 bg-white">
+                    <option value="10mm">Narrow</option><option value="20mm">Normal</option><option value="30mm">Wide</option>
+                </select></label>
+            <button onclick="window.print()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Print</button>
+        </div>
+        <div id="ribbon-data" class="ribbon-content hidden flex items-center space-x-2 py-1">
+            <button onclick="sortRange('asc')" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Sort A→Z</button>
+            <button onclick="sortRange('desc')" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Sort Z→A</button>
+            <button onclick="removeDuplicates()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Remove Duplicates</button>
+            <button onclick="openFindModal()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Find &amp; Replace</button>
+            <button onclick="clearSelectedRange()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Clear Range</button>
+        </div>
+        <div id="ribbon-review" class="ribbon-content hidden flex items-center space-x-2 py-1">
+            <button onclick="toggleSheetProtection()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Protect Sheet</button>
+            <button onclick="openStatsModal()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Statistics</button>
+            <button onclick="openFindModal()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Find &amp; Replace</button>
+        </div>
     </div>
 
     <!-- FORMULA BAR CONTAINER -->
@@ -607,7 +648,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                         <i class="fa-solid fa-file-csv text-blue-600 text-2xl"></i>
                         <div>
                             <span class="block text-xs font-bold text-gray-800 group-hover:text-emerald-700">Comma Separated Values (.csv)</span>
-                            <span class="block text-[10px] text-gray-500">Standard plain text tabular file</span>
+                            <span class="block text-[10px] text-gray-500">Current sheet only (UTF-8 with BOM for Excel)</span>
                         </div>
                     </div>
                     <i class="fa-solid fa-download text-gray-400 group-hover:text-emerald-600 text-xs"></i>
@@ -618,7 +659,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                         <i class="fa-solid fa-file-code text-amber-600 text-2xl"></i>
                         <div>
                             <span class="block text-xs font-bold text-gray-800 group-hover:text-emerald-700">HTML Table (.html)</span>
-                            <span class="block text-[10px] text-gray-500">Web-viewable styled table format</span>
+                            <span class="block text-[10px] text-gray-500">All sheets as web-viewable tables</span>
                         </div>
                     </div>
                     <i class="fa-solid fa-download text-gray-400 group-hover:text-emerald-600 text-xs"></i>
@@ -709,9 +750,36 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         const DEFAULT_ROW_HEIGHT = 24;
 
         // --- GLOBAL APP STATE ---
-        let sheets = {
-            'Sheet1': { cells: {} }
-        };
+        // Null-prototype maps so a sheet literally named "__proto__" is a
+        // normal own property instead of mutating the object prototype.
+        function nullObj() { return Object.create(null); }
+        function normalizeWorkbook(wb) {
+            const out = nullObj();
+            if (!wb || typeof wb !== 'object') { out['Sheet1'] = { cells: nullObj(), merges: [] }; return out; }
+            for (const name of Object.keys(wb)) {
+                const sh = wb[name] && typeof wb[name] === 'object' ? wb[name] : {};
+                const cells = nullObj();
+                if (sh.cells && typeof sh.cells === 'object') {
+                    for (const k of Object.keys(sh.cells)) {
+                        if (/^[A-Z]+[1-9][0-9]*$/.test(k)) cells[k] = sh.cells[k];
+                    }
+                }
+                out[name] = { cells, merges: Array.isArray(sh.merges) ? sh.merges : [],
+                              protected: !!sh.protected };
+            }
+            if (!Object.keys(out).length) out['Sheet1'] = { cells: nullObj(), merges: [] };
+            return out;
+        }
+        // Strict numeric test: "00123" and "0x10" stay text, "12abc" is not 12.
+        function isNumericRaw(v) {
+            if (typeof v === 'number') return isFinite(v);
+            if (typeof v !== 'string') return false;
+            const t = v.trim();
+            if (/^[+-]?0\d/.test(t)) return false; // leading-zero codes stay text
+            return /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t);
+        }
+        let sheets = normalizeWorkbook({ 'Sheet1': { cells: {}, merges: [] } });
+        let pageSetup = { orientation: 'portrait', margins: '20mm' };
         let currentSheetName = 'Sheet1';
         let undoStack = [];
         let redoStack = [];
@@ -779,6 +847,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             const minC = Math.min(c1.c, c2.c);
             const maxC = Math.max(c1.c, c2.c);
 
+            if (minR < 0 || minC < 0 || maxR >= TOTAL_ROWS || maxC >= TOTAL_COLS) throw formulaError('#REF!');
             if ((maxR - minR + 1) * (maxC - minC + 1) > MAX_RANGE_CELLS) throw formulaError('#VALUE!');
             const keys = [];
             for (let r = minR; r <= maxR; r++) {
@@ -790,7 +859,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         }
 
         // --- FORMULA COMPUTATION ENGINE (safe parser, no Function/eval) ---
-        const MAX_RANGE_CELLS = 10000;
+        const MAX_RANGE_CELLS = TOTAL_ROWS * TOTAL_COLS;
         function formulaError(code) { const e = new Error(code); e.code = code; return e; }
         function isErrorValue(v) { return typeof v === 'string' && /^#(VALUE!|DIV\/0!|REF!|NAME\?|ERROR!|CIRCULAR!|NUM!)$/.test(v); }
         function escapeHtml(v) {
@@ -817,6 +886,16 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                 const rest = src.slice(i);
                 let m = rest.match(/^(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?/);
                 if (m) { tokens.push({ t:'num', v:parseFloat(m[0]) }); i += m[0].length; continue; }
+                if (/^#REF!/i.test(rest)) { tokens.push({ t:'error', v:'#REF!' }); i += 5; continue; }
+                // Sheet-qualified reference: Sheet2!A1, 'My Sheet'!A1:B2
+                m = rest.match(/^(?:'((?:[^']|'')+)'|([A-Za-z0-9_]+))!\$?([A-Za-z]{1,3})\$?(\d+)(?::\$?([A-Za-z]{1,3})\$?(\d+))?/);
+                if (m) {
+                    const sheet = (m[1] !== undefined ? m[1].replace(/''/g, "'") : m[2]);
+                    const a = (m[3] + m[4]).toUpperCase();
+                    if (m[5]) tokens.push({ t:'range', v:a + ':' + (m[5] + m[6]).toUpperCase(), sheet });
+                    else tokens.push({ t:'cell', v:a, sheet });
+                    i += m[0].length; continue;
+                }
                 m = rest.match(/^\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?/);
                 if (m && !/^\$?[A-Za-z]+\d+\s*\(/.test(rest)) {
                     const clean = m[0].replace(/\$/g,'').toUpperCase();
@@ -860,22 +939,24 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                 return left;
             }
             function parseMul() {
-                let left = parseUnary();
+                let left = parsePower();
                 while (peek().t === 'op' && ['*','/','%'].includes(peek().v)) {
-                    const op = next().v; left = { kind:'bin', op, left, right:parseUnary() };
+                    const op = next().v; left = { kind:'bin', op, left, right:parsePower() };
                 }
                 return left;
             }
-            function parseUnary() {
+            function parseSigned() {
                 if (peek().t === 'op' && (peek().v === '-' || peek().v === '+')) {
-                    const op = next().v; return { kind:'un', op, arg:parseUnary() };
+                    const op = next().v; return { kind:'un', op, arg:parseSigned() };
                 }
-                return parsePower();
+                return parsePostfix();
             }
             function parsePower() {
-                const base = parsePostfix();
-                if (peek().t === 'op' && peek().v === '^') { next(); return { kind:'bin', op:'^', left:base, right:parseUnary() }; }
-                return base;
+                let left = parseSigned();
+                while (peek().t === 'op' && peek().v === '^') {
+                    next(); left = { kind:'bin', op:'^', left, right:parseSigned() };
+                }
+                return left;
             }
             function parsePostfix() {
                 let node = parsePrimary();
@@ -891,8 +972,9 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                 const tk = next();
                 if (tk.t === 'num') return { kind:'lit', v:tk.v };
                 if (tk.t === 'str') return { kind:'lit', v:tk.v };
-                if (tk.t === 'cell') return { kind:'cell', v:tk.v };
-                if (tk.t === 'range') return { kind:'range', v:tk.v };
+                if (tk.t === 'error') return { kind:'error', v:tk.v };
+                if (tk.t === 'cell') return { kind:'cell', v:tk.v, sheet:tk.sheet };
+                if (tk.t === 'range') return { kind:'range', v:tk.v, sheet:tk.sheet };
                 if (tk.t === 'op' && tk.v === '(') { const e = parseComparison(); expectOp(')'); return e; }
                 if (tk.t === 'ident') {
                     if (tk.v === 'TRUE') return { kind:'lit', v:true };
@@ -918,8 +1000,8 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             if (typeof v === 'boolean') return v ? 1 : 0;
             if (typeof v === 'number') return v;
             if (isErrorValue(v)) throw formulaError(v);
+            if (!isNumericRaw(v)) throw formulaError('#VALUE!');
             const n = Number(String(v).trim());
-            if (String(v).trim() === '' || isNaN(n)) throw formulaError('#VALUE!');
             return n;
         }
         function toText(v) {
@@ -947,14 +1029,22 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                 try { return evaluateFormula(raw, cellKey, visited, sheetName); }
                 finally { visited.delete(id); }
             }
+            if (typeof raw === 'boolean') return raw;
+            if (raw === 'TRUE' || raw === 'FALSE') return raw === 'TRUE';
+            if (isNumericRaw(raw)) return Number(raw);
             return raw;
         }
 
         function evalNode(node, sheetName, visited) {
             switch (node.kind) {
                 case 'lit': return node.v;
+                case 'error': throw formulaError(node.v);
                 case 'cell': {
-                    const v = resolveCellValue(sheetName, node.v, visited);
+                    const targetSheet = node.sheet !== undefined ? node.sheet : sheetName;
+                    if (!Object.prototype.hasOwnProperty.call(sheets, targetSheet)) throw formulaError('#REF!');
+                    const co = cellKeyToCoords(node.v);
+                    if (co.r < 0 || co.c < 0 || co.r >= TOTAL_ROWS || co.c >= TOTAL_COLS) throw formulaError('#REF!');
+                    const v = resolveCellValue(targetSheet, node.v, visited);
                     if (isErrorValue(v)) throw formulaError(v);
                     return v;
                 }
@@ -968,8 +1058,8 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                     const l = evalNode(node.left, sheetName, visited);
                     const r = evalNode(node.right, sheetName, visited);
                     if (['=','<>','<','>','<=','>='].includes(node.op)) {
-                        const ln = (typeof l === 'number' || (typeof l === 'string' && l.trim() !== '' && !isNaN(Number(l))));
-                        const rn = (typeof r === 'number' || (typeof r === 'string' && r.trim() !== '' && !isNaN(Number(r))));
+                        const ln = isNumericRaw(l);
+                        const rn = isNumericRaw(r);
                         let cmp;
                         if (ln && rn) cmp = Math.sign(toNumber(l) - toNumber(r));
                         else cmp = toText(l).toLowerCase() < toText(r).toLowerCase() ? -1 :
@@ -998,8 +1088,10 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             const out = [];
             for (const arg of args) {
                 if (arg.kind === 'range') {
+                    const targetSheet = arg.sheet !== undefined ? arg.sheet : sheetName;
+                    if (!Object.prototype.hasOwnProperty.call(sheets, targetSheet)) throw formulaError('#REF!');
                     for (const k of expandRange(arg.v)) {
-                        const v = resolveCellValue(sheetName, k, visited);
+                        const v = resolveCellValue(targetSheet, k, visited);
                         if (isErrorValue(v)) throw formulaError(v);
                         out.push(v);
                     }
@@ -1022,8 +1114,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                     .filter(v => v !== '' && v !== null && v !== undefined)
                     .map(v => {
                         if (typeof v === 'boolean') return v ? 1 : 0;
-                        const n = Number(v);
-                        return (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !isNaN(n))) ? n : null;
+                        return isNumericRaw(v) ? Number(v) : null;
                     }).filter(v => v !== null);
                 if (name === 'SUM') return vals.reduce((a,b)=>a+b,0);
                 if (name === 'COUNT') return vals.length;
@@ -1050,7 +1141,8 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         function getRawCellValue(cellKey, sheetName = currentSheetName) {
             const sheet = sheets[sheetName];
             if (!sheet || !sheet.cells[cellKey]) return '';
-            return sheet.cells[cellKey].raw || '';
+            const raw = sheet.cells[cellKey].raw;
+            return raw === undefined || raw === null ? '' : String(raw);
         }
 
         function getCellValue(cellKey, visited = new Set(), sheetName = currentSheetName) {
@@ -1083,39 +1175,45 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             }
         }
 
-        function recalculateAllFormulas(sheetName = currentSheetName) {
-            const sheet = sheets[sheetName];
-            if (!sheet) return;
+        function recalculateAllFormulas() {
             for (let pass = 0; pass < 10; pass++) {
                 let changed = false;
-                for (const key in sheet.cells) {
-                    const cell = sheet.cells[key];
-                    const raw = cell.raw;
-                    let val;
-                    if (typeof raw === 'string' && raw.startsWith('=')) {
-                        val = evaluateFormula(raw, key, new Set(), sheetName);
-                    } else if (raw !== undefined && raw !== '' && !isNaN(Number(raw))) {
-                        val = Number(raw);
-                    } else {
-                        val = raw === undefined ? '' : raw;
+                for (const sheetName of Object.keys(sheets)) {
+                    const sheet = sheets[sheetName];
+                    for (const key of Object.keys(sheet.cells)) {
+                        const cell = sheet.cells[key];
+                        const raw = cell.raw;
+                        let val;
+                        if (typeof raw === 'string' && raw.startsWith('=')) {
+                            val = evaluateFormula(raw, key, new Set(), sheetName);
+                        } else if (typeof raw === 'boolean') {
+                            val = raw;
+                        } else if (raw === 'TRUE' || raw === 'FALSE') {
+                            val = raw === 'TRUE';
+                        } else if (isNumericRaw(raw)) {
+                            val = Number(raw);
+                        } else {
+                            val = raw === undefined || raw === null ? '' : raw;
+                        }
+                        if (cell.val !== val) { cell.val = val; changed = true; }
                     }
-                    if (cell.val !== val) { cell.val = val; changed = true; }
                 }
                 if (!changed) break;
             }
-            if (sheetName === currentSheetName) scheduleAutosave();
+            scheduleAutosave();
         }
 
         // --- NUMBER FORMATTING ---
         function formatDisplayValue(val, format) {
             if (val === undefined || val === null || val === '') return '';
-            if (typeof val === 'string' && val.startsWith('#')) return val; // Error strings
-
-            const num = parseFloat(val);
-            if (isNaN(num)) return String(val);
-
+            if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
+            if (typeof val === 'string' && isErrorValue(val)) return val;
+            if (format === 'Date') return String(val);
+            if (!isNumericRaw(val)) return String(val);
+            const num = Number(val);
             if (format === 'Currency') {
-                return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                const abs = Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                return (num < 0 ? '-$' : '$') + abs;
             } else if (format === 'Percent') {
                 return (num * 100).toFixed(1) + '%';
             } else if (format === 'Number') {
@@ -1125,6 +1223,28 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         }
 
         // --- CANVAS VIRTUAL RENDERER ---
+        function clampScroll() {
+            const container = document.getElementById('grid-container');
+            if (!container) { scrollX = Math.max(0, scrollX); scrollY = Math.max(0, scrollY); return; }
+            const scale = currentZoom / 100;
+            const maxX = Math.max(0, TOTAL_COLS * DEFAULT_COL_WIDTH * scale - (container.clientWidth - HEADER_WIDTH * scale));
+            const maxY = Math.max(0, TOTAL_ROWS * DEFAULT_ROW_HEIGHT * scale - (container.clientHeight - HEADER_HEIGHT * scale));
+            scrollX = Math.max(0, Math.min(maxX, scrollX));
+            scrollY = Math.max(0, Math.min(maxY, scrollY));
+        }
+        function ensureActiveVisible() {
+            const container = document.getElementById('grid-container');
+            if (!container) return;
+            const scale = currentZoom / 100;
+            const colW = DEFAULT_COL_WIDTH * scale, rowH = DEFAULT_ROW_HEIGHT * scale;
+            const viewW = container.clientWidth - HEADER_WIDTH * scale;
+            const viewH = container.clientHeight - HEADER_HEIGHT * scale;
+            if (activeCell.c * colW < scrollX) scrollX = activeCell.c * colW;
+            else if ((activeCell.c + 1) * colW > scrollX + viewW) scrollX = (activeCell.c + 1) * colW - viewW;
+            if (activeCell.r * rowH < scrollY) scrollY = activeCell.r * rowH;
+            else if ((activeCell.r + 1) * rowH > scrollY + viewH) scrollY = (activeCell.r + 1) * rowH - viewH;
+            clampScroll();
+        }
         function initCanvas() {
             const container = document.getElementById('grid-container');
             canvas = document.getElementById('gridCanvas');
@@ -1140,16 +1260,43 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             canvas.addEventListener('dblclick', handleCanvasDblClick);
             canvas.addEventListener('wheel', handleCanvasWheel, { passive: false });
             let lastTap = 0;
+            let pinch = null;
             const touchToMouse = t => ({ clientX: t.clientX, clientY: t.clientY, preventDefault(){} });
             canvas.addEventListener('touchstart', e => {
                 e.preventDefault();
+                if (e.touches.length === 2) {
+                    isDragging = false;
+                    const [a, b] = e.touches;
+                    pinch = { dist: Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY),
+                              midX: (a.clientX+b.clientX)/2, midY: (a.clientY+b.clientY)/2,
+                              zoom: currentZoom };
+                    return;
+                }
                 const now = Date.now();
                 if (now - lastTap < 350) handleCanvasDblClick(touchToMouse(e.touches[0]));
                 else handleCanvasMouseDown(touchToMouse(e.touches[0]));
                 lastTap = now;
             }, { passive: false });
-            canvas.addEventListener('touchmove', e => { e.preventDefault(); handleCanvasMouseMove(touchToMouse(e.touches[0])); }, { passive: false });
-            canvas.addEventListener('touchend', e => { e.preventDefault(); handleCanvasMouseUp(); }, { passive: false });
+            canvas.addEventListener('touchmove', e => {
+                e.preventDefault();
+                if (e.touches.length === 2 && pinch) {
+                    const [a, b] = e.touches;
+                    const dist = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
+                    const midX = (a.clientX+b.clientX)/2, midY = (a.clientY+b.clientY)/2;
+                    scrollX -= (midX - pinch.midX);
+                    scrollY -= (midY - pinch.midY);
+                    pinch.midX = midX; pinch.midY = midY;
+                    if (pinch.dist > 0) setZoom(Math.max(50, Math.min(150, Math.round(pinch.zoom * dist / pinch.dist))), false);
+                    clampScroll(); renderGrid();
+                    return;
+                }
+                handleCanvasMouseMove(touchToMouse(e.touches[0]));
+            }, { passive: false });
+            canvas.addEventListener('touchend', e => {
+                e.preventDefault();
+                if (e.touches.length < 2 && pinch) { pinch = null; scheduleAutosave(); }
+                handleCanvasMouseUp();
+            }, { passive: false });
         }
 
         function resizeCanvas() {
@@ -1380,35 +1527,114 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             };
         }
 
+        let headerDrag = null;   // 'col' | 'row' | null
+        let fillDrag = null;     // { src bounds, targetR, targetC }
         function handleCanvasMouseDown(e) {
             if (isEditing) commitCellEditor();
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+            const scale = currentZoom / 100;
+            const colW = DEFAULT_COL_WIDTH * scale, rowH = DEFAULT_ROW_HEIGHT * scale;
+            const hW = HEADER_WIDTH * scale, hH = HEADER_HEIGHT * scale;
 
+            // Fill handle (bottom-right corner of the selection)
+            const b = selectionBounds();
+            const fhX = hW + (b.maxC + 1) * colW - scrollX;
+            const fhY = hH + (b.maxR + 1) * rowH - scrollY;
+            if (Math.abs(mx - fhX) <= 7 && Math.abs(my - fhY) <= 7) {
+                fillDrag = { src: b, targetR: b.maxR, targetC: b.maxC };
+                return;
+            }
+            // Corner: select all
+            if (mx < hW && my < hH) {
+                activeCell = { r: 0, c: 0 };
+                selection = { startR: 0, startC: 0, endR: TOTAL_ROWS - 1, endC: TOTAL_COLS - 1 };
+                syncFormulaBar(); renderGrid(); updateStatusBarStats();
+                return;
+            }
+            // Column header: select whole column(s)
+            if (my < hH && mx >= hW) {
+                const c = Math.max(0, Math.min(TOTAL_COLS - 1, Math.floor((mx - hW + scrollX) / colW)));
+                headerDrag = 'col';
+                activeCell = { r: 0, c };
+                selection = { startR: 0, startC: c, endR: TOTAL_ROWS - 1, endC: c };
+                syncFormulaBar(); renderGrid(); updateStatusBarStats();
+                return;
+            }
+            // Row header: select whole row(s)
+            if (mx < hW && my >= hH) {
+                const r = Math.max(0, Math.min(TOTAL_ROWS - 1, Math.floor((my - hH + scrollY) / rowH)));
+                headerDrag = 'row';
+                activeCell = { r, c: 0 };
+                selection = { startR: r, startC: 0, endR: r, endC: TOTAL_COLS - 1 };
+                syncFormulaBar(); renderGrid(); updateStatusBarStats();
+                return;
+            }
             const coords = getGridCoordsFromMouse(e);
             if (!coords) return;
-
             activeCell = { r: coords.r, c: coords.c };
             selection = { startR: coords.r, startC: coords.c, endR: coords.r, endC: coords.c };
             isDragging = true;
-
             syncFormulaBar();
             renderGrid();
             updateStatusBarStats();
         }
 
         function handleCanvasMouseMove(e) {
-            if (!isDragging) return;
             const coords = getGridCoordsFromMouse(e);
-            if (!coords) return;
-
+            if (fillDrag) {
+                if (coords) { fillDrag.targetR = coords.r; fillDrag.targetC = coords.c; }
+                return;
+            }
+            if (headerDrag && coords) {
+                if (headerDrag === 'col') selection.endC = coords.c;
+                else selection.endR = coords.r;
+                renderGrid(); updateStatusBarStats();
+                return;
+            }
+            if (!isDragging || !coords) return;
             selection.endR = coords.r;
             selection.endC = coords.c;
-
             renderGrid();
             updateStatusBarStats();
         }
 
         function handleCanvasMouseUp() {
+            if (fillDrag) { applyFillDrag(); fillDrag = null; }
+            headerDrag = null;
             isDragging = false;
+        }
+        function applyFillDrag() {
+            const { src, targetR, targetC } = fillDrag;
+            const down = targetR - src.maxR, right = targetC - src.maxC;
+            if (down <= 0 && right <= 0) return;
+            if (guardProtected()) return;
+            saveUndoState();
+            const sheet = sheets[currentSheetName];
+            const srcH = src.maxR - src.minR + 1, srcW = src.maxC - src.minC + 1;
+            const endR = down >= right ? targetR : src.maxR;
+            const endC = right > down ? targetC : src.maxC;
+            for (let r = src.minR; r <= endR; r++) for (let c = src.minC; c <= endC; c++) {
+                if (r <= src.maxR && c <= src.maxC) continue;
+                const sr = src.minR + ((r - src.minR) % srcH);
+                const sc = src.minC + ((c - src.minC) % srcW);
+                const srcCell = sheet.cells[coordsToCellKey(sr, sc)];
+                const key = coordsToCellKey(r, c);
+                if (!srcCell) { delete sheet.cells[key]; continue; }
+                const copy = JSON.parse(JSON.stringify(srcCell));
+                if (copy.raw) copy.raw = transformFormulaRefs(copy.raw, (ca, col, ra, row, refSheet) => {
+                    if (refSheet !== undefined) return null; // keep qualified refs as-is
+                    const nc = nameToCol(col) + (ca ? 0 : c - sc);
+                    const nr = (row - 1) + (ra ? 0 : r - sr);
+                    if (nc < 0 || nr < 0 || nc >= TOTAL_COLS || nr >= TOTAL_ROWS) return '#REF!';
+                    return ca + colToName(nc) + ra + (nr + 1);
+                });
+                delete copy.val;
+                sheet.cells[key] = copy;
+            }
+            selection = { startR: src.minR, startC: src.minC, endR, endC };
+            recalculateAllFormulas(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
+            showToast('Filled selection', 'success');
         }
 
         function handleCanvasDblClick(e) {
@@ -1420,8 +1646,9 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 
         function handleCanvasWheel(e) {
             e.preventDefault();
-            scrollX = Math.max(0, scrollX + e.deltaX);
-            scrollY = Math.max(0, scrollY + e.deltaY);
+            scrollX += e.deltaX;
+            scrollY += e.deltaY;
+            clampScroll();
             if (isEditing) positionInlineCellEditor();
             renderGrid();
         }
@@ -1465,6 +1692,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             if (!isEditing) return;
             const editor = document.getElementById('cell-editor');
             const val = editor.value;
+            if (guardProtected()) { isEditing = false; editor.style.display = 'none'; syncFormulaBar(); return; }
             if (val === getRawCellValue(coordsToCellKey(activeCell.r, activeCell.c))) {
                 isEditing = false; editor.style.display = 'none'; return;
             }
@@ -1537,7 +1765,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             activeCell.r = Math.max(0, Math.min(TOTAL_ROWS - 1, activeCell.r + deltaR));
             activeCell.c = Math.max(0, Math.min(TOTAL_COLS - 1, activeCell.c + deltaC));
             selection = { startR: activeCell.r, startC: activeCell.c, endR: activeCell.r, endC: activeCell.c };
-
+            ensureActiveVisible();
             syncFormulaBar();
             renderGrid();
             updateStatusBarStats();
@@ -1559,6 +1787,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         function commitFormulaInput() {
             const val = document.getElementById('formula-input').value;
             if (val === getRawCellValue(coordsToCellKey(activeCell.r, activeCell.c))) return;
+            if (guardProtected()) { syncFormulaBar(); return; }
             saveUndoState();
             const key = coordsToCellKey(activeCell.r, activeCell.c);
             const sheet = sheets[currentSheetName];
@@ -1588,9 +1817,8 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                     const val = getCellValue(key, new Set());
                     if (val !== '' && val !== undefined) {
                         count++;
-                        const num = parseFloat(val);
-                        if (!isNaN(num)) {
-                            sum += num;
+                        if (isNumericRaw(val)) {
+                            sum += Number(val);
                             numCount++;
                         }
                     }
@@ -1603,6 +1831,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 
         // --- CELL FORMATTING ACTIONS ---
         function applyCellFormat(property, val, skipUndo = false) {
+            if (guardProtected()) return;
             if (!skipUndo) saveUndoState();
             const minR = Math.min(selection.startR, selection.endR);
             const maxR = Math.max(selection.startR, selection.endR);
@@ -1631,6 +1860,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         }
 
         function clearSelectedRange() {
+            if (guardProtected()) return;
             saveUndoState();
             const minR = Math.min(selection.startR, selection.endR);
             const maxR = Math.max(selection.startR, selection.endR);
@@ -1651,24 +1881,60 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 
         // --- EDITING & OPERATIONS ---
         function insertQuickFormula(fnName) {
-            const minR = Math.min(selection.startR, selection.endR);
-            const maxR = Math.max(selection.startR, selection.endR);
-            const minC = Math.min(selection.startC, selection.endC);
-            const maxC = Math.max(selection.startC, selection.endC);
-
-            let formulaStr = '';
-            if (minR === maxR && minC === maxC) {
-                formulaStr = `=${fnName}(A1:A10)`;
+            if (guardProtected()) return;
+            const b = selectionBounds();
+            const sheet = sheets[currentSheetName];
+            const isNumCell = (r, c) => {
+                const cell = sheet.cells[coordsToCellKey(r, c)];
+                if (!cell || cell.raw === undefined || cell.raw === '') return false;
+                return isNumericRaw(getCellValue(coordsToCellKey(r, c), new Set()));
+            };
+            const putFormula = (r, c, rangeStr) => {
+                const key = coordsToCellKey(r, c);
+                if (!sheet.cells[key]) sheet.cells[key] = {};
+                sheet.cells[key].raw = `=${fnName}(${rangeStr})`;
+                delete sheet.cells[key].val;
+            };
+            saveUndoState();
+            if (b.minR === b.maxR && b.minC === b.maxC) {
+                // Single cell: aggregate the contiguous numbers above, else to the left.
+                let top = b.minR;
+                while (top - 1 >= 0 && isNumCell(top - 1, b.minC)) top--;
+                if (top < b.minR) {
+                    putFormula(b.minR, b.minC, `${coordsToCellKey(top, b.minC)}:${coordsToCellKey(b.minR - 1, b.minC)}`);
+                } else {
+                    let left = b.minC;
+                    while (left - 1 >= 0 && isNumCell(b.minR, left - 1)) left--;
+                    if (left < b.minC) {
+                        putFormula(b.minR, b.minC, `${coordsToCellKey(b.minR, left)}:${coordsToCellKey(b.minR, b.minC - 1)}`);
+                    } else {
+                        undoStack.pop();
+                        showToast('No numbers above or to the left — select a range first', 'warning');
+                        return;
+                    }
+                }
+            } else if (b.minC === b.maxC) {
+                // Column range: total goes below the selection.
+                if (b.maxR + 1 >= TOTAL_ROWS) { undoStack.pop(); showToast('No room below the selection', 'warning'); return; }
+                putFormula(b.maxR + 1, b.minC, `${coordsToCellKey(b.minR, b.minC)}:${coordsToCellKey(b.maxR, b.maxC)}`);
+                activeCell = { r: b.maxR + 1, c: b.minC };
+                selection = { startR: activeCell.r, startC: activeCell.c, endR: activeCell.r, endC: activeCell.c };
+            } else if (b.minR === b.maxR) {
+                if (b.maxC + 1 >= TOTAL_COLS) { undoStack.pop(); showToast('No room right of the selection', 'warning'); return; }
+                putFormula(b.minR, b.maxC + 1, `${coordsToCellKey(b.minR, b.minC)}:${coordsToCellKey(b.maxR, b.maxC)}`);
+                activeCell = { r: b.minR, c: b.maxC + 1 };
+                selection = { startR: activeCell.r, startC: activeCell.c, endR: activeCell.r, endC: activeCell.c };
             } else {
-                const startKey = coordsToCellKey(minR, minC);
-                const endKey = coordsToCellKey(maxR, maxC);
-                formulaStr = `=${fnName}(${startKey}:${endKey})`;
+                // Rectangle: one total per column below the selection.
+                if (b.maxR + 1 >= TOTAL_ROWS) { undoStack.pop(); showToast('No room below the selection', 'warning'); return; }
+                for (let c = b.minC; c <= b.maxC; c++)
+                    putFormula(b.maxR + 1, c, `${coordsToCellKey(b.minR, c)}:${coordsToCellKey(b.maxR, c)}`);
+                activeCell = { r: b.maxR + 1, c: b.minC };
+                selection = { startR: activeCell.r, startC: b.minC, endR: activeCell.r, endC: b.maxC };
             }
-
-            document.getElementById('formula-input').value = formulaStr;
-            commitFormulaInput();
+            ensureActiveVisible();
+            recalculateAllFormulas(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
         }
-
         function selectionBounds() {
             return {
                 minR: Math.min(selection.startR, selection.endR), maxR: Math.max(selection.startR, selection.endR),
@@ -1679,9 +1945,94 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             if (typeof raw !== 'string' || !raw.startsWith('=')) return raw;
             return raw.split(/("[^"]*(?:""[^"]*)*")/).map(part => {
                 if (part.startsWith('"')) return part;
-                return part.replace(/(?<![A-Za-z0-9_.])(\$?)([A-Za-z]{1,3})(\$?)(\d+)(?!\s*\()/g,
-                    (m, ca, col, ra, row) => fn(ca, col.toUpperCase(), ra, parseInt(row)));
+                return part.replace(/(?<![A-Za-z0-9_.])((?:'(?:[^']|'')+'|[A-Za-z0-9_]+)!)?(\$?)([A-Za-z]{1,3})(\$?)(\d+)(?!\s*\()/g,
+                    (m, prefix, ca, col, ra, row) => {
+                        let refSheet;
+                        if (prefix) {
+                            refSheet = prefix.slice(0, -1);
+                            if (refSheet.startsWith("'")) refSheet = refSheet.slice(1, -1).replace(/''/g, "'");
+                        }
+                        const out = fn(ca, col.toUpperCase(), ra, parseInt(row), refSheet);
+                        return out === null || out === undefined ? m : (prefix || '') + out;
+                    });
             }).join('');
+        }
+        function guardProtected() {
+            const sheet = sheets[currentSheetName];
+            if (sheet && sheet.protected) {
+                showToast(`Sheet "${currentSheetName}" is protected`, 'warning');
+                return true;
+            }
+            return false;
+        }
+        function insertDateTime() {
+            if (guardProtected()) return;
+            saveUndoState();
+            const key = coordsToCellKey(activeCell.r, activeCell.c);
+            const sheet = sheets[currentSheetName];
+            if (!sheet.cells[key]) sheet.cells[key] = {};
+            sheet.cells[key].raw = new Date().toISOString().slice(0, 10);
+            sheet.cells[key].numFormat = 'Date';
+            delete sheet.cells[key].val;
+            recalculateAllFormulas(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
+        }
+        function setPageSetup(key, value) {
+            pageSetup[key] = value;
+            applyPageSetup();
+            scheduleAutosave();
+        }
+        function applyPageSetup() {
+            let st = document.getElementById('page-setup-style');
+            if (!st) { st = document.createElement('style'); st.id = 'page-setup-style'; document.head.appendChild(st); }
+            st.textContent = `@media print { @page { size: A4 ${pageSetup.orientation}; margin: ${pageSetup.margins}; } }`;
+            const o = document.getElementById('page-orientation');
+            const m = document.getElementById('page-margins');
+            if (o) o.value = pageSetup.orientation;
+            if (m) m.value = pageSetup.margins;
+        }
+        function removeDuplicates() {
+            if (guardProtected()) return;
+            const b = selectionBounds();
+            if (b.maxR === b.minR) { showToast('Select rows to deduplicate', 'warning'); return; }
+            const sheet = sheets[currentSheetName];
+            const seen = new Set(); const kept = [];
+            for (let r = b.minR; r <= b.maxR; r++) {
+                const row = [];
+                for (let c = b.minC; c <= b.maxC; c++) row.push(sheet.cells[coordsToCellKey(r,c)] || null);
+                const sig = row.map(cell => cell ? String(cell.raw ?? '') : '').join('\u0001');
+                if (!seen.has(sig)) { seen.add(sig); kept.push(row); }
+            }
+            const removed = (b.maxR - b.minR + 1) - kept.length;
+            if (!removed) { showToast('No duplicate rows found', 'info'); return; }
+            saveUndoState();
+            for (let r = b.minR; r <= b.maxR; r++) for (let c = b.minC; c <= b.maxC; c++)
+                delete sheet.cells[coordsToCellKey(r,c)];
+            kept.forEach((row, ri) => row.forEach((cell, ci) => {
+                if (cell) { delete cell.val; sheet.cells[coordsToCellKey(b.minR+ri, b.minC+ci)] = cell; }
+            }));
+            recalculateAllFormulas(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
+            showToast(`Removed ${removed} duplicate row${removed>1?'s':''}`, 'success');
+        }
+        function toggleSheetProtection() {
+            const sheet = sheets[currentSheetName];
+            saveUndoState();
+            sheet.protected = !sheet.protected;
+            renderSheetTabs(); scheduleAutosave();
+            showToast(sheet.protected ? `Sheet "${currentSheetName}" protected` : `Sheet "${currentSheetName}" unprotected`, 'info');
+        }
+        let lastCopiedText = null;
+        function selectionToTSV() {
+            const { minR, maxR, minC, maxC } = selectionBounds();
+            const rows = [];
+            for (let r = minR; r <= maxR; r++) {
+                const row = [];
+                for (let c = minC; c <= maxC; c++) {
+                    const v = getCellValue(coordsToCellKey(r, c), new Set());
+                    row.push(v === undefined || v === null ? '' : String(v));
+                }
+                rows.push(row.join('\t'));
+            }
+            return rows.join('\n');
         }
         function copySelectedCell() {
             const { minR, maxR, minC, maxC } = selectionBounds();
@@ -1695,14 +2046,44 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                 cells.push(row);
             }
             clipboard = { cells, rows: maxR-minR+1, cols: maxC-minC+1, fromR: minR, fromC: minC };
+            lastCopiedText = selectionToTSV();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(lastCopiedText).catch(() => {});
+            }
             showToast('Copied selection', 'info');
         }
         function cutSelectedCell() {
+            if (guardProtected()) return;
             copySelectedCell();
             clearSelectedRange();
         }
-        function pasteFromClipboard() {
-            if (!clipboard || !clipboard.cells) return;
+        async function pasteFromClipboard() {
+            if (guardProtected()) return;
+            let text = null;
+            if (navigator.clipboard && navigator.clipboard.readText) {
+                try { text = await navigator.clipboard.readText(); } catch (e) { text = null; }
+            }
+            if (text !== null && text !== '' && text !== lastCopiedText) {
+                // External text: paste as tab/newline separated values.
+                saveUndoState();
+                const sheet = sheets[currentSheetName];
+                const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n');
+                lines.forEach((line, ri) => line.split('\t').forEach((v, ci) => {
+                    const r = activeCell.r + ri, c = activeCell.c + ci;
+                    if (r >= TOTAL_ROWS || c >= TOTAL_COLS) return;
+                    const key = coordsToCellKey(r, c);
+                    if (v === '') { delete sheet.cells[key]; return; }
+                    // Leading "=" from outside is pasted as text, not a live formula.
+                    sheet.cells[key] = { raw: v.startsWith('=') ? "'" + v : v };
+                }));
+                recalculateAllFormulas(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
+                showToast('Pasted from clipboard', 'success');
+                return;
+            }
+            if (!clipboard || !clipboard.cells) {
+                showToast('Nothing to paste', 'warning');
+                return;
+            }
             saveUndoState();
             const sheet = sheets[currentSheetName];
             const dR = activeCell.r - clipboard.fromR, dC = activeCell.c - clipboard.fromC;
@@ -1710,10 +2091,11 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                 const r = activeCell.r + ri, c = activeCell.c + ci;
                 if (r >= TOTAL_ROWS || c >= TOTAL_COLS) return;
                 const copy = JSON.parse(JSON.stringify(cell));
-                if (copy.raw) copy.raw = transformFormulaRefs(copy.raw, (ca, col, ra, row) => {
+                if (copy.raw) copy.raw = transformFormulaRefs(copy.raw, (ca, col, ra, row, refSheet) => {
+                    if (refSheet !== undefined) return null;
                     const nc = nameToCol(col) + (ca ? 0 : dC);
                     const nr = (row - 1) + (ra ? 0 : dR);
-                    if (nc < 0 || nr < 0) return '#REF!';
+                    if (nc < 0 || nr < 0 || nc >= TOTAL_COLS || nr >= TOTAL_ROWS) return '#REF!';
                     return ca + colToName(nc) + ra + (nr + 1);
                 });
                 delete copy.val;
@@ -1736,8 +2118,8 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         function undo() {
             if (!undoStack.length) return;
             redoStack.push(JSON.stringify(sheets));
-            sheets = JSON.parse(undoStack.pop());
-            if (!sheets[currentSheetName]) currentSheetName = Object.keys(sheets)[0];
+            sheets = normalizeWorkbook(JSON.parse(undoStack.pop()));
+            if (!Object.prototype.hasOwnProperty.call(sheets, currentSheetName)) currentSheetName = Object.keys(sheets)[0];
             recalculateAllFormulas(); renderSheetTabs(); syncFormulaBar();
             renderGrid();
             showToast('Undo executed', 'info');
@@ -1746,8 +2128,8 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         function redo() {
             if (!redoStack.length) return;
             undoStack.push(JSON.stringify(sheets));
-            sheets = JSON.parse(redoStack.pop());
-            if (!sheets[currentSheetName]) currentSheetName = Object.keys(sheets)[0];
+            sheets = normalizeWorkbook(JSON.parse(redoStack.pop()));
+            if (!Object.prototype.hasOwnProperty.call(sheets, currentSheetName)) currentSheetName = Object.keys(sheets)[0];
             recalculateAllFormulas(); renderSheetTabs(); syncFormulaBar();
             renderGrid();
             showToast('Redo executed', 'info');
@@ -1757,31 +2139,78 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         function renderSheetTabs() {
             const container = document.getElementById('sheet-tabs-container');
             container.innerHTML = '';
-
-            for (const name in sheets) {
+            for (const name of Object.keys(sheets)) {
                 const btn = document.createElement('button');
                 btn.className = `sheet-tab px-3 py-1 rounded-t text-xs flex items-center space-x-2 ${name === currentSheetName ? 'active' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`;
-                const span = document.createElement('span'); span.textContent = name; btn.appendChild(span);
+                btn.title = 'Double-click to rename';
+                const span = document.createElement('span');
+                span.textContent = name + (sheets[name].protected ? ' \u{1F512}' : '');
+                btn.appendChild(span);
+                const del = document.createElement('span');
+                del.textContent = '\u00D7';
+                del.title = 'Delete sheet';
+                del.style.cssText = 'margin-left:6px;opacity:.55;cursor:pointer';
+                del.onclick = ev => { ev.stopPropagation(); deleteSheet(name); };
+                btn.appendChild(del);
                 btn.onclick = () => switchSheet(name);
+                btn.ondblclick = () => renameSheet(name);
                 container.appendChild(btn);
             }
         }
-
+        function renameSheet(oldName) {
+            const input = prompt('Rename sheet:', oldName);
+            if (input === null) return;
+            const newName = input.trim();
+            if (!newName) { showToast('Sheet name cannot be empty', 'warning'); return; }
+            if (newName === oldName) return;
+            if (/[\[\]:*?\/\\]/.test(newName)) { showToast('Sheet name cannot contain [ ] : * ? / \\', 'warning'); return; }
+            if (Object.prototype.hasOwnProperty.call(sheets, newName)) { showToast('A sheet with that name already exists', 'warning'); return; }
+            saveUndoState();
+            const rebuilt = nullObj();
+            for (const name of Object.keys(sheets)) rebuilt[name === oldName ? newName : name] = sheets[name];
+            sheets = rebuilt;
+            if (currentSheetName === oldName) currentSheetName = newName;
+            // Rewrite sheet-qualified references across the workbook.
+            const needsQuote = !/^[A-Za-z0-9_]+$/.test(newName);
+            const newRef = (needsQuote ? "'" + newName.replace(/'/g, "''") + "'" : newName) + '!';
+            const oldPlain = oldName + '!';
+            const oldQuoted = "'" + oldName.replace(/'/g, "''") + "'!";
+            for (const name of Object.keys(sheets)) {
+                for (const key of Object.keys(sheets[name].cells)) {
+                    const cell = sheets[name].cells[key];
+                    if (typeof cell.raw === 'string' && cell.raw.startsWith('=')) {
+                        cell.raw = cell.raw.split(oldQuoted).join(newRef).split(oldPlain).join(newRef);
+                        delete cell.val;
+                    }
+                }
+            }
+            recalculateAllFormulas(); renderSheetTabs(); syncFormulaBar(); renderGrid();
+            showToast(`Renamed sheet to ${newName}`, 'success');
+        }
+        function deleteSheet(name) {
+            if (Object.keys(sheets).length <= 1) { showToast('A workbook needs at least one sheet', 'warning'); return; }
+            if (!confirm(`Delete sheet "${name}"?`)) return;
+            saveUndoState();
+            delete sheets[name];
+            if (currentSheetName === name) currentSheetName = Object.keys(sheets)[0];
+            recalculateAllFormulas(); renderSheetTabs(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
+            showToast(`Deleted sheet ${name}`, 'info');
+        }
         function switchSheet(name) {
-            if (!sheets[name]) return;
+            if (!Object.prototype.hasOwnProperty.call(sheets, name)) return;
             currentSheetName = name;
-            recalculateAllFormulas(name);
+            recalculateAllFormulas();
             renderSheetTabs();
             syncFormulaBar();
             renderGrid();
+            scheduleAutosave();
         }
-
         function addNewSheet() {
             saveUndoState();
             let n = Object.keys(sheets).length + 1;
-            while (sheets[`Sheet${n}`]) n++;
+            while (Object.prototype.hasOwnProperty.call(sheets, `Sheet${n}`)) n++;
             const newName = `Sheet${n}`;
-            sheets[newName] = { cells: {}, merges: [] };
+            sheets[newName] = { cells: nullObj(), merges: [] };
             switchSheet(newName);
             showToast(`Created ${newName}`, 'success');
         }
@@ -1789,81 +2218,141 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         // --- SHEETJS (.XLSX) IMPORT & EXPORT ENGINE ---
         function sheetBounds(sheet) {
             let maxR = 0, maxC = 0;
-            for (const key in sheet.cells) {
-                if (!sheet.cells[key].raw) continue;
+            for (const key of Object.keys(sheet.cells)) {
+                const raw = sheet.cells[key].raw;
+                if (raw === undefined || raw === null || raw === '') continue;
                 const co = cellKeyToCoords(key);
+                if (co.r >= TOTAL_ROWS || co.c >= TOTAL_COLS) continue;
                 maxR = Math.max(maxR, co.r); maxC = Math.max(maxC, co.c);
             }
             return { maxR, maxC };
         }
+        const XLSX_ERROR_CODES = { '#NULL!':0, '#DIV/0!':7, '#VALUE!':15, '#REF!':23, '#NAME?':29, '#NUM!':36, '#N/A':42 };
+        function uniqueExportSheetName(name, used) {
+            let base = String(name).replace(/[\[\]:*?\/\\]/g, ' ').trim() || 'Sheet';
+            base = base.slice(0, 31);
+            let candidate = base, n = 2;
+            while (used.has(candidate.toLowerCase())) {
+                const suffix = ` (${n++})`;
+                candidate = base.slice(0, 31 - suffix.length) + suffix;
+            }
+            used.add(candidate.toLowerCase());
+            return candidate;
+        }
+        function cellStyleForXlsx(cell) {
+            const style = {};
+            const font = {};
+            if (cell.bold) font.bold = true;
+            if (cell.italic) font.italic = true;
+            if (cell.underline) font.underline = true;
+            if (cell.strikethrough) font.strike = true;
+            if (cell.color) font.color = { rgb: String(cell.color).replace('#','').toUpperCase() };
+            if (Object.keys(font).length) style.font = font;
+            if (cell.bg) style.fill = { patternType: 'solid', fgColor: { rgb: String(cell.bg).replace('#','').toUpperCase() } };
+            if (cell.align) style.alignment = { horizontal: cell.align };
+            return Object.keys(style).length ? style : null;
+        }
         function exportWorkbook(format) {
             let rawTitle = document.getElementById('doc-title').value.trim() || 'Book1';
             const baseTitle = rawTitle.replace(/\.(xlsx|csv|html)$/i, '');
-            if (format === 'xlsx') {
-                if (typeof XLSX === 'undefined') { showToast('Excel library failed to load', 'warning'); return; }
-                const wb = XLSX.utils.book_new();
-                for (const sheetName in sheets) {
-                    recalculateAllFormulas(sheetName);
-                    const sheet = sheets[sheetName];
-                    const { maxR, maxC } = sheetBounds(sheet);
-                    const ws = {};
-                    for (let r = 0; r <= maxR; r++) for (let c = 0; c <= maxC; c++) {
-                        const k = coordsToCellKey(r, c);
-                        const cell = sheet.cells[k];
-                        if (!cell || cell.raw === undefined || cell.raw === '') continue;
-                        const val = getCellValue(k, new Set(), sheetName);
-                        if (typeof cell.raw === 'string' && cell.raw.startsWith('=')) {
-                            ws[k] = typeof val === 'number'
-                                ? { t:'n', f:cell.raw.slice(1), v:val }
-                                : { t:'s', f:cell.raw.slice(1), v:String(val) };
-                        } else if (!isNaN(Number(cell.raw))) {
-                            ws[k] = { t:'n', v:Number(cell.raw) };
-                        } else {
-                            ws[k] = { t:'s', v:String(cell.raw) };
+            try {
+                if (format === 'xlsx') {
+                    if (typeof XLSX === 'undefined') { showToast('Excel library failed to load', 'warning'); return; }
+                    recalculateAllFormulas();
+                    const wb = XLSX.utils.book_new();
+                    wb.Sheets = Object.create(null);
+                    const usedNames = new Set();
+                    for (const sheetName of Object.keys(sheets)) {
+                        const sheet = sheets[sheetName];
+                        const { maxR, maxC } = sheetBounds(sheet);
+                        const ws = {};
+                        const colWidths = new Array(maxC + 1).fill(10);
+                        for (const k of Object.keys(sheet.cells)) {
+                            const cell = sheet.cells[k];
+                            if (!cell || cell.raw === undefined || cell.raw === null || cell.raw === '') continue;
+                            const co = cellKeyToCoords(k);
+                            if (co.r >= TOTAL_ROWS || co.c >= TOTAL_COLS) continue;
+                            const val = getCellValue(k, new Set(), sheetName);
+                            let out;
+                            if (typeof cell.raw === 'string' && cell.raw.startsWith('=')) {
+                                if (typeof val === 'number') out = { t:'n', f:cell.raw.slice(1), v:val };
+                                else if (typeof val === 'boolean') out = { t:'b', f:cell.raw.slice(1), v:val };
+                                else if (isErrorValue(val)) out = { t:'e', f:cell.raw.slice(1), v:XLSX_ERROR_CODES[val] ?? 15 };
+                                else out = { t:'s', f:cell.raw.slice(1), v:String(val ?? '') };
+                            } else if (cell.numFormat === 'Date' && /^\d{4}-\d{2}-\d{2}/.test(String(cell.raw))) {
+                                out = { t:'d', v:new Date(String(cell.raw).slice(0,10) + 'T00:00:00Z'), z:'yyyy-mm-dd' };
+                            } else if (typeof cell.raw === 'boolean' || cell.raw === 'TRUE' || cell.raw === 'FALSE') {
+                                out = { t:'b', v: cell.raw === true || cell.raw === 'TRUE' };
+                            } else if (isErrorValue(cell.raw)) {
+                                out = { t:'e', v:XLSX_ERROR_CODES[cell.raw] ?? 15 };
+                            } else if (isNumericRaw(cell.raw)) {
+                                out = { t:'n', v:Number(cell.raw) };
+                            } else {
+                                out = { t:'s', v:String(cell.raw) };
+                            }
+                            if (cell.numFormat === 'Currency') out.z = '$#,##0.00';
+                            else if (cell.numFormat === 'Percent') out.z = '0.0%';
+                            else if (cell.numFormat === 'Number') out.z = '#,##0.00';
+                            const style = cellStyleForXlsx(cell);
+                            if (style) out.s = style;
+                            ws[k] = out;
+                            const disp = formatDisplayValue(val, cell.numFormat);
+                            colWidths[co.c] = Math.min(50, Math.max(colWidths[co.c], String(disp).length + 2));
                         }
+                        ws['!ref'] = 'A1:' + coordsToCellKey(maxR, maxC);
+                        ws['!cols'] = colWidths.map(w => ({ wch: w }));
+                        if (sheet.merges && sheet.merges.length) {
+                            ws['!merges'] = sheet.merges
+                                .filter(m => m.maxR < TOTAL_ROWS && m.maxC < TOTAL_COLS)
+                                .map(m => ({ s:{ r:m.minR, c:m.minC }, e:{ r:m.maxR, c:m.maxC } }));
+                        }
+                        XLSX.utils.book_append_sheet(wb, ws, uniqueExportSheetName(sheetName, usedNames));
                     }
-                    ws['!ref'] = 'A1:' + coordsToCellKey(maxR, maxC);
-                    if (sheet.merges && sheet.merges.length) {
-                        ws['!merges'] = sheet.merges.map(m => ({
-                            s:{ r:m.minR, c:m.minC }, e:{ r:m.maxR, c:m.maxC }
-                        }));
+                    XLSX.writeFile(wb, `${baseTitle}.xlsx`);
+                    showToast(`Exported ${baseTitle}.xlsx`, 'success');
+                } else if (format === 'csv') {
+                    recalculateAllFormulas();
+                    const sheet = sheets[currentSheetName];
+                    const { maxR, maxC } = sheetBounds(sheet);
+                    let csv = '\uFEFF';
+                    for (let r = 0; r <= maxR; r++) {
+                        const row = [];
+                        for (let c = 0; c <= maxC; c++) {
+                            let val = getCellValue(coordsToCellKey(r, c), new Set());
+                            let text = val === undefined || val === null ? '' : String(val);
+                            // CSV injection guard: neutralize formula-like text cells.
+                            if (typeof val === 'string' && /^[=+\-@\t\r]/.test(text)) text = "'" + text;
+                            row.push(`"${text.replace(/"/g, '""')}"`);
+                        }
+                        csv += row.join(',') + '\r\n';
                     }
-                    XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0,31));
+                    downloadBlob(csv, `${baseTitle}.csv`, 'text/csv;charset=utf-8');
+                    showToast(`Exported ${baseTitle}.csv (sheet: ${currentSheetName})`, 'success');
+                } else if (format === 'html') {
+                    recalculateAllFormulas();
+                    let html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' +
+                        escapeHtml(baseTitle) + '</title></head><body>';
+                    for (const sheetName of Object.keys(sheets)) {
+                        const sheet = sheets[sheetName];
+                        const { maxR, maxC } = sheetBounds(sheet);
+                        html += `<h2>${escapeHtml(sheetName)}</h2><table border="1" style="border-collapse:collapse;">`;
+                        for (let r = 0; r <= maxR; r++) {
+                            html += '<tr>';
+                            for (let c = 0; c <= maxC; c++) {
+                                const val = getCellValue(coordsToCellKey(r, c), new Set(), sheetName);
+                                html += `<td>${escapeHtml(val ?? '')}</td>`;
+                            }
+                            html += '</tr>';
+                        }
+                        html += '</table>';
+                    }
+                    html += '</body></html>';
+                    downloadBlob(html, `${baseTitle}.html`, 'text/html');
+                    showToast(`Exported ${baseTitle}.html (all sheets)`, 'success');
                 }
-                XLSX.writeFile(wb, `${baseTitle}.xlsx`);
-                showToast(`Exported ${baseTitle}.xlsx`, 'success');
-            } else if (format === 'csv') {
-                recalculateAllFormulas();
-                const sheet = sheets[currentSheetName];
-                const { maxR, maxC } = sheetBounds(sheet);
-                let csv = '';
-                for (let r = 0; r <= maxR; r++) {
-                    const row = [];
-                    for (let c = 0; c <= maxC; c++) {
-                        const val = getCellValue(coordsToCellKey(r, c), new Set());
-                        row.push(`"${String(val ?? '').replace(/"/g, '""')}"`);
-                    }
-                    csv += row.join(',') + '\n';
-                }
-                downloadBlob(csv, `${baseTitle}.csv`, 'text/csv');
-                showToast(`Exported ${baseTitle}.csv`, 'success');
-            } else if (format === 'html') {
-                recalculateAllFormulas();
-                const sheet = sheets[currentSheetName];
-                const { maxR, maxC } = sheetBounds(sheet);
-                let html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' +
-                    escapeHtml(baseTitle) + '</title></head><body><table border="1" style="border-collapse:collapse;">';
-                for (let r = 0; r <= maxR; r++) {
-                    html += '<tr>';
-                    for (let c = 0; c <= maxC; c++) {
-                        const val = getCellValue(coordsToCellKey(r, c), new Set());
-                        html += `<td>${escapeHtml(val ?? '')}</td>`;
-                    }
-                    html += '</tr>';
-                }
-                html += '</table></body></html>';
-                downloadBlob(html, `${baseTitle}.html`, 'text/html');
-                showToast(`Exported ${baseTitle}.html`, 'success');
+            } catch (err) {
+                showToast('Export failed: ' + (err && err.message ? err.message : err), 'warning');
+                return;
             }
             flushAutosave();
             closeExportModal();
@@ -1875,10 +2364,12 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             a.href = URL.createObjectURL(blob);
             a.download = filename;
             a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         }
 
         function handleFileInput(e) {
             const file = e.target.files[0];
+            e.target.value = ''; // allow re-selecting the same file
             if (file) importFile(file);
         }
 
@@ -1895,27 +2386,61 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             reader.onload = function(e) {
                 try {
                     const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, { type: 'array' });
-                    const newSheets = {};
-                    workbook.SheetNames.forEach(name => {
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: true, cellNF: true, cellStyles: true });
+                    const ERROR_BY_CODE = { 0:'#NULL!', 7:'#DIV/0!', 15:'#VALUE!', 23:'#REF!', 29:'#NAME?', 36:'#NUM!', 42:'#N/A' };
+                    const newSheets = nullObj();
+                    let skipped = 0;
+                    for (const name of workbook.SheetNames) {
                         const ws = workbook.Sheets[name];
-                        const cells = {};
-                        const range = ws['!ref'] ? XLSX.utils.decode_range(ws['!ref']) : null;
-                        if (range) {
-                            for (let r = range.s.r; r <= range.e.r; r++)
-                            for (let c = range.s.c; c <= range.e.c; c++) {
-                                const k = coordsToCellKey(r, c);
-                                const cell = ws[k];
-                                if (!cell) continue;
-                                if (cell.f) cells[k] = { raw: '=' + cell.f };
-                                else if (cell.v !== undefined && cell.v !== '') cells[k] = { raw: String(cell.v) };
+                        const cells = nullObj();
+                        // Iterate only populated cells: sparse sheets with a huge
+                        // declared range must not freeze the import.
+                        for (const k of Object.keys(ws)) {
+                            if (!/^[A-Z]+[1-9][0-9]*$/.test(k)) continue;
+                            const co = cellKeyToCoords(k);
+                            if (co.r >= TOTAL_ROWS || co.c >= TOTAL_COLS) { skipped++; continue; }
+                            const cell = ws[k];
+                            if (!cell) continue;
+                            let out = null;
+                            if (cell.f) out = { raw: '=' + cell.f };
+                            else if (cell.t === 'd' && cell.v instanceof Date && !isNaN(cell.v)) {
+                                out = { raw: cell.v.toISOString().slice(0, 10), numFormat: 'Date' };
+                            } else if (cell.t === 'b') {
+                                out = { raw: cell.v ? 'TRUE' : 'FALSE' };
+                            } else if (cell.t === 'e') {
+                                out = { raw: ERROR_BY_CODE[cell.v] || '#VALUE!' };
+                            } else if (cell.v !== undefined && cell.v !== null && cell.v !== '') {
+                                out = { raw: String(cell.v) };
                             }
+                            if (!out) continue;
+                            if (!out.numFormat && cell.z) {
+                                if (String(cell.z).includes('%')) out.numFormat = 'Percent';
+                                else if (String(cell.z).includes('$')) out.numFormat = 'Currency';
+                                else if (/0\.0/.test(String(cell.z))) out.numFormat = 'Number';
+                                else if (/yyyy|mm[-/]dd/i.test(String(cell.z))) out.numFormat = 'Date';
+                            }
+                            const st = cell.s;
+                            if (st && typeof st === 'object') {
+                                if (st.font) {
+                                    if (st.font.bold) out.bold = true;
+                                    if (st.font.italic) out.italic = true;
+                                    if (st.font.underline) out.underline = true;
+                                    if (st.font.strike) out.strikethrough = true;
+                                    const rgb = st.font.color && st.font.color.rgb;
+                                    if (rgb && /^[0-9A-Fa-f]{6,8}$/.test(rgb)) out.color = '#' + rgb.slice(-6);
+                                }
+                                const fg = st.fill && st.fill.fgColor && st.fill.fgColor.rgb;
+                                if (fg && /^[0-9A-Fa-f]{6,8}$/.test(fg) && fg.slice(-6) !== '000000')
+                                    out.bg = '#' + fg.slice(-6);
+                                if (st.alignment && st.alignment.horizontal) out.align = st.alignment.horizontal;
+                            }
+                            cells[k] = out;
                         }
-                        const merges = (ws['!merges'] || []).map(m => ({
-                            minR:m.s.r, minC:m.s.c, maxR:m.e.r, maxC:m.e.c
-                        }));
+                        const merges = (ws['!merges'] || [])
+                            .filter(m => m.e.r < TOTAL_ROWS && m.e.c < TOTAL_COLS)
+                            .map(m => ({ minR:m.s.r, minC:m.s.c, maxR:m.e.r, maxC:m.e.c }));
                         newSheets[name] = { cells, merges };
-                    });
+                    }
                     if (!Object.keys(newSheets).length) throw new Error('empty');
                     saveUndoState();
                     sheets = newSheets;
@@ -1926,11 +2451,14 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                     syncFormulaBar();
                     renderGrid();
                     toggleBackstage(false);
-                    showToast(`Opened ${file.name}`, 'success');
+                    showToast(skipped
+                        ? `Opened ${file.name} (${skipped} cell${skipped>1?'s':''} outside the ${TOTAL_ROWS}x${TOTAL_COLS} grid skipped)`
+                        : `Opened ${file.name}`, skipped ? 'warning' : 'success');
                 } catch (err) {
                     showToast('Could not open that file', 'warning');
                 }
             };
+            reader.onerror = () => showToast('Could not read that file', 'warning');
             reader.readAsArrayBuffer(file);
         }
 
@@ -1938,7 +2466,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         function loadTemplate(type) {
             if (hasWorkbookData() && !confirm('Load this template and replace the current workbook?')) return;
             saveUndoState();
-            sheets = { 'Sheet1': { cells: {}, merges: [] } };
+            sheets = normalizeWorkbook({ 'Sheet1': { cells: {}, merges: [] } });
             currentSheetName = 'Sheet1';
 
             const cells = sheets['Sheet1'].cells;
@@ -1986,16 +2514,19 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 
         // --- MERGE / INSERT / DELETE / SORT / FIND ---
         function mergeSelectedCells() {
+            if (guardProtected()) return;
             const b = selectionBounds();
             const sheet = sheets[currentSheetName];
             sheet.merges = sheet.merges || [];
             const idx = sheet.merges.findIndex(m => m.minR===b.minR && m.maxR===b.maxR && m.minC===b.minC && m.maxC===b.maxC);
+            if (idx < 0 && b.minR === b.maxR && b.minC === b.maxC) {
+                showToast('Select a range to merge', 'warning'); return;
+            }
             saveUndoState();
             if (idx >= 0) {
                 sheet.merges.splice(idx, 1);
                 showToast('Cells unmerged', 'info');
             } else {
-                if (b.minR === b.maxR && b.minC === b.maxC) { showToast('Select a range to merge', 'warning'); return; }
                 sheet.merges = sheet.merges.filter(m => m.maxR < b.minR || m.minR > b.maxR || m.maxC < b.minC || m.minC > b.maxC);
                 for (let r = b.minR; r <= b.maxR; r++) for (let c = b.minC; c <= b.maxC; c++) {
                     if (r === b.minR && c === b.minC) continue;
@@ -2010,7 +2541,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         }
         function shiftCells(axis, at, delta) {
             const sheet = sheets[currentSheetName];
-            const newCells = {};
+            const newCells = nullObj();
             for (const key in sheet.cells) {
                 const { r, c } = cellKeyToCoords(key);
                 let nr = r, nc = c;
@@ -2018,7 +2549,8 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                 else { if (delta < 0 && c === at) continue; if (c >= at) nc = c + delta; }
                 if (nr < 0 || nc < 0 || nr >= TOTAL_ROWS || nc >= TOTAL_COLS) continue;
                 const cell = sheet.cells[key];
-                if (cell.raw) cell.raw = transformFormulaRefs(cell.raw, (ca, col, ra, row) => {
+                if (cell.raw) cell.raw = transformFormulaRefs(cell.raw, (ca, col, ra, row, refSheet) => {
+                    if (refSheet !== undefined && refSheet !== currentSheetName) return null;
                     let fr = row - 1, fc = nameToCol(col);
                     if (axis === 'row') { if (delta < 0 && fr === at) return '#REF!'; if (fr >= at) fr += delta; }
                     else { if (delta < 0 && fc === at) return '#REF!'; if (fc >= at) fc += delta; }
@@ -2029,6 +2561,23 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                 newCells[coordsToCellKey(nr, nc)] = cell;
             }
             sheet.cells = newCells;
+            for (const otherName of Object.keys(sheets)) {
+                if (otherName === currentSheetName) continue;
+                for (const key of Object.keys(sheets[otherName].cells)) {
+                    const cell = sheets[otherName].cells[key];
+                    if (typeof cell.raw === 'string' && cell.raw.startsWith('=')) {
+                        cell.raw = transformFormulaRefs(cell.raw, (ca, col, ra, row, refSheet) => {
+                            if (refSheet !== currentSheetName) return null;
+                            let fr = row - 1, fc = nameToCol(col);
+                            if (axis === 'row') { if (delta < 0 && fr === at) return '#REF!'; if (fr >= at) fr += delta; }
+                            else { if (delta < 0 && fc === at) return '#REF!'; if (fc >= at) fc += delta; }
+                            if (fr < 0 || fc < 0 || fr >= TOTAL_ROWS || fc >= TOTAL_COLS) return '#REF!';
+                            return ca + colToName(fc) + ra + (fr + 1);
+                        });
+                        delete cell.val;
+                    }
+                }
+            }
             sheet.merges = (sheet.merges || []).map(m => {
                 const n = { ...m };
                 if (axis === 'row') { if (n.minR >= at) n.minR += delta; if (n.maxR >= at) n.maxR += delta; }
@@ -2037,53 +2586,83 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             }).filter(m => m.maxR >= m.minR && m.maxC >= m.minC);
         }
         function insertRow() {
+            if (guardProtected()) return;
             saveUndoState(); shiftCells('row', activeCell.r, 1);
             recalculateAllFormulas(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
             showToast('Row inserted', 'success');
         }
         function insertCol() {
+            if (guardProtected()) return;
             saveUndoState(); shiftCells('col', activeCell.c, 1);
             recalculateAllFormulas(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
             showToast('Column inserted', 'success');
         }
         function deleteSelectedRow() {
+            if (guardProtected()) return;
             saveUndoState(); shiftCells('row', activeCell.r, -1);
             recalculateAllFormulas(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
             showToast('Row deleted', 'success');
         }
+        function deleteSelectedCol() {
+            if (guardProtected()) return;
+            saveUndoState(); shiftCells('col', activeCell.c, -1);
+            recalculateAllFormulas(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
+            showToast('Column deleted', 'success');
+        }
         function sortRange(dir = 'asc') {
+            if (guardProtected()) return;
             const b = selectionBounds();
             if (b.maxR === b.minR) { showToast('Select rows to sort', 'warning'); return; }
             saveUndoState();
+            recalculateAllFormulas();
             const sheet = sheets[currentSheetName];
-            const rows = [];
+            const indexed = [];
             for (let r = b.minR; r <= b.maxR; r++) {
                 const row = [];
                 for (let c = b.minC; c <= b.maxC; c++) row.push(sheet.cells[coordsToCellKey(r,c)] || null);
-                rows.push(row);
+                indexed.push({ origR: r, row });
             }
-            const keyOf = row => {
-                const cell = row[0];
-                if (!cell || !cell.raw) return null;
-                const v = getCellValue(coordsToCellKey(b.minR, b.minC), new Set());
+            const sortVal = item => {
+                const cell = item.row[0];
+                if (!cell || cell.raw === undefined || cell.raw === '') return null;
                 return cell.val !== undefined ? cell.val : cell.raw;
             };
-            rows.sort((a, bRow) => {
-                const av = a[0] && a[0].val !== undefined ? a[0].val : (a[0] ? a[0].raw : '');
-                const bv = bRow[0] && bRow[0].val !== undefined ? bRow[0].val : (bRow[0] ? bRow[0].raw : '');
-                const ae = av === '' || av === undefined, be = bv === '' || bv === undefined;
-                if (ae && be) return 0;
+            indexed.sort((a, bRow) => {
+                const av = sortVal(a), bv = sortVal(bRow);
+                const ae = av === null || av === '', be = bv === null || bv === '';
+                if (ae && be) return a.origR - bRow.origR;
                 if (ae) return 1;
                 if (be) return -1;
                 let cmp;
-                if (!isNaN(Number(av)) && !isNaN(Number(bv))) cmp = Number(av) - Number(bv);
+                if (isNumericRaw(av) && isNumericRaw(bv)) cmp = Number(av) - Number(bv);
                 else cmp = String(av).localeCompare(String(bv));
-                return dir === 'desc' ? -cmp : cmp;
+                return (dir === 'desc' ? -cmp : cmp) || (a.origR - bRow.origR);
             });
-            rows.forEach((row, ri) => row.forEach((cell, ci) => {
+            // References to cells inside the sorted range follow their row.
+            const rowMap = new Map();
+            indexed.forEach((item, ri) => rowMap.set(item.origR, b.minR + ri));
+            const remapRefs = (raw, ownerSheet) => transformFormulaRefs(raw, (ca, col, ra, row, refSheet) => {
+                const target = refSheet !== undefined ? refSheet : ownerSheet;
+                if (target !== currentSheetName) return null;
+                const fr = row - 1, fc = nameToCol(col);
+                if (fr < b.minR || fr > b.maxR || fc < b.minC || fc > b.maxC) return null;
+                return ca + col + ra + (rowMap.get(fr) + 1);
+            });
+            for (const name of Object.keys(sheets)) {
+                for (const key of Object.keys(sheets[name].cells)) {
+                    const cell = sheets[name].cells[key];
+                    if (typeof cell.raw === 'string' && cell.raw.startsWith('=')) {
+                        cell.raw = remapRefs(cell.raw, name);
+                        delete cell.val;
+                    }
+                }
+            }
+            indexed.forEach((item, ri) => item.row.forEach((cell, ci) => {
                 const k = coordsToCellKey(b.minR + ri, b.minC + ci);
                 if (cell) { delete cell.val; sheet.cells[k] = cell; } else delete sheet.cells[k];
             }));
+            sheet.merges = (sheet.merges || []).filter(m =>
+                m.maxR < b.minR || m.minR > b.maxR || m.maxC < b.minC || m.minC > b.maxC);
             recalculateAllFormulas(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
             showToast('Range sorted', 'success');
         }
@@ -2127,6 +2706,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             showToast(`Found ${nextKey} (${matches.length} match${matches.length>1?'es':''})`, 'info');
         }
         function replaceCurrentCell() {
+            if (guardProtected()) return;
             const query = document.getElementById('find-input').value;
             const replacement = document.getElementById('replace-input').value;
             if (!query) return;
@@ -2136,7 +2716,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             if (cell && cell.raw && String(cell.raw).toLowerCase().includes(query.toLowerCase())) {
                 saveUndoState();
                 const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                cell.raw = String(cell.raw).replace(new RegExp(escaped, 'i'), replacement);
+                cell.raw = String(cell.raw).replace(new RegExp(escaped, 'i'), () => replacement);
                 delete cell.val;
                 recalculateAllFormulas(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
                 showToast(`Replaced in ${key}`, 'success');
@@ -2227,7 +2807,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             return {
                 sheets, currentSheetName,
                 title: document.getElementById('doc-title').value,
-                zoom: currentZoom, dark: isDarkMode
+                zoom: currentZoom, dark: isDarkMode, pageSetup
             };
         }
         async function persistAutosave(payload) {
@@ -2296,16 +2876,23 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
         }
         function applyAutosaveData(data) {
             if (!isValidAutosaveData(data)) return false;
-            sheets = data.sheets;
-            for (const name in sheets) {
-                if (!sheets[name] || typeof sheets[name].cells !== 'object') sheets[name] = { cells:{}, merges:[] };
-                sheets[name].merges = sheets[name].merges || [];
-            }
-            currentSheetName = sheets[data.currentSheetName] ? data.currentSheetName : Object.keys(sheets)[0];
+            sheets = normalizeWorkbook(data.sheets);
+            currentSheetName = Object.prototype.hasOwnProperty.call(sheets, data.currentSheetName)
+                ? data.currentSheetName : Object.keys(sheets)[0];
             if (data.title) document.getElementById('doc-title').value = data.title;
-            if (data.zoom) currentZoom = data.zoom;
-            if (data.dark) { isDarkMode = true; document.body.classList.add('dark-mode'); }
-            return hasWorkbookData();
+            if (data.zoom) currentZoom = Math.max(50, Math.min(150, data.zoom));
+            isDarkMode = !!data.dark;
+            document.body.classList.toggle('dark-mode', isDarkMode);
+            if (data.pageSetup && typeof data.pageSetup === 'object') {
+                if (['portrait','landscape'].includes(data.pageSetup.orientation))
+                    pageSetup.orientation = data.pageSetup.orientation;
+                if (['10mm','20mm','30mm'].includes(data.pageSetup.margins))
+                    pageSetup.margins = data.pageSetup.margins;
+            }
+            applyPageSetup();
+            // A saved workbook counts as restored even when it is empty, so
+            // the Backstage does not reopen on every reload.
+            return true;
         }
         async function restoreAutosave() {
             let legacyRaw = null, legacyData = null;
@@ -2337,7 +2924,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
                 isDirty = true;
                 dirtyGeneration++;
                 flushAutosave();
-                return hasWorkbookData();
+                return true;
             }
             const restored = applyAutosaveData(data);
             setSaveStatus(savedStatusText());
@@ -2384,14 +2971,17 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             isDarkMode = !isDarkMode;
             document.body.classList.toggle('dark-mode', isDarkMode);
             renderGrid();
+            scheduleAutosave();
             showToast(isDarkMode ? 'Dark mode enabled' : 'Light mode enabled', 'info');
         }
 
-        function setZoom(val) {
-            currentZoom = parseInt(val);
+        function setZoom(val, save = true) {
+            currentZoom = Math.max(50, Math.min(150, parseInt(val) || 100));
             document.getElementById('zoom-label').innerText = `${currentZoom}%`;
             document.getElementById('zoom-slider').value = currentZoom;
+            clampScroll();
             renderGrid();
+            if (save) scheduleAutosave();
         }
 
         function adjustZoom(delta) {
@@ -2446,14 +3036,36 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 
         // Search Bar Quick Handler
         function handleGlobalSearch(e) {
-            if (e.key === 'Enter') {
-                const q = e.target.value.toLowerCase();
-                if (q.includes('save') || q.includes('export')) openExportModal();
-                else if (q.includes('find')) openFindModal();
-                else if (q.includes('dark')) toggleDarkMode();
-                else showToast(`Executed: ${q}`, 'info');
-                e.target.value = '';
+            if (e.key !== 'Enter') return;
+            const q = e.target.value.trim().toLowerCase();
+            e.target.value = '';
+            if (!q) return;
+            const commands = [
+                [['save','export','download'], () => openExportModal()],
+                [['find','replace','search'], () => openFindModal()],
+                [['dark','theme'], () => toggleDarkMode()],
+                [['sort'], () => sortRange('asc')],
+                [['merge'], () => mergeSelectedCells()],
+                [['insert row'], () => insertRow()],
+                [['insert column','insert col'], () => insertCol()],
+                [['delete row'], () => deleteSelectedRow()],
+                [['delete column','delete col'], () => deleteSelectedCol()],
+                [['new sheet','add sheet'], () => addNewSheet()],
+                [['print'], () => window.print()],
+                [['stat'], () => openStatsModal()],
+                [['autosum','sum'], () => insertQuickFormula('SUM')],
+                [['undo'], () => undo()],
+                [['redo'], () => redo()],
+                [['copy'], () => copySelectedCell()],
+                [['paste'], () => pasteFromClipboard()],
+                [['clear'], () => clearSelectedRange()],
+                [['protect'], () => toggleSheetProtection()],
+                [['zoom'], () => setZoom(100)],
+            ];
+            for (const [keys, fn] of commands) {
+                if (keys.some(k => q.includes(k))) { fn(); return; }
             }
+            showToast(`No matching command: ${q}`, 'warning');
         }
 
         // Initialize App on DOM Load
@@ -2464,7 +3076,8 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             renderSheetTabs();
             syncFormulaBar();
             document.getElementById('doc-title').addEventListener('input', scheduleAutosave);
-            setZoom(currentZoom);
+            setZoom(currentZoom, false);
+            applyPageSetup();
             toggleBackstage(!restored);
             if (restored) showToast('Restored your locally saved workbook', 'info');
             if (saveBackend === 'localstorage') showToast('IndexedDB unavailable — using localStorage fallback', 'warning');

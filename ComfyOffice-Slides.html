@@ -205,11 +205,28 @@
         ::-webkit-scrollbar-track { background: #f1f1f1; }
         ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 3px; }
         ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
-        .element-delete-btn { position:absolute; top:-12px; right:-12px; width:22px; height:22px; border-radius:50%; background:#c43e1c; color:#fff; font-size:13px; line-height:1; z-index:1002; cursor:pointer; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+        .element-delete-btn { position:absolute; top:2px; right:2px; width:calc(22px * var(--inv,1)); height:calc(22px * var(--inv,1)); border-radius:50%; background:#c43e1c; color:#fff; font-size:calc(13px * var(--inv,1)); line-height:1; z-index:1002; cursor:pointer; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+        /* Fixed 1000x562.5 design surface, scaled to fit any screen (mobile-readable text) */
+        .slide-scale-inner { position:absolute; top:0; left:0; width:1000px; height:562.5px; transform-origin:top left; }
+        .slide-preview { position:relative; overflow:hidden; }
+        #slideshow-slide { width:min(100%, calc((100vh - 2rem) * 16 / 9)); }
+        .resize-handle { width:calc(10px * var(--inv,1)); height:calc(10px * var(--inv,1)); }
+        .handle-nw { top:2px; left:2px; } .handle-ne { top:2px; right:2px; }
+        .handle-sw { bottom:2px; left:2px; } .handle-se { bottom:2px; right:2px; }
+        nav { overflow-x:auto; } nav button { flex:none; }
+        .ribbon-content { min-width:max-content; }
+        main { min-width:0; }
+        .sorter-card[draggable="true"] { cursor:grab; }
+        .sorter-card.drag-over { outline:2px dashed #f87171; outline-offset:2px; }
         @media (max-width: 768px) {
-            aside { width: 7rem !important; }
+            aside { width: 6rem !important; flex:none; }
             main { padding: 0.5rem !important; }
             #global-search { display:none; }
+            #presentation-title { width:9rem; }
+            #stat-theme-name, footer .fa-palette { display:none; }
+            #zoom-slider { width:3rem !important; }
+            footer { padding-left:.5rem !important; padding-right:.5rem !important; }
+            #thumbnail-list { padding:.375rem !important; }
         }
         @media print {
             header, nav, footer, aside, #backstage-overlay, .no-print { display:none !important; }
@@ -529,7 +546,7 @@
                 <canvas id="drawing-canvas"></canvas>
 
                 <!-- Rendered Elements injected dynamically -->
-                <div id="slide-elements-layer" class="w-full h-full relative"></div>
+                <div id="slide-elements-layer" class="slide-scale-inner"></div>
             </div>
         </main>
     </div>
@@ -658,10 +675,11 @@
     </div>
 
     <!-- FULLSCREEN SLIDE SHOW OVERLAY MODE -->
-    <div id="slideshow-overlay" class="fixed inset-0 bg-black z-50 hidden flex items-center justify-center select-none overflow-hidden">
+    <div id="slideshow-overlay" onclick="slideShowOverlayClick(event)" class="fixed inset-0 bg-black z-50 hidden flex items-center justify-center select-none overflow-hidden">
         <div id="slideshow-canvas-container" class="w-full h-full flex items-center justify-center p-4">
             <div id="slideshow-slide" class="slide-canvas rounded shadow-2xl relative">
-                <div id="slideshow-elements-layer" class="w-full h-full relative"></div>
+                <div id="slideshow-elements-layer" class="slide-scale-inner"></div>
+                <canvas id="slideshow-ink-canvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:500;"></canvas>
             </div>
         </div>
 
@@ -748,6 +766,7 @@
         let isDarkMode = false;
         let isLaserActive = false;
         let isDrawingActive = false;
+        let isSlideShowActive = false;
 
         // Undo/Redo State Stack
         let historyStack = [];
@@ -766,18 +785,66 @@
         let saveInFlight = false;
         function uid(prefix){ return prefix + Math.random().toString(36).slice(2,11) + Date.now().toString(36).slice(-4); }
         function escapeHtml(str){ return String(str==null?'':str).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+        function decodeEntities(str){
+            const ta=document.createElement('textarea'); ta.innerHTML=String(str||''); return ta.value;
+        }
         function sanitizeHtml(html){
             const doc = new DOMParser().parseFromString(String(html||''), 'text/html');
-            doc.querySelectorAll('script,iframe,object,embed,form,link,meta,base,svg,math,video,audio,source').forEach(n=>n.remove());
+            doc.querySelectorAll('script,iframe,object,embed,form,link,meta,base,svg,math,video,audio,source,button,input,textarea,select,option,details,summary,template,noscript,frame,frameset,applet,title,style').forEach(n=>n.remove());
+            const okStyle=/^(color|background-color|font-size|font-family|font-weight|font-style|text-decoration|text-align|line-height|list-style|list-style-type|margin|margin-top|margin-bottom|margin-left|margin-right|padding|padding-top|padding-bottom|padding-left|padding-right|border|border-color|border-width|border-style|border-radius|border-collapse|width|height|max-width|max-height|object-fit|vertical-align)$/;
+            const badClass=/^(fixed|absolute|sticky|static|relative|inset|inset-x|inset-y|top|bottom|left|right|z|pointer-events|w-screen|h-screen|min-h-screen|translate|scale|rotate|transform)(-|$)/;
             doc.body.querySelectorAll('*').forEach(n=>{
                 [...n.attributes].forEach(a=>{
-                    const name=a.name.toLowerCase(), val=a.value.trim();
-                    if (name.startsWith('on') || name==='srcdoc' || name==='formaction') n.removeAttribute(a.name);
-                    else if ((name==='href'||name==='src'||name==='xlink:href') && /^(javascript|vbscript|data:text\/html)/i.test(val)) n.removeAttribute(a.name);
-                    else if (name==='style' && /(expression|javascript:|url\s*\()/i.test(val)) n.removeAttribute(a.name);
+                    const name=a.name.toLowerCase(), val=a.value;
+                    if (name.startsWith('on') || ['srcdoc','formaction','xlink:href','action','background','poster','data'].includes(name)) { n.removeAttribute(a.name); return; }
+                    if (name==='style') {
+                        const kept=val.split(';').map(d=>d.trim()).filter(d=>{
+                            const i=d.indexOf(':'); if(i<0) return false;
+                            const prop=d.slice(0,i).trim().toLowerCase(), v=d.slice(i+1);
+                            return okStyle.test(prop) && !/(url\s*\(|expression|javascript:|!important)/i.test(v);
+                        });
+                        if (kept.length) n.setAttribute('style', kept.join('; ')); else n.removeAttribute('style');
+                        return;
+                    }
+                    if (name==='class') {
+                        const kept=val.split(/\s+/).filter(c=>c && !badClass.test(c));
+                        if (kept.length) n.setAttribute('class', kept.join(' ')); else n.removeAttribute('class');
+                        return;
+                    }
+                    if (name==='href') {
+                        const norm=val.replace(/[\t\n\r]/g,'').trim();
+                        if (!/^(https?:|mailto:|#)/i.test(norm)) n.removeAttribute(a.name);
+                        else n.setAttribute('href', norm);
+                        return;
+                    }
+                    if (name==='src') {
+                        const norm=val.replace(/[\t\n\r]/g,'').trim();
+                        if (n.tagName!=='IMG' || !isSafeImageSrc(norm)) n.removeAttribute(a.name);
+                        else n.setAttribute('src', norm);
+                        return;
+                    }
+                    if (!['alt','title','colspan','rowspan','contenteditable'].includes(name)) n.removeAttribute(a.name);
                 });
             });
             return doc.body.innerHTML;
+        }
+        function defaultTableHtml(){
+            return '<table class="w-full h-full border-collapse border border-gray-300 text-xs text-gray-800"><thead><tr class="bg-office-pptRed text-white"><th class="border border-gray-300 p-2">Quarter</th><th class="border border-gray-300 p-2">Revenue</th><th class="border border-gray-300 p-2">Growth</th></tr></thead><tbody><tr><td class="border border-gray-300 p-2 bg-white">Q1 2026</td><td class="border border-gray-300 p-2 bg-white">$3.4M</td><td class="border border-gray-300 p-2 bg-white text-emerald-600 font-bold">+18%</td></tr><tr><td class="border border-gray-300 p-2 bg-gray-50">Q2 2026</td><td class="border border-gray-300 p-2 bg-gray-50">$4.1M</td><td class="border border-gray-300 p-2 bg-gray-50 text-emerald-600 font-bold">+22%</td></tr></tbody></table>';
+        }
+        function fitSlideScales(){
+            document.querySelectorAll('.slide-scale-inner').forEach(inner=>{
+                const parent=inner.parentElement;
+                if (parent && parent.clientWidth>0) {
+                    inner.style.transform='scale('+(parent.clientWidth/1000)+')';
+                    inner.style.setProperty('--inv', String(1000/parent.clientWidth));
+                }
+            });
+        }
+        function inkSvg(slide){
+            if (!slide.inkStrokes || !slide.inkStrokes.length) return '';
+            const lines=slide.inkStrokes.filter(st=>st.length).map(st=>
+                '<polyline points="'+st.map(pt=>(pt.x*1000).toFixed(1)+','+(pt.y*562.5).toFixed(1)).join(' ')+'" fill="none" stroke="#c43e1c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>').join('');
+            return '<svg viewBox="0 0 1000 562.5" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;">'+lines+'</svg>';
         }
         function isSafeImageSrc(src){
             if (typeof src!=='string') return false;
@@ -890,10 +957,11 @@
         }
         function validateDeck(data){
             const arr = Array.isArray(data) ? data : (data && Array.isArray(data.slides) ? data.slides : null);
-            if(!arr || !arr.length || arr.length>500) return null;
+            if(!arr || !arr.length) return null;
             const out=[];
-            for(const sl of arr){
-                if(!sl || typeof sl!=='object' || !Array.isArray(sl.elements)) return null;
+            let skipped=0;
+            for(const sl of arr.slice(0,500)){
+                if(!sl || typeof sl!=='object' || !Array.isArray(sl.elements)) { skipped++; continue; }
                 const elements=[];
                 for(const el of sl.elements.slice(0,500)){
                     if(!el || typeof el!=='object') continue;
@@ -901,12 +969,15 @@
                     let content=sanitizeHtml(typeof el.content==='string'?el.content:'');
                     if(type==='image'){
                         const m=content.match(/src="([^"]+)"/i);
-                        if(!m || !isSafeImageSrc(m[1])) continue;
-                        content='<img src="'+escapeHtml(m[1])+'" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:4px;">';
+                        const src=m?decodeEntities(m[1]):'';
+                        if(!m || !isSafeImageSrc(src)) continue;
+                        content='<img src="'+escapeHtml(src)+'" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:4px;">';
                     }
+                    if(type==='table' && !/<table[\s>]/i.test(content)) content=defaultTableHtml();
                     const st=(el.style && typeof el.style==='object')?el.style:{};
                     elements.push({
                         id: uid('el_'), type,
+                        animation: ['anim-fadeIn','anim-bounce','anim-slideUp'].includes(el.animation)?el.animation:'',
                         shapeType: ['rect','circle','arrow','badge','callout'].includes(el.shapeType)?el.shapeType:'rect',
                         x:clampNum(el.x,0,100,10), y:clampNum(el.y,0,100,10),
                         width:clampNum(el.width,1,100,30), height:clampNum(el.height,1,100,20),
@@ -923,7 +994,9 @@
                     inkStrokes: Array.isArray(sl.inkStrokes)?sl.inkStrokes.filter(st=>Array.isArray(st)).slice(0,200).map(st=>st.filter(pt=>pt&&isFinite(pt.x)&&isFinite(pt.y)).slice(0,2000).map(pt=>({x:clampNum(pt.x,0,1,0),y:clampNum(pt.y,0,1,0)}))):[]
                 });
             }
-            return out.length?out:null;
+            if(!out.length) return null;
+            out.skippedSlides=skipped; out.truncatedSlides=Math.max(0,arr.length-500);
+            return out;
         }
         function resetDeckState(){
             selectedElementId=null; copiedElementData=null;
@@ -933,7 +1006,7 @@
 
         // On Page Load Initialization
         window.addEventListener('DOMContentLoaded', async () => {
-            toggleBackstage(true);
+            toggleBackstage(false);
             setSaveStatus('Loading saved presentation...');
             document.getElementById('presentation-title').addEventListener('input', schedulePersist);
             window.addEventListener('beforeunload', (e)=>{
@@ -958,7 +1031,7 @@
                     }
                 }
             }catch(e){ /* corrupted autosave: fall through to template */ }
-            if(!restored && !editedBeforeRestore) loadTemplate('pitch', true);
+            if(!restored && !editedBeforeRestore){ loadTemplate('pitch', true); toggleBackstage(true); }
             restoreComplete=true;
             appInitialized=true;
             if(deckDirty) schedulePersist();
@@ -968,7 +1041,7 @@
             document.addEventListener('keydown', handleGlobalKeyboard);
 
             // Window Resize Auto Adjust
-            window.addEventListener('resize', renderActiveSlide);
+            window.addEventListener('resize', ()=>{ fitSlideScales(); redrawInk(); });
 
             // Initialize Interact.js Drag & Resize Engine
             initInteractJS();
@@ -1054,7 +1127,7 @@
 
                 slides.push(createSlideObj('#ffffff', [
                     createElementObj('text', 8, 8, 80, 12, '<h2 style="font-size: 36px; font-weight: bold; color: #c43e1c;">2. Strategic Financial Projections</h2>'),
-                    createElementObj('table', 8, 26, 84, 50, '')
+                    createElementObj('table', 8, 26, 84, 50, defaultTableHtml())
                 ]));
                 document.getElementById('presentation-title').value = 'Executive_Pitch_Deck.pptx';
             }
@@ -1110,6 +1183,7 @@
                 width: width,
                 height: height,
                 content: content,
+                animation: '',
                 style: Object.assign({
                     fontSize: '18px',
                     fontFamily: 'Segoe UI',
@@ -1149,15 +1223,17 @@
                             <button onclick="event.stopPropagation(); deleteSlideAt(${idx});" title="Delete"><i class="fa-solid fa-trash hover:text-red-600"></i></button>
                         </div>
                     </div>
-                    <div class="aspect-video w-full rounded relative overflow-hidden shadow-inner border border-gray-200" style="background-color: ${safeCssValue(slide.bgColor,'#ffffff')};">
-                        <div class="scale-[0.22] origin-top-left w-[450%] h-[450%] pointer-events-none relative">
+                    <div class="aspect-video w-full rounded slide-preview shadow-inner border border-gray-200" style="background-color: ${safeCssValue(slide.bgColor,'#ffffff')};">
+                        <div class="slide-scale-inner pointer-events-none">
                             ${renderElementsHTML(slide.elements)}
                         </div>
+                        ${inkSvg(slide)}
                     </div>
                 `;
                 container.appendChild(item);
             });
 
+            fitSlideScales();
             document.getElementById('slide-count-badge').innerText = slides.length;
             document.getElementById('stat-current-slide').innerText = currentSlideIndex + 1;
             document.getElementById('stat-total-slides').innerText = slides.length;
@@ -1191,6 +1267,17 @@
                 if (delBtn) delBtn.addEventListener('click', (e)=>{ e.stopPropagation(); selectedElementId=el.id; deleteSelectedElement(); });
                 if (contentDiv) {
                     let thumbTimer=null;
+                    contentDiv.addEventListener('paste', (e)=>{
+                        e.preventDefault();
+                        const cd=e.clipboardData;
+                        const html=cd?cd.getData('text/html'):'';
+                        const text=cd?cd.getData('text/plain'):'';
+                        if (html) document.execCommand('insertHTML', false, sanitizeHtml(html));
+                        else if (text) document.execCommand('insertText', false, text);
+                    });
+                    contentDiv.addEventListener('focus', ()=>{
+                        contentDiv.dataset.focusContent=sanitizeHtml(contentDiv.innerHTML);
+                    });
                     contentDiv.addEventListener('input', () => {
                         const currentSlide = slides[currentSlideIndex];
                         if (!currentSlide) return;
@@ -1203,38 +1290,33 @@
                     });
 
                     contentDiv.addEventListener('blur', () => {
-                        saveHistoryState();
+                        if (sanitizeHtml(contentDiv.innerHTML)!==(contentDiv.dataset.focusContent||'')) saveHistoryState();
                     });
                 }
             });
 
             canvas.onclick = () => deselectElement();
+            const tsel=document.getElementById('transition-select');
+            if (tsel) tsel.value=slide.transition||'trans-fade';
+            fitSlideScales();
             redrawInk();
             updateStatThemeName();
         }
 
         // Helper to Generate HTML string for Slide Elements
-        function renderElementsHTML(elements, isMainCanvas = false) {
+        function renderElementsHTML(elements, isMainCanvas = false, animate = false) {
             return elements.map(el => {
                 const isSelected = isMainCanvas && el.id === selectedElementId;
-                const isEditable = isMainCanvas && (el.type === 'text' || el.type === 'shape');
+                const isEditable = isMainCanvas && (el.type === 'text' || el.type === 'shape' || el.type === 'table');
                 let innerHtml = sanitizeHtml(el.content);
 
-                if (el.type === 'table') {
-                    innerHtml = `
-                        <table class="w-full h-full border-collapse border border-gray-300 text-xs text-gray-800">
-                            <thead><tr class="bg-office-pptRed text-white"><th class="border border-gray-300 p-2">Quarter</th><th class="border border-gray-300 p-2">Revenue</th><th class="border border-gray-300 p-2">Growth</th></tr></thead>
-                            <tbody>
-                                <tr><td class="border border-gray-300 p-2 bg-white">Q1 2026</td><td class="border border-gray-300 p-2 bg-white">$3.4M</td><td class="border border-gray-300 p-2 bg-white text-emerald-600 font-bold">+18%</td></tr>
-                                <tr><td class="border border-gray-300 p-2 bg-gray-50">Q2 2026</td><td class="border border-gray-300 p-2 bg-gray-50">$4.1M</td><td class="border border-gray-300 p-2 bg-gray-50 text-emerald-600 font-bold">+22%</td></tr>
-                            </tbody>
-                        </table>
-                    `;
+                if (el.type === 'table' && !/<table[\s>]/i.test(innerHtml)) {
+                    innerHtml = defaultTableHtml();
                 }
 
                 const st=el.style||{};
                 return `
-                    <div data-element-id="${escapeHtml(el.id)}" class="slide-element ${isSelected ? 'selected' : ''}" style="
+                    <div data-element-id="${escapeHtml(el.id)}" class="slide-element ${isSelected ? 'selected' : ''} ${animate && el.animation ? el.animation : ''}" style="
                         left: ${clampNum(el.x,0,100,0)}%;
                         top: ${clampNum(el.y,0,100,0)}%;
                         width: ${clampNum(el.width,1,100,10)}%;
@@ -1378,8 +1460,8 @@
                         const xPercent = (event.deltaRect.left / parentRect.width) * 100;
                         const yPercent = (event.deltaRect.top / parentRect.height) * 100;
 
-                        elObj.width = clampNum(wPercent, 2, 100, elObj.width);
-                        elObj.height = clampNum(hPercent, 2, 100, elObj.height);
+                        elObj.width = clampNum(wPercent, 2, Math.max(2,100-elObj.x), elObj.width);
+                        elObj.height = clampNum(hPercent, 2, Math.max(2,100-elObj.y), elObj.height);
                         elObj.x = clampNum(elObj.x + xPercent, 0, Math.max(0,100-elObj.width), elObj.x);
                         elObj.y = clampNum(elObj.y + yPercent, 0, Math.max(0,100-elObj.height), elObj.y);
 
@@ -1397,9 +1479,30 @@
         }
 
         // Selection & Element Manipulation
+        function syncFontControls(elObj){
+            if (!elObj) return;
+            const tmp=document.createElement('div'); tmp.innerHTML=sanitizeHtml(elObj.content||'');
+            const findProp=(prop)=>{ for(const n of tmp.querySelectorAll('[style]')){ if(n.style[prop]) return n.style[prop]; } return ''; };
+            const size=findProp('fontSize')||elObj.style.fontSize||'18px';
+            const family=(findProp('fontFamily')||elObj.style.fontFamily||'Segoe UI').split(',')[0].replace(/['"]/g,'').trim();
+            const color=findProp('color')||elObj.style.color||'#111111';
+            const toHex=(v)=>{ const m=String(v).match(/#([0-9a-f]{6})/i); if(m) return '#'+m[1];
+                const rgb=String(v).match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/i);
+                return rgb?'#'+[1,2,3].map(i=>(+rgb[i]).toString(16).padStart(2,'0')).join(''):null; };
+            const setSelect=(id,val)=>{ const sel=document.getElementById(id); if(!sel) return;
+                if (![...sel.options].some(o=>o.value===val)) { const o=document.createElement('option'); o.value=val; o.textContent=val; sel.appendChild(o); }
+                sel.value=val; };
+            setSelect('font-size', size);
+            setSelect('font-family', family);
+            const tc=document.getElementById('text-color'); const hex=toHex(color); if(tc&&hex) tc.value=hex;
+            const bc=document.getElementById('bg-color'); const bhex=toHex(elObj.style.backgroundColor||''); if(bc&&bhex) bc.value=bhex;
+        }
         function selectElement(id) {
-            if (selectedElementId === id) return;
+            const slide=slides[currentSlideIndex];
+            const elObj=slide?slide.elements.find(e=>e.id===id):null;
+            if (selectedElementId === id) { syncFontControls(elObj); return; }
             selectedElementId = id;
+            syncFontControls(elObj);
             updateSelectionVisuals();
             const domEl = mainElementDom(id);
             const delBtn = domEl && domEl.querySelector('.element-delete-btn');
@@ -1531,7 +1634,7 @@
         }
 
         function addTable() {
-            const newEl = createElementObj('table', 10, 25, 80, 45, '');
+            const newEl = createElementObj('table', 10, 25, 80, 45, defaultTableHtml());
             slides[currentSlideIndex].elements.push(newEl);
             selectedElementId = newEl.id;
             renderActiveSlide();
@@ -1556,7 +1659,7 @@
             const elObj = slide.elements.find(e => e.id === selectedElementId);
             if (elObj) {
                 elObj.style.zIndex = (parseInt(elObj.style.zIndex) || 10) + 5;
-                renderActiveSlide();
+                renderActiveSlide(); saveHistoryState();
                 showToast('Brought element forward', 'info');
             }
         }
@@ -1567,7 +1670,7 @@
             const elObj = slide.elements.find(e => e.id === selectedElementId);
             if (elObj) {
                 elObj.style.zIndex = Math.max(1, (parseInt(elObj.style.zIndex) || 10) - 5);
-                renderActiveSlide();
+                renderActiveSlide(); saveHistoryState();
                 showToast('Sent element backward', 'info');
             }
         }
@@ -1599,23 +1702,24 @@
 
         // Design Themes
         function applySlideTheme(themeKey) {
+            const themes={
+                slate:{bg:'#0f172a',fg:'#f8fafc'}, emerald:{bg:'#064e3b',fg:'#fde68a'},
+                cyber:{bg:'#090d16',fg:'#22d3ee'}, warm:{bg:'#fff7ed',fg:'#7c2d12'},
+                classic:{bg:'#ffffff',fg:'#111111'}
+            };
+            const theme=themes[themeKey]||themes.classic;
             slides.forEach(slide => {
-                if (themeKey === 'slate') {
-                    slide.bgColor = '#0f172a';
-                    slide.elements.forEach(e => { if (e.type === 'text') e.style.color = '#f8fafc'; });
-                } else if (themeKey === 'emerald') {
-                    slide.bgColor = '#064e3b';
-                    slide.elements.forEach(e => { if (e.type === 'text') e.style.color = '#fde68a'; });
-                } else if (themeKey === 'cyber') {
-                    slide.bgColor = '#090d16';
-                    slide.elements.forEach(e => { if (e.type === 'text') e.style.color = '#22d3ee'; });
-                } else if (themeKey === 'warm') {
-                    slide.bgColor = '#fff7ed';
-                    slide.elements.forEach(e => { if (e.type === 'text') e.style.color = '#7c2d12'; });
-                } else { // Classic Light
-                    slide.bgColor = '#ffffff';
-                    slide.elements.forEach(e => { if (e.type === 'text') e.style.color = '#111111'; });
-                }
+                slide.bgColor = theme.bg;
+                slide.elements.forEach(e => {
+                    const transparentBg=!e.style.backgroundColor||e.style.backgroundColor==='transparent';
+                    if (e.type === 'text' || (e.type==='shape' && transparentBg)) {
+                        e.style.color = theme.fg;
+                        const tmp=document.createElement('div');
+                        tmp.innerHTML=sanitizeHtml(e.content||'');
+                        tmp.querySelectorAll('*').forEach(n=>{ if(n.style) n.style.color=theme.fg; });
+                        e.content=sanitizeHtml(tmp.innerHTML);
+                    }
+                });
             });
             renderActiveSlide();
             renderThumbnails();
@@ -1626,21 +1730,30 @@
         function setSlideTransition(transClass) {
             slides[currentSlideIndex].transition = transClass;
             renderActiveSlide();
+            saveHistoryState();
             showToast('Slide transition set', 'info');
         }
 
         function applyElementAnimation(animClass) {
-            if (!selectedElementId) return;
+            if (!selectedElementId) { showToast('Select an element first','warning'); return; }
+            const slide=slides[currentSlideIndex];
+            const elObj=slide?slide.elements.find(e=>e.id===selectedElementId):null;
+            if (!elObj) return;
+            elObj.animation=['anim-fadeIn','anim-bounce','anim-slideUp'].includes(animClass)?animClass:'';
             const domEl = mainElementDom(selectedElementId);
-            if (domEl) {
-                domEl.classList.add(animClass);
-                setTimeout(() => domEl.classList.remove(animClass), 700);
-                showToast('Animation applied', 'info');
+            if (domEl && elObj.animation) {
+                domEl.classList.remove('anim-fadeIn','anim-bounce','anim-slideUp');
+                void domEl.offsetWidth;
+                domEl.classList.add(elObj.animation);
+                setTimeout(() => domEl.classList.remove(elObj.animation), 700);
             }
+            saveHistoryState();
+            showToast('Animation applied (plays in slide show)', 'info');
         }
 
         // FULLSCREEN SLIDE SHOW PRESENTATION ENGINE
         function startSlideShow(startIndex = 0) {
+            isSlideShowActive = true;
             currentSlideIndex = startIndex;
             const overlay = document.getElementById('slideshow-overlay');
             overlay.classList.remove('hidden');
@@ -1660,7 +1773,23 @@
             slideCanvas.style.backgroundColor = slide.bgColor;
             slideCanvas.className = `slide-canvas rounded shadow-2xl relative ${slide.transition}`;
 
-            elementsLayer.innerHTML = renderElementsHTML(slide.elements, false);
+            elementsLayer.innerHTML = renderElementsHTML(slide.elements, false, true);
+            fitSlideScales();
+            const ink=document.getElementById('slideshow-ink-canvas');
+            if (ink) {
+                const w=slideCanvas.clientWidth||1000, h=slideCanvas.clientHeight||562;
+                ink.width=w; ink.height=h;
+                const ctx=ink.getContext('2d');
+                ctx.clearRect(0,0,w,h);
+                ctx.strokeStyle='#c43e1c'; ctx.lineWidth=Math.max(2,w/250); ctx.lineCap='round'; ctx.lineJoin='round';
+                (slide.inkStrokes||[]).forEach(stroke=>{
+                    if(!stroke.length) return;
+                    ctx.beginPath();
+                    ctx.moveTo(stroke[0].x*w, stroke[0].y*h);
+                    stroke.slice(1).forEach(pt=>ctx.lineTo(pt.x*w, pt.y*h));
+                    ctx.stroke();
+                });
+            }
 
             document.getElementById('ss-current-page').innerText = currentSlideIndex + 1;
             document.getElementById('ss-total-page').innerText = slides.length;
@@ -1682,7 +1811,12 @@
             }
         }
 
+        function slideShowOverlayClick(e) {
+            if (e.target.closest('button')) return;
+            nextSlideShow();
+        }
         function exitSlideShow() {
+            isSlideShowActive = false;
             const overlay = document.getElementById('slideshow-overlay');
             overlay.classList.add('hidden');
             document.removeEventListener('keydown', handleSlideShowKeys);
@@ -1795,19 +1929,44 @@
             const modal = document.getElementById('sorter-modal');
             const grid = document.getElementById('sorter-grid');
             grid.innerHTML = '';
+            let dragIdx=null, dragged=false;
 
             slides.forEach((slide, idx) => {
                 const card = document.createElement('div');
-                card.className = 'bg-gray-800 p-2 rounded border border-gray-700 hover:border-office-pptRed cursor-pointer';
+                card.className = 'sorter-card bg-gray-800 p-2 rounded border border-gray-700 hover:border-office-pptRed cursor-pointer';
+                card.draggable = true;
+                card.title = 'Drag to reorder, click to open';
+                card.addEventListener('dragstart', (e)=>{
+                    dragIdx=idx; dragged=true;
+                    if (e.dataTransfer) { e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain', String(idx)); }
+                });
+                card.addEventListener('dragover', (e)=>{ e.preventDefault(); card.classList.add('drag-over'); });
+                card.addEventListener('dragleave', ()=>card.classList.remove('drag-over'));
+                card.addEventListener('drop', (e)=>{
+                    e.preventDefault(); card.classList.remove('drag-over');
+                    const from=dragIdx!==null?dragIdx:parseInt(e.dataTransfer&&e.dataTransfer.getData('text/plain'));
+                    if (!isFinite(from) || from===idx) return;
+                    const currentId=slides[currentSlideIndex]&&slides[currentSlideIndex].id;
+                    const moved=slides.splice(from,1)[0];
+                    slides.splice(idx,0,moved);
+                    currentSlideIndex=Math.max(0,slides.findIndex(sl=>sl.id===currentId));
+                    selectedElementId=null;
+                    saveHistoryState(); renderThumbnails(); renderActiveSlide();
+                    openSlideSorter();
+                    showToast('Slide moved to position '+(idx+1),'success');
+                });
+                card.addEventListener('dragend', ()=>setTimeout(()=>{dragged=false;},50));
                 card.onclick = () => {
+                    if (dragged) return;
                     selectSlide(idx);
                     closeSlideSorter();
                 };
                 card.innerHTML = `
-                    <div class="aspect-video w-full rounded overflow-hidden relative" style="background-color: ${safeCssValue(slide.bgColor,'#ffffff')};">
-                        <div class="scale-[0.22] origin-top-left w-[450%] h-[450%] pointer-events-none relative">
+                    <div class="aspect-video w-full rounded slide-preview" style="background-color: ${safeCssValue(slide.bgColor,'#ffffff')};">
+                        <div class="slide-scale-inner pointer-events-none">
                             ${renderElementsHTML(slide.elements)}
                         </div>
+                        ${inkSvg(slide)}
                     </div>
                     <span class="text-xs text-gray-300 font-bold block mt-2 text-center">Slide ${idx + 1}</span>
                 `;
@@ -1815,6 +1974,7 @@
             });
 
             modal.classList.remove('hidden');
+            fitSlideScales();
         }
 
         function closeSlideSorter() {
@@ -1843,14 +2003,96 @@
                 italic: el.style.fontStyle==='italic' || (cs&&cs.fontStyle==='italic')
             };
         }
-        function exportToPPTX() {
+        function pptxHex(v,fb){ const str=String(v||''); const m=str.match(/#([0-9a-f]{6})/i);
+            if(m) return m[1].toUpperCase();
+            const rgb=str.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/i);
+            return rgb?[1,2,3].map(i=>(+rgb[i]).toString(16).padStart(2,'0')).join('').toUpperCase():fb; }
+        function pptxTextRuns(el){
+            const tmp=document.createElement('div');
+            tmp.innerHTML=sanitizeHtml(el.content||'');
+            const runs=[];
+            const base={color:pptxHex(el.style.color,'111111'),
+                fontSize:Math.max(8,Math.min(96,parseInt(el.style.fontSize)||18)),
+                fontFace:(el.style.fontFamily||'Segoe UI').split(',')[0].replace(/['"]/g,'').trim(),
+                bold:el.style.fontWeight==='bold', italic:el.style.fontStyle==='italic'};
+            const walk=(node,style)=>{
+                node.childNodes.forEach(child=>{
+                    if (child.nodeType===3) {
+                        const text=child.textContent;
+                        if (text) runs.push({text, options:Object.assign({},style)});
+                    } else if (child.nodeType===1) {
+                        const tag=child.tagName.toLowerCase();
+                        if (tag==='br') { runs.push({text:'', options:Object.assign({},style,{breakLine:true})}); return; }
+                        const next=Object.assign({},style);
+                        if (child.style) {
+                            if (child.style.color) next.color=pptxHex(child.style.color,next.color);
+                            if (child.style.fontSize) next.fontSize=Math.max(8,Math.min(96,parseInt(child.style.fontSize)||next.fontSize));
+                            if (child.style.fontFamily) next.fontFace=child.style.fontFamily.split(',')[0].replace(/['"]/g,'').trim();
+                            if (child.style.fontWeight==='bold'||parseInt(child.style.fontWeight)>=600) next.bold=true;
+                            if (child.style.fontStyle==='italic') next.italic=true;
+                        }
+                        if (['b','strong','h1','h2','h3'].includes(tag)) next.bold=true;
+                        if (['i','em'].includes(tag)) next.italic=true;
+                        if (tag==='li') runs.push({text:'\u2022 ', options:Object.assign({},next)});
+                        walk(child,next);
+                        if (['p','h1','h2','h3','h4','h5','h6','div','li'].includes(tag))
+                            runs.push({text:'', options:Object.assign({},next,{breakLine:true})});
+                    }
+                });
+            };
+            walk(tmp,base);
+            while (runs.length && !runs[runs.length-1].text) runs.pop();
+            return runs.filter(r=>r.text||r.options.breakLine);
+        }
+        function inkPngData(slideObj){
+            if (!slideObj.inkStrokes || !slideObj.inkStrokes.length) return null;
+            const c=document.createElement('canvas'); c.width=1000; c.height=562;
+            const ctx=c.getContext('2d');
+            ctx.strokeStyle='#c43e1c'; ctx.lineWidth=4; ctx.lineCap='round'; ctx.lineJoin='round';
+            slideObj.inkStrokes.forEach(stroke=>{
+                if(!stroke.length) return;
+                ctx.beginPath();
+                ctx.moveTo(stroke[0].x*1000, stroke[0].y*562);
+                stroke.slice(1).forEach(pt=>ctx.lineTo(pt.x*1000, pt.y*562));
+                ctx.stroke();
+            });
+            return c.toDataURL('image/png');
+        }
+        function safeFileBase(title,fallback){
+            const base=String(title||'').trim().replace(/\.(pptx|json)$/i,'')
+                .replace(/[\\\/:*?"<>|\u0000-\u001f]+/g,'_').replace(/^[.\s]+|[.\s]+$/g,'');
+            return base||fallback;
+        }
+        async function exportToPPTX() {
             if (typeof PptxGenJS==='undefined') { showToast('PPTX library failed to load (offline?)','warning'); return; }
             showToast('Generating native PowerPoint file...', 'info');
+            // Preflight remote images: embed as data, skip unreachable ones instead of hanging.
+            const imageData=new Map();
+            for (const sl of slides) for (const el of sl.elements) {
+                if (el.type!=='image') continue;
+                const m=String(el.content||'').match(/src="([^"]+)"/i);
+                const src=m?decodeEntities(m[1]):'';
+                if (!src || src.startsWith('data:') || imageData.has(src)) continue;
+                try {
+                    const ctrl=new AbortController();
+                    const timer=setTimeout(()=>ctrl.abort(),4000);
+                    const resp=await fetch(src,{signal:ctrl.signal});
+                    clearTimeout(timer);
+                    if (!resp.ok) throw new Error('HTTP '+resp.status);
+                    const blob=await resp.blob();
+                    imageData.set(src, await new Promise((res,rej)=>{
+                        const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(blob);
+                    }));
+                } catch(e) {
+                    imageData.set(src,null);
+                    showToast('Skipped unreachable image in PPTX export','warning');
+                }
+            }
             try {
                 let pptx = new PptxGenJS();
                 pptx.layout = 'LAYOUT_16x9';
                 let titleVal = document.getElementById('presentation-title').value.trim() || 'Presentation';
-                const baseName = titleVal.replace(/\.pptx$/i, '').replace(/[^\w\- ]+/g,'_');
+                const baseName = safeFileBase(titleVal,'Presentation');
                 const hex=(v,fb)=>{ const str=String(v||''); const m=str.match(/#([0-9a-f]{6})/i);
                 if(m) return m[1].toUpperCase();
                 const rgb=str.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/i);
@@ -1862,39 +2104,57 @@
                         let xInch=(el.x/100)*10, yInch=(el.y/100)*5.625, wInch=(el.width/100)*10, hInch=(el.height/100)*5.625;
                         if (el.type==='image') {
                             const m=String(el.content||'').match(/src="([^"]+)"/i);
-                            if (m && isSafeImageSrc(m[1])) {
+                            const src=m?decodeEntities(m[1]):'';
+                            if (m && isSafeImageSrc(src)) {
                                 const opt={x:xInch,y:yInch,w:wInch,h:hInch};
-                                if (m[1].startsWith('data:')) opt.data=m[1]; else opt.path=m[1];
+                                if (src.startsWith('data:')) opt.data=src;
+                                else if (imageData.get(src)) opt.data=imageData.get(src);
+                                else return;
                                 pptxSlide.addImage(opt);
                             }
                             return;
                         }
                         if (el.type==='table') {
-                            let rows=[[ {text:'Quarter'},{text:'Revenue'},{text:'Growth'} ],
-                                      [ {text:'Q1 2026'},{text:'$3.4M'},{text:'+18%'} ],
-                                      [ {text:'Q2 2026'},{text:'$4.1M'},{text:'+22%'} ]];
-                            pptxSlide.addTable(rows,{x:xInch,y:yInch,w:wInch,h:hInch,border:{pt:'1',color:'CCCCCC'}});
+                            const tmp=document.createElement('div');
+                            tmp.innerHTML=sanitizeHtml(el.content||'');
+                            let rows=[...tmp.querySelectorAll('tr')].map((tr,ri)=>
+                                [...tr.querySelectorAll('th,td')].map(cell=>({
+                                    text:(cell.textContent||'').trim(),
+                                    options: ri===0?{fill:{color:'C43E1C'},color:'FFFFFF',bold:true}:{}
+                                })));
+                            if (!rows.length) rows=[[{text:''}]];
+                            pptxSlide.addTable(rows,{x:xInch,y:yInch,w:wInch,h:hInch,border:{pt:'1',color:'CCCCCC'},fontSize:12,valign:'middle'});
                             return;
                         }
                         const ts=pptxTextAndStyle(el);
+                        const runs=pptxTextRuns(el);
                         const fill = el.style.backgroundColor && el.style.backgroundColor!=='transparent'
                             ? { color: hex(el.style.backgroundColor,'C43E1C') } : null;
-                        if (el.type==='shape' && el.shapeType && el.shapeType!=='rect' && !ts.text) {
-                            const shapeMap={circle:pptx.ShapeType.ellipse, arrow:pptx.ShapeType.rightArrow,
-                                            badge:pptx.ShapeType.roundRect, callout:pptx.ShapeType.roundRect};
-                            pptxSlide.addShape(shapeMap[el.shapeType]||pptx.ShapeType.rect,
-                                {x:xInch,y:yInch,w:wInch,h:hInch,fill:fill||{color:'C43E1C'}});
-                        } else if (ts.text) {
-                            pptxSlide.addText(ts.text,{x:xInch,y:yInch,w:wInch,h:hInch,
-                                fontSize:Math.max(8,Math.min(96,ts.fontSize||18)), color:ts.color,
-                                fontFace:ts.fontFace, bold:ts.bold, italic:ts.italic,
+                        const shapeMap={circle:pptx.ShapeType.ellipse, arrow:pptx.ShapeType.rightArrow,
+                                        badge:pptx.ShapeType.roundRect, callout:pptx.ShapeType.roundRect,
+                                        rect:pptx.ShapeType.rect};
+                        if (el.type==='shape') {
+                            const shape=shapeMap[el.shapeType]||pptx.ShapeType.rect;
+                            if (runs.length) {
+                                pptxSlide.addText(runs,{shape:shape,x:xInch,y:yInch,w:wInch,h:hInch,
+                                    align:el.style.textAlign||'left', fill:fill||{color:'C43E1C'},
+                                    valign:'middle', breakLine:true});
+                            } else {
+                                pptxSlide.addShape(shape,{x:xInch,y:yInch,w:wInch,h:hInch,fill:fill||{color:'C43E1C'}});
+                            }
+                        } else if (runs.length) {
+                            pptxSlide.addText(runs,{x:xInch,y:yInch,w:wInch,h:hInch,
                                 align:el.style.textAlign||'left', fill:fill, valign:'top', breakLine:true});
-                        } else if (el.type==='shape') {
-                            pptxSlide.addShape(pptx.ShapeType.rect,{x:xInch,y:yInch,w:wInch,h:hInch,fill:fill||{color:'C43E1C'}});
                         }
                     });
+                    const inkData=inkPngData(slideObj);
+                    if (inkData) pptxSlide.addImage({data:inkData,x:0,y:0,w:10,h:5.625});
                 });
-                pptx.writeFile({ fileName: baseName + '.pptx' }).then(() => {
+                pptx.write({ outputType: 'blob' }).then((blob) => {
+                    const a=document.createElement('a');
+                    a.href=URL.createObjectURL(blob); a.download=baseName + '.pptx';
+                    document.body.appendChild(a); a.click(); a.remove();
+                    setTimeout(()=>URL.revokeObjectURL(a.href),2000);
                     showToast('Successfully exported ' + baseName + '.pptx', 'success');
                     toggleBackstage(false);
                 }).catch(err=>showToast('Failed to export .pptx file: ' + err.message, 'warning'));
@@ -1907,8 +2167,7 @@
                      title: document.getElementById('presentation-title').value, slides };
         }
         function exportToJSON() {
-            const base=(document.getElementById('presentation-title').value.trim()||'Presentation')
-                .replace(/\.(pptx|json)$/i,'').replace(/[^\w\- ]+/g,'_');
+            const base=safeFileBase(document.getElementById('presentation-title').value,'Presentation');
             const blob=new Blob([JSON.stringify(deckExportData(),null,2)],{type:'application/json'});
             const a=document.createElement('a');
             a.href=URL.createObjectURL(blob); a.download=base+'.json';
@@ -1973,7 +2232,14 @@
         }
 
         function switchViewMode(mode) {
-            showToast(`Switched to ${mode.toUpperCase()} view`, 'info');
+            if (mode==='normal') {
+                closeSlideSorter();
+                toggleBackstage(false);
+                renderThumbnails(); renderActiveSlide();
+                showToast('Normal view', 'info');
+            } else {
+                showToast(`Switched to ${mode.toUpperCase()} view`, 'info');
+            }
         }
 
         function updateStatThemeName() {
@@ -2050,6 +2316,7 @@
 
         // Keyboard Navigation Listener
         function handleGlobalKeyboard(e) {
+            if (isSlideShowActive) return;
             const activeEl = document.activeElement;
             const isEditingText = e.target.isContentEditable || 
                                   (e.target.closest && e.target.closest('[contenteditable="true"]')) || 
@@ -2071,8 +2338,8 @@
             } else if (e.ctrlKey || e.metaKey) {
                 if (e.key.toLowerCase() === 'z') { e.preventDefault(); undoAction(); }
                 else if (e.key.toLowerCase() === 'y') { e.preventDefault(); redoAction(); }
-                else if (e.key.toLowerCase() === 'c') { e.preventDefault(); copyElement(); }
-                else if (e.key.toLowerCase() === 'v') { e.preventDefault(); pasteElement(); }
+                else if (e.key.toLowerCase() === 'c') { if (selectedElementId) { e.preventDefault(); copyElement(); } }
+                else if (e.key.toLowerCase() === 'v') { if (copiedElementData) { e.preventDefault(); pasteElement(); } }
             }
         }
 
@@ -2095,7 +2362,10 @@
                     saveHistoryState();
                     renderThumbnails(); renderActiveSlide();
                     toggleBackstage(false);
-                    showToast('Loaded session ' + file.name, 'success');
+                    const notes=[];
+                    if (valid.skippedSlides) notes.push(valid.skippedSlides+' broken slide(s) skipped');
+                    if (valid.truncatedSlides) notes.push('truncated to 500 slides');
+                    showToast('Loaded session ' + file.name + (notes.length?' ('+notes.join(', ')+')':''), 'success');
                 } catch (err) {
                     showToast('Invalid presentation JSON file', 'warning');
                 }
