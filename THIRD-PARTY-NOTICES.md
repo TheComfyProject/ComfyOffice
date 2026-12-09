@@ -75,3 +75,12 @@ limitations under the License.
 All trademarks, product names, and company names mentioned above belong to
 their respective owners. Their inclusion here is for attribution purposes only
 and does not imply endorsement of ComfyOffice.
+
+## JSZip
+
+- **Used in:** Notes (DOCX `.docx` import/export) and Slides (PPTX `.pptx` import/export), embedded in the single HTML files
+- **Version:** 3.10.1
+- **License:** MIT License (dual-licensed MIT or GPLv3; used under MIT)
+- **Copyright:** Copyright (c) 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso
+- **Project:** https://stuk.github.io/jszip/
+- **License text:** https://github.com/Stuk/jszip/blob/main/LICENSE.markdown
