@@ -4,7 +4,7 @@
 
 **A cozy little office suite that lives in a single HTML file.**
 
-Slides, spreadsheets, and documents — right in your browser.
+Documents, spreadsheets, and presentations — right in your browser.
 No install. No account. No server. Works offline.
 
 [![Version](https://img.shields.io/badge/version-1.0--public-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v1.0-public)
@@ -14,12 +14,12 @@ No install. No account. No server. Works offline.
 
 ### ▶️ [Try it online](https://thecomfyproject.github.io/ComfyOffice/) &nbsp;·&nbsp; ⬇️ [Download the release](https://github.com/TheComfyProject/ComfyOffice/releases/latest)
 
-| 📊 Slides | 📈 Grids | 📝 Notes |
+| 📝 Notes | 📈 Grids | 📊 Slides |
 |:---:|:---:|:---:|
-| Presentations with themes, transitions, and `.pptx` export | Spreadsheets with a real formula engine and `.xlsx` I/O | Documents with TOC, footnotes, and read-aloud |
-| [Open](https://thecomfyproject.github.io/ComfyOffice/ComfyOffice-Slides.html) | [Open](https://thecomfyproject.github.io/ComfyOffice/ComfyOffice-Grids.html) | [Open](https://thecomfyproject.github.io/ComfyOffice/ComfyOffice-Notes.html) |
+| Documents with TOC, footnotes, and read-aloud | Spreadsheets with a real formula engine and `.xlsx` I/O | Presentations with themes, transitions, and `.pptx` export |
+| [Open](https://thecomfyproject.github.io/ComfyOffice/ComfyOffice-Notes.html) | [Open](https://thecomfyproject.github.io/ComfyOffice/ComfyOffice-Grids.html) | [Open](https://thecomfyproject.github.io/ComfyOffice/ComfyOffice-Slides.html) |
 
-![ComfyOffice Slides](docs/screenshots/slides.png)
+![ComfyOffice Notes](docs/screenshots/notes.png)
 
 </div>
 
@@ -34,22 +34,24 @@ No install. No account. No server. Works offline.
 
 ## 🧰 The Apps
 
-### 📊 ComfyOffice Slides
+### 📝 ComfyOffice Notes
 
-A presentation editor for building slide decks in the browser.
+![ComfyOffice Notes](docs/screenshots/notes.png)
 
-- Five built-in templates to start from, plus blank decks
-- Add, duplicate, delete, and reorder slides; slide sorter view included
-- Place text boxes, shapes, tables, images, and callout boxes anywhere on a slide
-- Drag and resize elements directly with the mouse, with elements kept inside the slide bounds
-- Rich text formatting: fonts, sizes, bold/italic/underline, alignment, and colors
-- Five visual themes (Classic Light, Modern Slate, Emerald Executive, Dark Cyber, Sunset Warmth)
-- Slide transitions (fade, slide, bounce, and more) and element animations
-- Freehand pen drawing, with ink stored per slide
-- Full-screen slide show mode with a laser pointer
-- Export to PowerPoint format (`.pptx`), including images and text styling
-- Save and load decks as JSON for backup or moving between devices
-- Undo/redo history and a dark theme toggle
+A document editor for writing and formatting text documents.
+
+- Rich text formatting: fonts, sizes, bold/italic/underline/strikethrough, superscript/subscript, and text color
+- Paragraph styles (normal, headings, quote), lists, and line spacing controls
+- Insert tables (with a hover dimension picker), pictures, dividers, page breaks, cover pages, dates, and alert boxes
+- Automatic table of contents generation from headings
+- Footnotes with automatic numbering
+- Find and replace that works on the text itself without damaging document structure
+- Read-aloud using your browser's speech synthesis
+- Four document templates, including a business report
+- Page setup: margins, paper size (Letter/A4/Legal), orientation, and watermarks
+- Word count and document statistics, including proper counting for Japanese and other CJK text
+- Export to HTML, plain text (`.txt`), and Word-compatible `.doc`; print or save as PDF through the browser
+- Print layout, web layout, and read mode views, plus a dark mode
 
 ### 📈 ComfyOffice Grids
 
@@ -71,24 +73,24 @@ A spreadsheet application with a canvas-rendered grid and a real formula engine.
 - Import and export Excel (`.xlsx`), CSV, and HTML tables; formulas and numeric types are preserved in `.xlsx` export
 - Grid statistics, zoom controls, dark theme, and undo/redo (up to 30 steps)
 
-### 📝 ComfyOffice Notes
+### 📊 ComfyOffice Slides
 
-![ComfyOffice Notes](docs/screenshots/notes.png)
+A presentation editor for building slide decks in the browser.
 
-A document editor for writing and formatting text documents.
+![ComfyOffice Slides](docs/screenshots/slides.png)
 
-- Rich text formatting: fonts, sizes, bold/italic/underline/strikethrough, superscript/subscript, and text color
-- Paragraph styles (normal, headings, quote), lists, and line spacing controls
-- Insert tables (with a hover dimension picker), pictures, dividers, page breaks, cover pages, dates, and alert boxes
-- Automatic table of contents generation from headings
-- Footnotes with automatic numbering
-- Find and replace that works on the text itself without damaging document structure
-- Read-aloud using your browser's speech synthesis
-- Four document templates, including a business report
-- Page setup: margins, paper size (Letter/A4/Legal), orientation, and watermarks
-- Word count and document statistics, including proper counting for Japanese and other CJK text
-- Export to HTML, plain text (`.txt`), and Word-compatible `.doc`; print or save as PDF through the browser
-- Print layout, web layout, and read mode views, plus a dark mode
+- Five built-in templates to start from, plus blank decks
+- Add, duplicate, delete, and reorder slides; slide sorter view included
+- Place text boxes, shapes, tables, images, and callout boxes anywhere on a slide
+- Drag and resize elements directly with the mouse, with elements kept inside the slide bounds
+- Rich text formatting: fonts, sizes, bold/italic/underline, alignment, and colors
+- Five visual themes (Classic Light, Modern Slate, Emerald Executive, Dark Cyber, Sunset Warmth)
+- Slide transitions (fade, slide, bounce, and more) and element animations
+- Freehand pen drawing, with ink stored per slide
+- Full-screen slide show mode with a laser pointer
+- Export to PowerPoint format (`.pptx`), including images and text styling
+- Save and load decks as JSON for backup or moving between devices
+- Undo/redo history and a dark theme toggle
 
 ## 🚀 Getting Started
 
