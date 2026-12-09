@@ -16,7 +16,7 @@ No install. No account. No server. Works offline.
 
 | 📝 Notes | 📈 Grids | 📊 Slides |
 |:---:|:---:|:---:|
-| Documents with TOC, footnotes, and read-aloud | Spreadsheets with a real formula engine and `.xlsx` I/O | Presentations with themes, transitions, and `.pptx` export |
+| Documents with full `.docx` open/save, TOC, and footnotes | Spreadsheets with a real formula engine and `.xlsx` I/O | Presentations with themes, transitions, and full `.pptx` open/save |
 | [Open](https://thecomfyproject.github.io/ComfyOffice/ComfyOffice-Notes.html) | [Open](https://thecomfyproject.github.io/ComfyOffice/ComfyOffice-Grids.html) | [Open](https://thecomfyproject.github.io/ComfyOffice/ComfyOffice-Slides.html) |
 
 </div>
@@ -48,7 +48,7 @@ A document editor for writing and formatting text documents.
 - Four document templates, including a business report
 - Page setup: margins, paper size (Letter/A4/Legal), orientation, and watermarks
 - Word count and document statistics, including proper counting for Japanese and other CJK text
-- Export to HTML, plain text (`.txt`), and Word-compatible `.doc`; print or save as PDF through the browser
+- Open and save Word (`.docx`) with formatting, headers/footers, footnotes, TOC, and tracked changes preserved; also HTML, plain text (`.txt`), and legacy `.doc` export
 - Print layout, web layout, and read mode views, plus a dark mode
 
 ### 📈 ComfyOffice Grids
@@ -68,7 +68,7 @@ A spreadsheet application with a canvas-rendered grid and a real formula engine.
 - Copy, cut, and paste ranges, with relative references adjusted to the paste position
 - Find and replace across the sheet
 - Three templates (financial statement, project tracker, monthly budget)
-- Import and export Excel (`.xlsx`), CSV, and HTML tables; formulas and numeric types are preserved in `.xlsx` export
+- Open and save Excel (`.xlsx`) with formatting, conditional formatting, data validation, filters, freeze panes, images, charts, and print settings preserved; also CSV and HTML tables
 - Grid statistics, zoom controls, dark theme, and undo/redo (up to 30 steps)
 
 ### 📊 ComfyOffice Slides
@@ -86,7 +86,7 @@ A presentation editor for building slide decks in the browser.
 - Slide transitions (fade, slide, bounce, and more) and element animations
 - Freehand pen drawing, with ink stored per slide
 - Full-screen slide show mode with a laser pointer
-- Export to PowerPoint format (`.pptx`), including images and text styling
+- Open and save PowerPoint (`.pptx`) with shapes, tables, themes, notes, transitions, and animations preserved
 - Save and load decks as JSON for backup or moving between devices
 - Undo/redo history and a dark theme toggle
 
@@ -111,15 +111,14 @@ ComfyOffice has no server component. Nothing you type is uploaded anywhere.
 - Your work is **automatically saved to IndexedDB** in your browser as you edit, and restored when you reopen the app.
 - Each app keeps its own database, so Slides, Grids, and Notes never overwrite each other.
 - If IndexedDB is unavailable (for example in some private-browsing modes), the apps fall back to `localStorage` and tell you so in the status bar.
-- **Important:** because storage lives in your browser, clearing your browser data (or using a different browser/profile/device) will make your saved work inaccessible. For anything important, use each app's export feature to save a file copy (`.pptx`/JSON for Slides, `.xlsx`/CSV for Grids, HTML/TXT/DOC for Notes).
+- **Important:** because storage lives in your browser, clearing your browser data (or using a different browser/profile/device) will make your saved work inaccessible. For anything important, use each app's export feature to save a file copy (`.pptx`/JSON for Slides, `.xlsx`/CSV for Grids, `.docx` for Notes).
 - The apps warn you before closing the tab if there are unsaved changes.
 
 ## ⚠️ Known Limitations
 
 ComfyOffice is a personal project, not a full replacement for a commercial office suite. Please be aware of the following:
 
-- **File-format compatibility is partial.** Exported `.pptx` and `.xlsx` files open in mainstream office software, but complex formatting may not survive a round trip perfectly.
-- **Notes cannot open `.docx` files.** It exports a Word-compatible `.doc` (HTML-based) instead. It can open HTML and plain-text files.
+- **File-format compatibility is extensive but not perfect.** `.docx`, `.xlsx`, and `.pptx` files open and save with formatting preserved; a few advanced features (chart editing, complex animations, shape geometry in Notes) are approximated.
 - **No real-time collaboration or cloud sync.** Documents live in one browser on one device unless you export and move them yourself.
 - **Mobile support is minimal.** The layouts adapt to small screens and basic touch input works, but the apps are designed primarily for desktop use with a mouse and keyboard.
 - **Very large documents** may become slow, since everything is rendered and stored locally in a single page.
@@ -128,7 +127,7 @@ ComfyOffice is a personal project, not a full replacement for a commercial offic
 
 - Each app is a **single HTML file** containing its markup, styles, and application logic.
 - Third-party libraries are **inlined into the files** rather than loaded from a CDN, so the apps keep working offline and never break because a CDN changed or went down. This makes the files larger (roughly 0.4–2.3 MB), which is an acceptable trade-off for portability.
-- Styling is built with Tailwind CSS (compiled ahead of time and embedded), icons come from Font Awesome Free, and the spreadsheet/presentation file handling uses SheetJS and PptxGenJS. Drag-and-drop in Slides uses Interact.js.
+- Styling is built with Tailwind CSS (compiled ahead of time and embedded), icons come from Font Awesome Free, and Office file handling uses JSZip with direct OOXML reading/writing, plus SheetJS and PptxGenJS. Drag-and-drop in Slides uses Interact.js.
 - See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the full list of embedded libraries and their licenses.
 - There is no build system to run: edit the HTML file, reload it in a browser, and you are done.
 
