@@ -7,7 +7,7 @@
 Documents, spreadsheets, and presentations — right in your browser.
 No install. No account. No server. Works offline.
 
-[![Version](https://img.shields.io/badge/version-1.0--public-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v2.0)
+[![Version](https://img.shields.io/badge/version-2.0-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v2.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyOffice/)
 [![Offline](https://img.shields.io/badge/works-offline-success)](#getting-started)
@@ -28,6 +28,7 @@ No install. No account. No server. Works offline.
 - **Offline-friendly** — works without a network connection once you have the file.
 - **Private by design** — your documents never leave your device. There is no backend, no analytics, and no telemetry.
 - **Automatic saving** — work is saved automatically to your browser's IndexedDB storage and restored the next time you open the app.
+- **Real Office files** — Notes opens/saves `.docx`, Grids opens/saves `.xlsx`, and Slides opens/saves `.pptx`, with formatting preserved.
 - **Familiar interface** — a ribbon-style toolbar modeled after the office software most people already know, so there is very little to learn.
 
 ## 🧰 The Apps
@@ -62,7 +63,7 @@ A spreadsheet application with a canvas-rendered grid and a real formula engine.
 - Built-in functions including `SUM`, `AVERAGE`, `COUNT`, `MAX`, `MIN`, `IF`, `CONCAT`, `ROUND`, `ABS`, and `SQRT`
 - Cell ranges, nested functions, multiple arguments, and absolute references (`$A$1`)
 - Correct recalculation order, with `#CIRCULAR!`, `#VALUE!`, and `#DIV/0!` error values where appropriate
-- Multiple sheets per workbook: add, rename-safe creation, and switch between sheets
+- Multiple sheets per workbook: add, rename, delete, and switch between sheets
 - Cell formatting: fonts, sizes, bold/italic/underline/strikethrough, colors, alignment, and number formats (general, currency, percent)
 - Merge and unmerge cells, insert/delete rows and columns (formula references shift accordingly), and sort ranges
 - Copy, cut, and paste ranges, with relative references adjusted to the paste position
@@ -83,7 +84,7 @@ A presentation editor for building slide decks in the browser.
 - Drag and resize elements directly with the mouse, with elements kept inside the slide bounds
 - Rich text formatting: fonts, sizes, bold/italic/underline, alignment, and colors
 - Five visual themes (Classic Light, Modern Slate, Emerald Executive, Dark Cyber, Sunset Warmth)
-- Slide transitions (fade, slide, bounce, and more) and element animations
+- Slide transitions and entrance element animations (fade, bounce, slide-up)
 - Freehand pen drawing, with ink stored per slide
 - Full-screen slide show mode with a laser pointer
 - Open and save PowerPoint (`.pptx`) with shapes, tables, themes, notes, transitions, and animations preserved
@@ -100,7 +101,7 @@ If this repository is published with GitHub Pages, just open the project page in
 
 1. Download `ComfyOffice-Slides.html`, `ComfyOffice-Grids.html`, and/or `ComfyOffice-Notes.html`.
 2. Open the file in any modern browser (Chrome, Edge, Firefox, Safari, and Chromium-based browsers should all work).
-3. That's it. No build step, no dependencies, no network connection required.
+3. That's it. No build step, no dependencies, no network connection required. Use **File > Open** in each app to open `.docx` (Notes), `.xlsx` (Grids), or `.pptx` (Slides) files.
 
 Each file is fully self-contained, so a single file is all you need for that app.
 
@@ -118,7 +119,10 @@ ComfyOffice has no server component. Nothing you type is uploaded anywhere.
 
 ComfyOffice is a personal project, not a full replacement for a commercial office suite. Please be aware of the following:
 
-- **File-format compatibility is extensive but not perfect.** `.docx`, `.xlsx`, and `.pptx` files open and save with formatting preserved; a few advanced features (chart editing, complex animations, shape geometry in Notes) are approximated.
+- **File-format compatibility is extensive but not perfect.** `.docx`, `.xlsx`, and `.pptx` files open and save with formatting preserved, but some advanced features are approximated (see below).
+- **Notes:** text-box/shape text is preserved, but shape position, size, and colors are not. EMF/WMF images show as placeholders (their data is kept when saving back to `.docx`).
+- **Grids:** the grid is limited to 1,000 rows × 100 columns. Charts are preserved when saving but cannot be edited. Pivot tables, slicers, macros, and external links are not supported.
+- **Slides:** entrance animations are mapped to fade/bounce/slide-up; emphasis/exit animations and advanced transitions are approximated. Charts become tables and SmartArt becomes text. Master-slide decorations are not imported.
 - **No real-time collaboration or cloud sync.** Documents live in one browser on one device unless you export and move them yourself.
 - **Mobile support is minimal.** The layouts adapt to small screens and basic touch input works, but the apps are designed primarily for desktop use with a mouse and keyboard.
 - **Very large documents** may become slow, since everything is rendered and stored locally in a single page.
@@ -126,7 +130,7 @@ ComfyOffice is a personal project, not a full replacement for a commercial offic
 ## 🛠️ Development Notes
 
 - Each app is a **single HTML file** containing its markup, styles, and application logic.
-- Third-party libraries are **inlined into the files** rather than loaded from a CDN, so the apps keep working offline and never break because a CDN changed or went down. This makes the files larger (roughly 0.4–2.3 MB), which is an acceptable trade-off for portability.
+- Third-party libraries are **inlined into the files** rather than loaded from a CDN, so the apps keep working offline and never break because a CDN changed or went down. This makes the files larger (roughly 0.5–2.5 MB), which is an acceptable trade-off for portability.
 - Styling is built with Tailwind CSS (compiled ahead of time and embedded), icons come from Font Awesome Free, and Office file handling uses JSZip with direct OOXML reading/writing, plus SheetJS and PptxGenJS. Drag-and-drop in Slides uses Interact.js.
 - See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the full list of embedded libraries and their licenses.
 - There is no build system to run: edit the HTML file, reload it in a browser, and you are done.
