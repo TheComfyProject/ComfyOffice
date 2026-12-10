@@ -117,6 +117,10 @@ ComfyOffice has no server component. Nothing you type is uploaded anywhere.
 - **Important:** because storage lives in your browser, clearing your browser data (or using a different browser/profile/device) will make your saved work inaccessible. For anything important, use each app's export feature to save a file copy (`.pptx`/JSON for Slides, `.xlsx`/CSV for Grids, `.docx` for Notes).
 - The apps warn you before closing the tab if there are unsaved changes.
 
+## Updates
+
+On startup, the app checks `version.json` in this repository. If a newer version is available, a notice appears with a link to the release. When offline or the check fails, it shows that updates could not be checked. The app itself keeps working either way. Only the version file is fetched: no user data is sent.
+
 ## Known Limitations
 
 ComfyOffice is a personal project, not a full replacement for a commercial office suite. Please be aware of the following:
