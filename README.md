@@ -9,7 +9,7 @@
 Documents, spreadsheets, and presentations: right in your browser.
 No install. No account. No server. Works offline.
 
-[![Version](https://img.shields.io/badge/version-2.0-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v2.0)
+[![Version](https://img.shields.io/badge/version-2.1-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v2.1)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyOffice/)
 [![Offline](https://img.shields.io/badge/works-offline-success)](#getting-started)
@@ -32,6 +32,12 @@ No install. No account. No server. Works offline.
 - **Automatic saving**: work is saved automatically to your browser's IndexedDB storage and restored the next time you open the app.
 - **Real Office files**: Notes opens/saves `.docx`, Grids opens/saves `.xlsx`, and Slides opens/saves `.pptx`, with formatting preserved.
 - **Familiar interface**: a ribbon-style toolbar modeled after the office software most people already know, so there is very little to learn.
+
+## What is new in Version 2.1
+
+- **Notes:** DOCX round trips now preserve shape geometry, comments and replies, multiple sections with separate headers and footers, endnotes, fields, bookmarks, watermarks, and page background color. Pasted HTML is sanitized before it enters the document.
+- **Grids:** XLSX support now includes data validation dropdowns, icon-set conditional formatting, tables, structured references, improved chart previews, and basic chart creation and editing. Inserting or deleting rows and columns also updates tables, filters, validation, and conditional formatting.
+- **Slides:** PPTX support now includes image cropping, shape effects and picture fills, richer table borders and cell layout, more transitions, morph data, and broader entrance, emphasis, exit, and motion-path animation handling. A deck metadata XSS issue and several slide show bugs were fixed.
 
 ## The Apps
 
@@ -126,9 +132,9 @@ On startup, the app checks `version.json` in this repository. If a newer version
 ComfyOffice is a personal project, not a full replacement for a commercial office suite. Please be aware of the following:
 
 - **File-format compatibility is extensive but not perfect.** `.docx`, `.xlsx`, and `.pptx` files open and save with formatting preserved, but some advanced features are approximated (see below).
-- **Notes:** text-box/shape text is preserved, but shape position, size, and colors are not. EMF/WMF images show as placeholders (their data is kept when saving back to `.docx`).
-- **Grids:** the grid is limited to 1,000 rows × 100 columns. Charts are preserved when saving but cannot be edited. Pivot tables, slicers, macros, and external links are not supported.
-- **Slides:** entrance animations are mapped to fade/bounce/slide-up; emphasis/exit animations and advanced transitions are approximated. Charts become tables and SmartArt becomes text. Master-slide decorations are not imported.
+- **Notes:** shape gradients are approximated as solid colors, and shape shadows, patterns, and picture fills may be lost. EMF/WMF images show as placeholders (their data is kept when saving back to `.docx`).
+- **Grids:** the grid is limited to 1,000 rows × 100 columns. Chart editing is basic, and editing a chart may drop detailed chart formatting. Pivot tables, slicers, macros, and external links are not supported.
+- **Slides:** animation playback does not reproduce every click step from PowerPoint, and real PowerPoint rendering has not been verified. Charts become tables and SmartArt becomes text. Master-slide decorations are not imported.
 - **No real-time collaboration or cloud sync.** Documents live in one browser on one device unless you export and move them yourself.
 - **Mobile support is minimal.** The layouts adapt to small screens and basic touch input works, but the apps are designed primarily for desktop use with a mouse and keyboard.
 - **Very large documents** may become slow, since everything is rendered and stored locally in a single page.

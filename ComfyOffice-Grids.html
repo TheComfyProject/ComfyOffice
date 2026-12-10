@@ -436,6 +436,8 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             <button onclick="addNewSheet()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">New Sheet</button>
             <button onclick="mergeSelectedCells()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Merge Cells</button>
             <button onclick="insertDateTime()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Date &amp; Time</button>
+            <button onclick="createChartFromSelection()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Chart</button>
+            <button onclick="createTableFromSelection()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Table</button>
         </div>
         <div id="ribbon-layout" class="ribbon-content hidden flex items-center space-x-2 py-1">
             <label class="text-xs">Orientation
@@ -454,6 +456,8 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
             <button onclick="removeDuplicates()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Remove Duplicates</button>
             <button onclick="openFindModal()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Find &amp; Replace</button>
             <button onclick="clearSelectedRange()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Clear Range</button>
+            <button onclick="createListValidation()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Data Validation</button>
+            <button onclick="applyIconSet()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Icon Set</button>
         </div>
         <div id="ribbon-review" class="ribbon-content hidden flex items-center space-x-2 py-1">
             <button onclick="toggleSheetProtection()" class="p-1.5 border border-gray-200 hover:bg-gray-100 rounded text-xs">Protect Sheet</button>
@@ -542,7 +546,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 
             <div class="text-xs text-emerald-300">
                 <p class="font-semibold">ComfyOffice Grids</p>
-                <p>Version 2.0</p>
+                <p>Version 2.1</p>
             </div>
         </div>
 
@@ -784,14 +788,18 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 const cells = nullObj();
                 if (sh.cells && typeof sh.cells === 'object') {
                     for (const k of Object.keys(sh.cells)) {
-                        if (/^[A-Z]+[1-9][0-9]*$/.test(k)) cells[k] = sh.cells[k];
+                        const cell = sh.cells[k];
+                        if (/^[A-Z]+[1-9][0-9]*$/.test(k) && cell && typeof cell === 'object' && !Array.isArray(cell))
+                            cells[k] = cell;
                     }
                 }
-                const sheetOut = { cells, merges: Array.isArray(sh.merges) ? sh.merges : [],
+                const sheetOut = { cells,
+                              merges: Array.isArray(sh.merges) ? sh.merges.filter(m => m &&
+                                  [m.minR,m.minC,m.maxR,m.maxC].every(v => Number.isFinite(v))) : [],
                               protected: !!sh.protected };
                 for (const k of ['colWidths','rowHeights','hiddenCols','hiddenRows','colOutline','rowOutline',
                                  'colStyles','rowStyles','freeze','autoFilter','conditionalFormatting',
-                                 'dataValidations','images','charts','printSetup','tabColor','state',
+                                 'dataValidations','images','charts','tables','printSetup','tabColor','state',
                                  'showGridLines','viewZoom','defaultColWidth','baseColWidth','defaultRowHeight',
                                  'protectionAttrs','activeCell'])
                     if (sh[k] !== undefined) sheetOut[k] = sh[k];
@@ -891,7 +899,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         // --- FORMULA COMPUTATION ENGINE (safe parser, no Function/eval) ---
         const MAX_RANGE_CELLS = TOTAL_ROWS * TOTAL_COLS;
         function formulaError(code) { const e = new Error(code); e.code = code; return e; }
-        function isErrorValue(v) { return typeof v === 'string' && /^#(VALUE!|DIV\/0!|REF!|NAME\?|ERROR!|CIRCULAR!|NUM!)$/.test(v); }
+        function isErrorValue(v) { return typeof v === 'string' && /^#(VALUE!|DIV\/0!|REF!|NAME\?|ERROR!|CIRCULAR!|NUM!|N\/A|NULL!)$/.test(v); }
         function escapeHtml(v) {
             return String(v ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
         }
@@ -932,6 +940,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     tokens.push(clean.includes(':') ? { t:'range', v:clean } : { t:'cell', v:clean });
                     i += m[0].length; continue;
                 }
+                // Structured table reference: Table1[Qty], Table1[[#Data],[Qty]], Table1[@Qty]
+                m = rest.match(/^([A-Za-z_\\][A-Za-z0-9_.]*)\[((?:[^\[\]]|\[[^\]]*\])*)\]/);
+                if (m) { tokens.push({ t:'struct', table:m[1], spec:m[2] }); i += m[0].length; continue; }
+                m = rest.match(/^@\[([^\]]+)\]/);
+                if (m) { tokens.push({ t:'struct', table:null, spec:'@' + m[1] }); i += m[0].length; continue; }
                 m = rest.match(/^[A-Za-z_][A-Za-z0-9_.]*/);
                 if (m) { tokens.push({ t:'ident', v:m[0].toUpperCase() }); i += m[0].length; continue; }
                 m = rest.match(/^(<>|<=|>=|[-+*\/%^&=<>(),])/);
@@ -1005,10 +1018,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 if (tk.t === 'error') return { kind:'error', v:tk.v };
                 if (tk.t === 'cell') return { kind:'cell', v:tk.v, sheet:tk.sheet };
                 if (tk.t === 'range') return { kind:'range', v:tk.v, sheet:tk.sheet };
+                if (tk.t === 'struct') return { kind:'struct', table:tk.table, spec:tk.spec };
                 if (tk.t === 'op' && tk.v === '(') { const e = parseComparison(); expectOp(')'); return e; }
                 if (tk.t === 'ident') {
                     if (tk.v === 'TRUE') return { kind:'lit', v:true };
                     if (tk.v === 'FALSE') return { kind:'lit', v:false };
+                    if (!(peek().t === 'op' && peek().v === '(')) return { kind:'name', v:tk.v };
                     expectOp('(');
                     const args = [];
                     if (!(peek().t === 'op' && peek().v === ')')) {
@@ -1065,6 +1080,134 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             return raw;
         }
 
+        let activeFormulaContext = null; // { sheetName, currentKey } for [@...] refs
+        function findTable(tableName) {
+            if (!tableName) return null;
+            const want = String(tableName).toLowerCase();
+            for (const sn of Object.keys(sheets))
+                for (const t of sheets[sn].tables || [])
+                    if (String(t.displayName || t.name || '').toLowerCase() === want ||
+                        String(t.name || '').toLowerCase() === want)
+                        return { sheetName: sn, table: t };
+            return null;
+        }
+        // Resolve a structured reference to { sheetName, minR..maxC, single }.
+        function resolveStructuredRef(tableName, spec, sheetName, currentKey) {
+            let found = findTable(tableName);
+            if (!found && !tableName && currentKey) {
+                // Bare [@Column] inside a table's calculated column.
+                const co = cellKeyToCoords(currentKey);
+                for (const t of (sheets[sheetName] && sheets[sheetName].tables) || []) {
+                    const rg = parseRangeRef(t.ref);
+                    if (rg && co.r >= rg.minR && co.r <= rg.maxR && co.c >= rg.minC && co.c <= rg.maxC) {
+                        found = { sheetName, table: t }; break;
+                    }
+                }
+            }
+            if (!found) throw formulaError('#REF!');
+            const t = found.table, rg = parseRangeRef(t.ref);
+            if (!rg) throw formulaError('#REF!');
+            const headerRows = t.headerRowCount === undefined ? 1 : t.headerRowCount;
+            const totalsRows = t.totalsRowCount || 0;
+            const dataMinR = rg.minR + headerRows, dataMaxR = rg.maxR - totalsRows;
+            const cols = t.columns && t.columns.length ? t.columns
+                : Array.from({ length: rg.maxC - rg.minC + 1 }, (_, i) => ({ name: 'Column' + (i + 1) }));
+            const colIndex = name => {
+                const want = String(name).trim().toLowerCase();
+                let idx = cols.findIndex(c => String(c.name || '').toLowerCase() === want);
+                if (idx < 0) { // fall back to the header cell text
+                    for (let c = rg.minC; c <= rg.maxC; c++)
+                        if (String(getRawCellValue(coordsToCellKey(rg.minR, c), found.sheetName)).toLowerCase() === want) { idx = c - rg.minC; break; }
+                }
+                return idx;
+            };
+            const unesc = v => String(v).replace(/'([#@\[\]])/g, '$1').trim();
+            let s = String(spec || '').trim();
+            let thisRow = false, section = 'data';
+            if (s.startsWith('@')) { thisRow = true; s = s.slice(1).trim(); }
+            // Split top-level comma parts: [#Data],[Qty] / [Qty]:[Price]
+            const parts = [];
+            { let depth = 0, cur = '';
+              for (const ch of s) {
+                  if (ch === '[') depth++;
+                  if (ch === ']') depth--;
+                  if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; }
+                  else cur += ch;
+              }
+              if (cur) parts.push(cur); }
+            let colSpec = null;
+            for (let part of parts) {
+                part = part.trim();
+                const inner = part.startsWith('[') && part.endsWith(']') ? part.slice(1, -1).trim() : part;
+                const low = inner.toLowerCase();
+                if (low === '#all') section = 'all';
+                else if (low === '#data') section = 'data';
+                else if (low === '#headers') section = 'headers';
+                else if (low === '#totals') section = 'totals';
+                else if (low === '#this row' || low === '@') thisRow = true;
+                else colSpec = part;
+            }
+            let minC = rg.minC, maxC = rg.maxC;
+            if (colSpec !== null) {
+                const rangeParts = colSpec.split(':').map(x => x.trim());
+                const nameOf = x => unesc(x.startsWith('[') && x.endsWith(']') ? x.slice(1, -1) : x);
+                const i1 = colIndex(nameOf(rangeParts[0]));
+                const i2 = rangeParts[1] ? colIndex(nameOf(rangeParts[1])) : i1;
+                if (i1 < 0 || i2 < 0) throw formulaError('#REF!');
+                minC = rg.minC + Math.min(i1, i2); maxC = rg.minC + Math.max(i1, i2);
+            }
+            let minR, maxR;
+            if (thisRow) {
+                if (!currentKey) throw formulaError('#VALUE!');
+                minR = maxR = cellKeyToCoords(currentKey).r;
+            } else if (section === 'all') { minR = rg.minR; maxR = rg.maxR; }
+            else if (section === 'headers') { minR = rg.minR; maxR = rg.minR + Math.max(0, headerRows - 1); }
+            else if (section === 'totals') {
+                if (!totalsRows) throw formulaError('#REF!');
+                minR = rg.maxR - totalsRows + 1; maxR = rg.maxR;
+            } else { minR = dataMinR; maxR = dataMaxR; }
+            if (maxR < minR) throw formulaError('#REF!');
+            return { sheetName: found.sheetName, minR, maxR, minC, maxC,
+                     single: minR === maxR && minC === maxC };
+        }
+        function parseSheetRangeRef(ref, defaultSheet) {
+            if (!ref) return null;
+            let s = String(ref).trim();
+            let sheet = defaultSheet;
+            const m = s.match(/^(?:'((?:[^']|'')+)'|([^'!]+))!(.+)$/);
+            if (m) { sheet = m[1] !== undefined ? m[1].replace(/''/g, "'") : m[2]; s = m[3]; }
+            if (!/^[A-Za-z]{1,3}\d+(?::[A-Za-z]{1,3}\d+)?$/.test(s.replace(/\$/g, ''))) return null;
+            const rg = parseRangeRef(s);
+            return rg ? { sheetName: sheet, ...rg } : null;
+        }
+        // Defined name -> { sheetName, minR.. } range, or { value } constant.
+        function resolveDefinedName(name, sheetName) {
+            const dns = (typeof workbookMeta !== 'undefined' && workbookMeta.definedNames) || [];
+            const sheetIdx = Object.keys(sheets).indexOf(sheetName);
+            const want = String(name).toLowerCase();
+            const dn = dns.find(d => String(d.name).toLowerCase() === want && d.localSheetId === sheetIdx) ||
+                       dns.find(d => String(d.name).toLowerCase() === want &&
+                           (d.localSheetId === null || d.localSheetId === undefined));
+            if (!dn) return null;
+            const f = String(dn.formula || '').trim();
+            const rg = parseSheetRangeRef(f, sheetName);
+            if (rg) return rg;
+            const st = f.match(/^([A-Za-z_\\][A-Za-z0-9_.]*)\[((?:[^\[\]]|\[[^\]]*\])*)\]$/);
+            if (st) return resolveStructuredRef(st[1], st[2], sheetName,
+                        activeFormulaContext && activeFormulaContext.currentKey);
+            return { value: evaluateFormula('=' + f, '', new Set(), sheetName) };
+        }
+        function rangeValues(rg, visited) {
+            const out = [];
+            if (!Object.prototype.hasOwnProperty.call(sheets, rg.sheetName)) throw formulaError('#REF!');
+            for (let r = rg.minR; r <= rg.maxR; r++) for (let c = rg.minC; c <= rg.maxC; c++) {
+                if (r >= TOTAL_ROWS || c >= TOTAL_COLS) throw formulaError('#REF!');
+                const v = resolveCellValue(rg.sheetName, coordsToCellKey(r, c), visited);
+                if (isErrorValue(v)) throw formulaError(v);
+                out.push(v);
+            }
+            return out;
+        }
         function evalNode(node, sheetName, visited) {
             switch (node.kind) {
                 case 'lit': return node.v;
@@ -1079,6 +1222,24 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     return v;
                 }
                 case 'range': throw formulaError('#VALUE!');
+                case 'struct': {
+                    const rg = resolveStructuredRef(node.table, node.spec, sheetName,
+                        activeFormulaContext && activeFormulaContext.currentKey);
+                    const vals = rangeValues(rg, visited);
+                    if (!rg.single) throw formulaError('#VALUE!');
+                    return vals[0];
+                }
+                case 'name': {
+                    const rg = resolveDefinedName(node.v, sheetName);
+                    if (!rg) throw formulaError('#NAME?');
+                    if ('value' in rg) {
+                        if (isErrorValue(rg.value)) throw formulaError(rg.value);
+                        return rg.value;
+                    }
+                    const vals = rangeValues(rg, visited);
+                    if (vals.length !== 1) throw formulaError('#VALUE!');
+                    return vals[0];
+                }
                 case 'un': {
                     const a = toNumber(evalNode(node.arg, sheetName, visited));
                     return node.op === '-' ? -a : node.op === '%' ? a / 100 : a;
@@ -1117,7 +1278,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function flattenArgs(args, sheetName, visited) {
             const out = [];
             for (const arg of args) {
-                if (arg.kind === 'range') {
+                if (arg.kind === 'struct' || arg.kind === 'name') {
+                    const rg = arg.kind === 'struct'
+                        ? resolveStructuredRef(arg.table, arg.spec, sheetName,
+                              activeFormulaContext && activeFormulaContext.currentKey)
+                        : resolveDefinedName(arg.v, sheetName);
+                    if (!rg) throw formulaError('#NAME?');
+                    if ('value' in rg) out.push(rg.value);
+                    else out.push(...rangeValues(rg, visited));
+                } else if (arg.kind === 'range') {
                     const targetSheet = arg.sheet !== undefined ? arg.sheet : sheetName;
                     if (!Object.prototype.hasOwnProperty.call(sheets, targetSheet)) throw formulaError('#REF!');
                     for (const k of expandRange(arg.v)) {
@@ -1189,6 +1358,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const id = sheetName + '!' + currentKey;
             const already = visited.has(id);
             if (currentKey && !already) visited.add(id);
+            const prevCtx = activeFormulaContext;
+            activeFormulaContext = { sheetName, currentKey };
             try {
                 const ast = parseFormula(expr.substring(1).trim());
                 const res = evalNode(ast, sheetName, visited);
@@ -1201,6 +1372,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             } catch (err) {
                 return err.code || '#ERROR!';
             } finally {
+                activeFormulaContext = prevCtx;
                 if (currentKey && !already) visited.delete(id);
             }
         }
@@ -1387,6 +1559,688 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             renderGrid();
         }
 
+        // --- TABLE (ListObject) STYLE + ICON-SET DRAWING ---
+        function tableAt(sheet, r, c) {
+            for (const t of (sheet && sheet.tables) || []) {
+                const rg = parseRangeRef(t.ref);
+                if (rg && r >= rg.minR && r <= rg.maxR && c >= rg.minC && c <= rg.maxC)
+                    return { table: t, rg };
+            }
+            return null;
+        }
+        function mixHex(hex, other, f) {
+            const a = parseInt(String(hex).slice(1), 16), b = parseInt(String(other).slice(1), 16);
+            const mix = (x, y) => Math.round(x + (y - x) * f);
+            return '#' + [mix(a >> 16 & 255, b >> 16 & 255), mix(a >> 8 & 255, b >> 8 & 255),
+                          mix(a & 255, b & 255)].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+        }
+        // Approximate built-in table style (header / banded rows / totals).
+        function tableCellStyle(sheet, r, c) {
+            const found = tableAt(sheet, r, c);
+            if (!found) return null;
+            const { table: t, rg } = found;
+            const si = t.styleInfo || {};
+            const name = si.name || 'TableStyleMedium2';
+            if (/^TableStyleLight1$/i.test(name) && !si.showRowStripes && !si.showColumnStripes) return null;
+            const accents = ['#595959','#4472C4','#ED7D31','#A5A5A5','#BF8F00','#5B9BD5','#70AD47'];
+            const num = parseInt((name.match(/(\d+)$/) || [])[1] || '2', 10);
+            const accent = accents[(num - 1) % accents.length];
+            const kind = /dark/i.test(name) ? 'dark' : /light/i.test(name) ? 'light' : 'medium';
+            const headerRows = t.headerRowCount === undefined ? 1 : t.headerRowCount;
+            const totalsRows = t.totalsRowCount || 0;
+            const isHeader = headerRows > 0 && r < rg.minR + headerRows;
+            const isTotals = totalsRows > 0 && r > rg.maxR - totalsRows;
+            const out = {};
+            if (isHeader) {
+                out.header = true; out.bold = true;
+                out.bg = kind === 'light' ? mixHex(accent, '#FFFFFF', 0.85) : accent;
+                out.color = kind === 'light' ? '#242424' : '#FFFFFF';
+            } else if (isTotals) {
+                out.bold = true;
+                out.bg = mixHex(accent, '#FFFFFF', kind === 'dark' ? 0.55 : 0.8);
+            } else {
+                const bandRow = si.showRowStripes !== false && (r - rg.minR - headerRows) % 2 === 1;
+                const bandCol = si.showColumnStripes && (c - rg.minC) % 2 === 1;
+                if (bandRow || bandCol)
+                    out.bg = mixHex(accent, '#FFFFFF', kind === 'dark' ? 0.72 : 0.87);
+                if ((si.showFirstColumn && c === rg.minC) || (si.showLastColumn && c === rg.maxC))
+                    out.bold = true;
+            }
+            return out;
+        }
+        function drawCfIcon(icon, cx, cy, size) {
+            const { set, index, count } = icon;
+            const frac = count <= 1 ? 1 : index / (count - 1);
+            const colors = ['#D13438', '#E36C0A', '#F2C811', '#8DC63F', '#107C41'];
+            const color = colors[Math.round(frac * (colors.length - 1))];
+            const h = size / 2;
+            ctx.save();
+            ctx.lineWidth = Math.max(1, size / 10);
+            if (/arrow/i.test(set)) {
+                const dir = frac > 0.66 ? -1 : frac < 0.34 ? 1 : 0; // up / down / sideways
+                ctx.fillStyle = color; ctx.strokeStyle = color;
+                ctx.beginPath();
+                if (dir === 0) {
+                    ctx.moveTo(cx + h, cy); ctx.lineTo(cx - h * 0.1, cy - h * 0.75);
+                    ctx.lineTo(cx - h * 0.1, cy - h * 0.28); ctx.lineTo(cx - h, cy - h * 0.28);
+                    ctx.lineTo(cx - h, cy + h * 0.28); ctx.lineTo(cx - h * 0.1, cy + h * 0.28);
+                    ctx.lineTo(cx - h * 0.1, cy + h * 0.75);
+                } else {
+                    const sgn = dir;
+                    ctx.moveTo(cx, cy + sgn * h); ctx.lineTo(cx - h * 0.75, cy + sgn * h * 0.1);
+                    ctx.lineTo(cx - h * 0.28, cy + sgn * h * 0.1); ctx.lineTo(cx - h * 0.28, cy - sgn * h);
+                    ctx.lineTo(cx + h * 0.28, cy - sgn * h); ctx.lineTo(cx + h * 0.28, cy + sgn * h * 0.1);
+                    ctx.lineTo(cx + h * 0.75, cy + sgn * h * 0.1);
+                }
+                ctx.closePath(); ctx.fill();
+            } else if (/flag/i.test(set)) {
+                ctx.strokeStyle = '#605E5C';
+                ctx.beginPath(); ctx.moveTo(cx - h * 0.6, cy - h); ctx.lineTo(cx - h * 0.6, cy + h); ctx.stroke();
+                ctx.fillStyle = color;
+                ctx.beginPath(); ctx.moveTo(cx - h * 0.6, cy - h);
+                ctx.lineTo(cx + h, cy - h * 0.45); ctx.lineTo(cx - h * 0.6, cy + h * 0.1);
+                ctx.closePath(); ctx.fill();
+            } else if (/star/i.test(set)) {
+                ctx.beginPath();
+                for (let i = 0; i < 10; i++) {
+                    const rad = i % 2 ? h * 0.45 : h;
+                    const ang = -Math.PI / 2 + i * Math.PI / 5;
+                    const px = cx + Math.cos(ang) * rad, py = cy + Math.sin(ang) * rad;
+                    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+                }
+                ctx.closePath();
+                ctx.fillStyle = frac === 0 ? 'rgba(0,0,0,0)' : '#F2C811';
+                ctx.strokeStyle = '#BF8F00';
+                if (frac > 0) ctx.fill();
+                ctx.stroke();
+            } else if (/triangle/i.test(set)) {
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                if (frac >= 0.5) { ctx.moveTo(cx, cy - h); ctx.lineTo(cx - h, cy + h); ctx.lineTo(cx + h, cy + h); }
+                else { ctx.moveTo(cx, cy + h); ctx.lineTo(cx - h, cy - h); ctx.lineTo(cx + h, cy - h); }
+                ctx.closePath(); ctx.fill();
+            } else if (/rating|quarter/i.test(set)) {
+                ctx.beginPath(); ctx.arc(cx, cy, h, 0, Math.PI * 2);
+                ctx.fillStyle = isDarkMode ? '#3B3B3B' : '#EDEBE9'; ctx.fill();
+                ctx.strokeStyle = '#8A8886'; ctx.stroke();
+                if (frac > 0) {
+                    ctx.beginPath(); ctx.moveTo(cx, cy);
+                    ctx.arc(cx, cy, h, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+                    ctx.closePath(); ctx.fillStyle = '#605E5C'; ctx.fill();
+                }
+            } else if (/symbol/i.test(set)) {
+                ctx.strokeStyle = color; ctx.fillStyle = color;
+                if (frac > 0.66) { // check
+                    ctx.beginPath(); ctx.moveTo(cx - h, cy);
+                    ctx.lineTo(cx - h * 0.25, cy + h * 0.8); ctx.lineTo(cx + h, cy - h * 0.8); ctx.stroke();
+                } else if (frac < 0.34) { // cross
+                    ctx.beginPath();
+                    ctx.moveTo(cx - h * 0.8, cy - h * 0.8); ctx.lineTo(cx + h * 0.8, cy + h * 0.8);
+                    ctx.moveTo(cx + h * 0.8, cy - h * 0.8); ctx.lineTo(cx - h * 0.8, cy + h * 0.8);
+                    ctx.stroke();
+                } else { // exclamation
+                    ctx.fillRect(cx - size / 12, cy - h, size / 6, size * 0.62);
+                    ctx.beginPath(); ctx.arc(cx, cy + h * 0.75, size / 10, 0, Math.PI * 2); ctx.fill();
+                }
+            } else { // traffic lights / signs / boxes / generic
+                ctx.beginPath(); ctx.arc(cx, cy, h, 0, Math.PI * 2);
+                ctx.fillStyle = color; ctx.fill();
+                ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx - h * 0.32, cy - h * 0.32, h * 0.28, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // --- CHART PREVIEW / INTERACTION ---
+        const CHART_COLORS = ['#4472C4','#ED7D31','#A5A5A5','#FFC000','#5B9BD5','#70AD47',
+                              '#264478','#9E480E','#636363','#997300','#255E91','#43682B'];
+        let selectedChart = null; // { index } on the current sheet
+        let chartDrag = null;
+        function chartAnchorRect(item, scale) {
+            const from = item.from || { r:0, c:0 };
+            const a = cellScreenRect(Math.min(from.r, TOTAL_ROWS-1), Math.min(from.c, TOTAL_COLS-1), scale);
+            let w, h;
+            if (item.to) {
+                const b = cellScreenRect(Math.min(item.to.r, TOTAL_ROWS-1), Math.min(item.to.c, TOTAL_COLS-1), scale);
+                w = b.x - a.x; h = b.y - a.y;
+            } else if (item.ext) { w = item.ext.cx / 9525 * scale; h = item.ext.cy / 9525 * scale; }
+            else { w = 160 * scale; h = 120 * scale; }
+            return { x: a.x + (from.offX || 0) / 9525 * scale,
+                     y: a.y + (from.offY || 0) / 9525 * scale, w, h };
+        }
+        function chartRefValues(ref, sheetName) {
+            const rg = parseSheetRangeRef(ref, sheetName);
+            if (!rg || !Object.prototype.hasOwnProperty.call(sheets, rg.sheetName)) return null;
+            const out = [];
+            for (let r = rg.minR; r <= Math.min(rg.maxR, TOTAL_ROWS-1); r++)
+                for (let c = rg.minC; c <= Math.min(rg.maxC, TOTAL_COLS-1); c++)
+                    out.push(getCellValue(coordsToCellKey(r, c), new Set(), rg.sheetName));
+            return out;
+        }
+        function chartSeriesData(chart, sheetName) {
+            return (chart.series || []).map((ser, i) => {
+                let rawVals = ser.valRef ? chartRefValues(ser.valRef, sheetName) : null;
+                if (!rawVals || !rawVals.length) rawVals = ser.cachedVals || [];
+                const vals = rawVals.map(v => typeof v === 'number' ? v
+                    : (isNumericRaw(v) ? Number(v) : null));
+                let cats = ser.catRef ? chartRefValues(ser.catRef, sheetName) : null;
+                if (!cats || !cats.length) cats = ser.cachedCats || [];
+                let xvals = ser.xRef ? chartRefValues(ser.xRef, sheetName) : null;
+                if (!xvals || !xvals.length) xvals = ser.cachedXVals || [];
+                let name = ser.name || '';
+                if (!name && ser.nameRef) {
+                    const nv = chartRefValues(ser.nameRef, sheetName);
+                    if (nv && nv.length) name = String(nv[0] ?? '');
+                }
+                return { name: name || ('Series ' + (i + 1)), vals,
+                         cats: cats.map(v => v === undefined || v === null ? '' : String(v)),
+                         xvals: xvals.map(v => typeof v === 'number' ? v : (isNumericRaw(v) ? Number(v) : null)),
+                         color: ser.color || CHART_COLORS[i % CHART_COLORS.length] };
+            });
+        }
+        function chartTitleText(chart, sheetName) {
+            if (chart.title) return chart.title;
+            if (chart.titleRef) {
+                const v = chartRefValues(chart.titleRef, sheetName);
+                if (v && v.length) return String(v[0] ?? '');
+            }
+            return '';
+        }
+        function drawChartPreview(chart, rc, scale, index) {
+            const sheetName = currentSheetName;
+            const data = chartSeriesData(chart, sheetName);
+            const type = chart.chartType || 'bar';
+            const horizontal = type === 'bar' && chart.barDir === 'bar';
+            const textColor = isDarkMode ? '#f0f0f0' : '#242424';
+            const muted = isDarkMode ? '#a19f9d' : '#605E5C';
+            ctx.save();
+            ctx.beginPath(); ctx.rect(rc.x, rc.y, rc.w, rc.h); ctx.clip();
+            ctx.fillStyle = isDarkMode ? '#252526' : '#ffffff';
+            ctx.fillRect(rc.x, rc.y, rc.w, rc.h);
+            const title = chartTitleText(chart, sheetName);
+            let top = rc.y + 6 * scale;
+            if (title) {
+                ctx.fillStyle = textColor;
+                ctx.font = `bold ${13 * scale}px Segoe UI, sans-serif`;
+                ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+                ctx.fillText(title, rc.x + rc.w / 2, top, rc.w - 16);
+                top += 20 * scale;
+            }
+            const showLegend = chart.legendPos !== 'none' &&
+                (chart.legendPos || data.length > 1 || type === 'pie' || type === 'doughnut');
+            const legendH = showLegend ? 18 * scale : 4 * scale;
+            const plot = { x: rc.x + (horizontal ? 64 : 42) * scale, y: top + 4 * scale,
+                           w: rc.w - (horizontal ? 76 : 54) * scale,
+                           h: rc.h - (top - rc.y) - legendH - 22 * scale };
+            if (plot.w < 30 || plot.h < 30 || !data.length) {
+                ctx.fillStyle = muted;
+                ctx.font = `${11 * scale}px Segoe UI, sans-serif`;
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(data.length ? 'Chart' : 'Chart (no data)', rc.x + rc.w / 2, rc.y + rc.h / 2);
+                ctx.restore();
+                ctx.strokeStyle = '#a6a6a6'; ctx.strokeRect(rc.x, rc.y, rc.w, rc.h);
+                return;
+            }
+            const catCount = Math.max(1, ...data.map(d => Math.max(d.vals.length, d.cats.length)));
+            const cats = (data.find(d => d.cats.length) || { cats: [] }).cats;
+            const fmtNum = v => Math.abs(v) >= 1000 ? (v / 1000).toFixed(Math.abs(v) >= 10000 ? 0 : 1) + 'k'
+                : String(Math.round(v * 100) / 100);
+            if (type === 'pie' || type === 'doughnut') {
+                const vals = data[0].vals.map(v => Math.abs(v || 0));
+                const total = vals.reduce((a, b) => a + b, 0) || 1;
+                const cx = rc.x + rc.w / 2, cy = plot.y + plot.h / 2;
+                const rad = Math.min(plot.w, plot.h) / 2;
+                let ang = -Math.PI / 2 + ((chart.firstSliceAng || 0) * Math.PI / 180);
+                vals.forEach((v, i) => {
+                    const sweep = v / total * Math.PI * 2;
+                    ctx.fillStyle = CHART_COLORS[i % CHART_COLORS.length];
+                    ctx.beginPath(); ctx.moveTo(cx, cy);
+                    ctx.arc(cx, cy, rad, ang, ang + sweep); ctx.closePath(); ctx.fill();
+                    ctx.strokeStyle = isDarkMode ? '#252526' : '#ffffff'; ctx.stroke();
+                    ang += sweep;
+                });
+                if (type === 'doughnut') {
+                    ctx.beginPath(); ctx.arc(cx, cy, rad * ((chart.holeSize || 50) / 100), 0, Math.PI * 2);
+                    ctx.fillStyle = isDarkMode ? '#252526' : '#ffffff'; ctx.fill();
+                }
+            } else if (type === 'radar') {
+                const cx = rc.x + rc.w / 2, cy = plot.y + plot.h / 2;
+                const rad = Math.min(plot.w, plot.h) / 2;
+                const all = data.flatMap(d => d.vals.filter(v => v !== null));
+                const max = Math.max(...all, 0) || 1;
+                ctx.strokeStyle = isDarkMode ? '#3b3b3b' : '#EDEBE9';
+                for (let ring = 1; ring <= 4; ring++) {
+                    ctx.beginPath();
+                    for (let i = 0; i < catCount; i++) {
+                        const a = -Math.PI / 2 + i / catCount * Math.PI * 2;
+                        const px = cx + Math.cos(a) * rad * ring / 4, py = cy + Math.sin(a) * rad * ring / 4;
+                        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+                    }
+                    ctx.closePath(); ctx.stroke();
+                }
+                data.forEach(d => {
+                    ctx.beginPath();
+                    d.vals.forEach((v, i) => {
+                        const a = -Math.PI / 2 + i / catCount * Math.PI * 2;
+                        const rr = rad * Math.max(0, (v || 0)) / max;
+                        const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+                        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+                    });
+                    ctx.closePath();
+                    ctx.globalAlpha = 0.25; ctx.fillStyle = d.color; ctx.fill(); ctx.globalAlpha = 1;
+                    ctx.strokeStyle = d.color; ctx.lineWidth = 2; ctx.stroke();
+                });
+            } else {
+                // Value axis range (stacked sums when grouping says so)
+                const stacked = chart.grouping === 'stacked' || chart.grouping === 'percentStacked';
+                let vMin = 0, vMax = 0;
+                if (stacked && (type === 'bar' || type === 'area')) {
+                    for (let i = 0; i < catCount; i++) {
+                        let pos = 0, neg = 0;
+                        for (const d of data) { const v = d.vals[i] || 0; if (v >= 0) pos += v; else neg += v; }
+                        vMax = Math.max(vMax, pos); vMin = Math.min(vMin, neg);
+                    }
+                    if (chart.grouping === 'percentStacked') { vMin = Math.min(vMin, 0); vMax = 1; }
+                } else {
+                    for (const d of data) for (const v of d.vals)
+                        if (v !== null) { vMax = Math.max(vMax, v); vMin = Math.min(vMin, v); }
+                }
+                if (type === 'line' || type === 'scatter') {
+                    const all = data.flatMap(d => d.vals.filter(v => v !== null));
+                    if (all.length) { vMin = Math.min(...all); vMax = Math.max(...all); }
+                }
+                if (vMax === vMin) { vMax = vMin + 1; }
+                const pad = (vMax - vMin) * 0.05;
+                if (type === 'line' || type === 'scatter') { vMin -= pad; vMax += pad; }
+                const yFor = v => plot.y + plot.h - (v - vMin) / (vMax - vMin) * plot.h;
+                const xForVal = v => plot.x + (v - vMin) / (vMax - vMin) * plot.w;
+                // gridlines + value labels
+                ctx.font = `${10 * scale}px Segoe UI, sans-serif`;
+                for (let i = 0; i <= 4; i++) {
+                    const v = vMin + (vMax - vMin) * i / 4;
+                    ctx.strokeStyle = isDarkMode ? '#3b3b3b' : '#EDEBE9'; ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    if (horizontal) { ctx.moveTo(xForVal(v), plot.y); ctx.lineTo(xForVal(v), plot.y + plot.h); }
+                    else { ctx.moveTo(plot.x, yFor(v)); ctx.lineTo(plot.x + plot.w, yFor(v)); }
+                    ctx.stroke();
+                    ctx.fillStyle = muted;
+                    if (horizontal) { ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(fmtNum(v), xForVal(v), plot.y + plot.h + 3); }
+                    else { ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(fmtNum(v), plot.x - 4, yFor(v)); }
+                }
+                // zero axis
+                ctx.strokeStyle = muted;
+                ctx.beginPath();
+                if (horizontal) { ctx.moveTo(xForVal(0), plot.y); ctx.lineTo(xForVal(0), plot.y + plot.h); }
+                else { ctx.moveTo(plot.x, yFor(0)); ctx.lineTo(plot.x + plot.w, yFor(0)); }
+                ctx.stroke();
+                const slot = (horizontal ? plot.h : plot.w) / catCount;
+                // category labels
+                ctx.fillStyle = muted;
+                ctx.font = `${10 * scale}px Segoe UI, sans-serif`;
+                const labelEvery = Math.max(1, Math.ceil(catCount / Math.max(1, Math.floor((horizontal ? plot.h : plot.w) / (46 * scale)))));
+                for (let i = 0; i < catCount; i += labelEvery) {
+                    const label = cats[i] !== undefined && cats[i] !== '' ? cats[i] : String(i + 1);
+                    if (horizontal) {
+                        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+                        ctx.fillText(label, plot.x - 5, plot.y + slot * (i + 0.5), 56 * scale);
+                    } else if (type !== 'scatter') {
+                        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+                        ctx.fillText(label, plot.x + slot * (i + 0.5), plot.y + plot.h + 3, slot * labelEvery);
+                    }
+                }
+                if (type === 'bar') {
+                    const posBase = new Array(catCount).fill(0), negBase = new Array(catCount).fill(0);
+                    data.forEach((d, si) => {
+                        ctx.fillStyle = d.color;
+                        d.vals.forEach((v, i) => {
+                            if (v === null) return;
+                            let val = v, base = 0;
+                            if (stacked) {
+                                if (chart.grouping === 'percentStacked') {
+                                    const tot = data.reduce((a, dd) => a + Math.abs(dd.vals[i] || 0), 0) || 1;
+                                    val = v / tot;
+                                }
+                                base = v >= 0 ? posBase[i] : negBase[i];
+                                if (v >= 0) posBase[i] += val; else negBase[i] += val;
+                            }
+                            if (horizontal) {
+                                const bh = stacked ? slot * 0.62 : slot * 0.72 / data.length;
+                                const by = plot.y + slot * i + (stacked ? slot * 0.19 : slot * 0.14 + si * bh);
+                                const x1 = xForVal(base), x2 = xForVal(base + val);
+                                ctx.fillRect(Math.min(x1, x2), by, Math.max(1, Math.abs(x2 - x1)), Math.max(1, bh - 1));
+                            } else {
+                                const bw = stacked ? slot * 0.62 : slot * 0.72 / data.length;
+                                const bx = plot.x + slot * i + (stacked ? slot * 0.19 : slot * 0.14 + si * bw);
+                                const y1 = yFor(base), y2 = yFor(base + val);
+                                ctx.fillRect(bx, Math.min(y1, y2), Math.max(1, bw - 1), Math.max(1, Math.abs(y2 - y1)));
+                            }
+                        });
+                    });
+                } else if (type === 'scatter') {
+                    const xs = data.flatMap(d => d.xvals.filter(v => v !== null));
+                    let xMin = xs.length ? Math.min(...xs) : 0, xMax = xs.length ? Math.max(...xs) : catCount;
+                    if (xMax === xMin) xMax = xMin + 1;
+                    data.forEach(d => {
+                        ctx.fillStyle = d.color; ctx.strokeStyle = d.color; ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        let started = false;
+                        d.vals.forEach((v, i) => {
+                            if (v === null) return;
+                            const xv = d.xvals[i] !== null && d.xvals[i] !== undefined ? d.xvals[i] : i;
+                            const px = plot.x + (xv - xMin) / (xMax - xMin) * plot.w;
+                            const py = yFor(v);
+                            started ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+                            started = true;
+                        });
+                        ctx.stroke();
+                        d.vals.forEach((v, i) => {
+                            if (v === null) return;
+                            const xv = d.xvals[i] !== null && d.xvals[i] !== undefined ? d.xvals[i] : i;
+                            ctx.beginPath();
+                            ctx.arc(plot.x + (xv - xMin) / (xMax - xMin) * plot.w, yFor(v), 3 * scale, 0, Math.PI * 2);
+                            ctx.fill();
+                        });
+                    });
+                } else { // line / area
+                    data.forEach(d => {
+                        const pts = d.vals.map((v, i) => v === null ? null :
+                            [plot.x + slot * (i + 0.5), yFor(v)]);
+                        if (type === 'area') {
+                            ctx.beginPath();
+                            let started = false, lastX = plot.x;
+                            pts.forEach(pt => {
+                                if (!pt) return;
+                                if (!started) { ctx.moveTo(pt[0], yFor(0)); started = true; }
+                                ctx.lineTo(pt[0], pt[1]); lastX = pt[0];
+                            });
+                            if (started) {
+                                ctx.lineTo(lastX, yFor(0)); ctx.closePath();
+                                ctx.globalAlpha = 0.35; ctx.fillStyle = d.color; ctx.fill(); ctx.globalAlpha = 1;
+                            }
+                        }
+                        ctx.beginPath();
+                        let started = false;
+                        pts.forEach(pt => {
+                            if (!pt) { started = false; return; }
+                            started ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]);
+                            started = true;
+                        });
+                        ctx.strokeStyle = d.color; ctx.lineWidth = 2; ctx.stroke();
+                        ctx.fillStyle = d.color;
+                        pts.forEach(pt => {
+                            if (!pt) return;
+                            ctx.beginPath(); ctx.arc(pt[0], pt[1], 2.6 * scale, 0, Math.PI * 2); ctx.fill();
+                        });
+                    });
+                }
+                if (chart.valAxisTitle && !horizontal) {
+                    ctx.save();
+                    ctx.translate(rc.x + 12 * scale, plot.y + plot.h / 2);
+                    ctx.rotate(-Math.PI / 2);
+                    ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.font = `${10 * scale}px Segoe UI, sans-serif`;
+                    ctx.fillText(chart.valAxisTitle, 0, 0, plot.h);
+                    ctx.restore();
+                }
+            }
+            if (showLegend) {
+                const items = (type === 'pie' || type === 'doughnut')
+                    ? data[0].vals.map((v, i) => ({ label: cats[i] || String(i + 1),
+                                                    color: CHART_COLORS[i % CHART_COLORS.length] }))
+                    : data.map(d => ({ label: d.name, color: d.color }));
+                ctx.font = `${10 * scale}px Segoe UI, sans-serif`;
+                const widths = items.map(it => ctx.measureText(it.label).width + 22 * scale);
+                const totalW = widths.reduce((a, b) => a + b, 0);
+                let lx = rc.x + Math.max(6, (rc.w - totalW) / 2);
+                const ly = rc.y + rc.h - 14 * scale;
+                items.forEach((it, i) => {
+                    if (lx + widths[i] > rc.x + rc.w - 4) return;
+                    ctx.fillStyle = it.color;
+                    ctx.fillRect(lx, ly - 4 * scale, 10 * scale, 8 * scale);
+                    ctx.fillStyle = textColor; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+                    ctx.fillText(it.label, lx + 13 * scale, ly, widths[i] - 14 * scale);
+                    lx += widths[i];
+                });
+            }
+            ctx.restore();
+            const isSel = selectedChart && selectedChart.index === index;
+            ctx.strokeStyle = isSel ? '#107c41' : '#a6a6a6';
+            ctx.lineWidth = isSel ? 2 : 1;
+            ctx.strokeRect(rc.x, rc.y, rc.w, rc.h);
+            if (isSel) {
+                ctx.fillStyle = '#107c41';
+                ctx.fillRect(rc.x + rc.w - 5, rc.y + rc.h - 5, 10, 10);
+            }
+        }
+        function chartAtPoint(mx, my, scale) {
+            const sheet = sheets[currentSheetName];
+            const charts = (sheet && sheet.charts) || [];
+            for (let i = charts.length - 1; i >= 0; i--) {
+                const rc = chartAnchorRect(charts[i], scale);
+                if (mx >= rc.x && mx <= rc.x + rc.w && my >= rc.y && my <= rc.y + rc.h)
+                    return { chart: charts[i], index: i, rc,
+                             resize: mx >= rc.x + rc.w - 12 && my >= rc.y + rc.h - 12 };
+            }
+            return null;
+        }
+        function shiftAnchorPoint(pt, dxPx, dyPx, scale) {
+            const g = sheetGeometry(sheets[currentSheetName] || {});
+            let px = g.colOff[Math.min(pt.c, TOTAL_COLS - 1)] + (pt.offX || 0) / 9525 + dxPx / scale;
+            let py = g.rowOff[Math.min(pt.r, TOTAL_ROWS - 1)] + (pt.offY || 0) / 9525 + dyPx / scale;
+            px = Math.max(0, px); py = Math.max(0, py);
+            let c = TOTAL_COLS - 1, r = TOTAL_ROWS - 1;
+            for (let i = 0; i < TOTAL_COLS; i++) if (px < g.colOff[i + 1]) { c = i; break; }
+            for (let i = 0; i < TOTAL_ROWS; i++) if (py < g.rowOff[i + 1]) { r = i; break; }
+            return { c, r, offX: Math.round((px - g.colOff[c]) * 9525),
+                     offY: Math.round((py - g.rowOff[r]) * 9525) };
+        }
+        function handleChartMouseDown(mx, my, scale) {
+            const hit = chartAtPoint(mx, my, scale);
+            if (!hit) { if (selectedChart) { selectedChart = null; renderGrid(); } return false; }
+            selectedChart = { index: hit.index };
+            const sheet = sheets[currentSheetName];
+            if (!sheet.protected) {
+                chartDrag = { index: hit.index, startX: mx, startY: my, resize: hit.resize,
+                    origFrom: JSON.parse(JSON.stringify(hit.chart.from || { r:0, c:0, offX:0, offY:0 })),
+                    origTo: hit.chart.to ? JSON.parse(JSON.stringify(hit.chart.to)) : null,
+                    origExt: hit.chart.ext ? { ...hit.chart.ext } : null,
+                    moved: false, undoSaved: false };
+            }
+            renderGrid();
+            return true;
+        }
+        function handleChartMouseMove(e) {
+            if (!chartDrag) return false;
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+            const dx = mx - chartDrag.startX, dy = my - chartDrag.startY;
+            if (!chartDrag.moved && Math.hypot(dx, dy) < 3) return true;
+            const sheet = sheets[currentSheetName];
+            const chart = sheet && sheet.charts && sheet.charts[chartDrag.index];
+            if (!chart) { chartDrag = null; return true; }
+            if (!chartDrag.undoSaved) { saveUndoState(); chartDrag.undoSaved = true; }
+            chartDrag.moved = true;
+            const scale = currentZoom / 100;
+            if (chartDrag.resize) {
+                if (chartDrag.origTo) chart.to = shiftAnchorPoint(chartDrag.origTo, dx, dy, scale);
+                else {
+                    const base = chartDrag.origExt || { cx: 4572000, cy: 2743200 };
+                    chart.ext = { cx: Math.max(952500, base.cx + dx / scale * 9525),
+                                  cy: Math.max(952500, base.cy + dy / scale * 9525) };
+                }
+            } else {
+                chart.from = shiftAnchorPoint(chartDrag.origFrom, dx, dy, scale);
+                if (chartDrag.origTo) chart.to = shiftAnchorPoint(chartDrag.origTo, dx, dy, scale);
+            }
+            renderGrid();
+            return true;
+        }
+        function deleteSelectedChart() {
+            const sheet = sheets[currentSheetName];
+            if (!selectedChart || !sheet || !sheet.charts || !sheet.charts[selectedChart.index]) return;
+            if (guardProtected()) return;
+            saveUndoState();
+            sheet.charts.splice(selectedChart.index, 1);
+            selectedChart = null;
+            renderGrid(); scheduleAutosave();
+            showToast('Chart deleted', 'info');
+        }
+        function quoteSheetRef(sheetName, range) {
+            const needs = !/^[A-Za-z0-9_]+$/.test(sheetName);
+            return (needs ? "'" + String(sheetName).replace(/'/g, "''") + "'" : sheetName) + '!' + range;
+        }
+        function editSelectedChart() {
+            const sheet = sheets[currentSheetName];
+            if (!selectedChart || !sheet || !sheet.charts || !sheet.charts[selectedChart.index]) return;
+            if (guardProtected()) return;
+            const chart = sheet.charts[selectedChart.index];
+            const title = prompt('Chart title (blank for none):', chartTitleText(chart, currentSheetName));
+            if (title === null) return;
+            const typeIn = prompt('Chart type (bar, line, area, pie, doughnut, scatter, radar):',
+                                  chart.chartType || 'bar');
+            if (typeIn === null) return;
+            const type = typeIn.trim().toLowerCase();
+            if (!['bar','line','area','pie','doughnut','scatter','radar'].includes(type)) {
+                showToast('Unknown chart type: ' + typeIn, 'warning'); return;
+            }
+            let barDir = chart.barDir || 'col';
+            if (type === 'bar') {
+                const dirIn = prompt('Bar direction (col = vertical, bar = horizontal):', barDir);
+                if (dirIn === null) return;
+                barDir = dirIn.trim().toLowerCase() === 'bar' ? 'bar' : 'col';
+            }
+            const series = JSON.parse(JSON.stringify(chart.series || []));
+            for (let i = 0; i < series.length; i++) {
+                const valRef = prompt(`Series ${i + 1} values range (e.g. Sheet1!$B$2:$B$5):`,
+                                      series[i].valRef || '');
+                if (valRef === null) return;
+                if (valRef.trim()) series[i].valRef = valRef.trim();
+                delete series[i].cachedVals;
+            }
+            if (series.length) {
+                const catRef = prompt('Category labels range (blank to keep):', series[0].catRef || '');
+                if (catRef === null) return;
+                if (catRef.trim()) series.forEach(sr => { sr.catRef = catRef.trim(); delete sr.cachedCats; });
+            }
+            saveUndoState();
+            chart.title = title.trim();
+            delete chart.titleRef;
+            chart.chartType = type;
+            chart.barDir = barDir;
+            chart.series = series;
+            // Regenerated on export from the edited fields; unknown original
+            // formatting in the raw chart XML is dropped at this point.
+            delete chart.rawXml;
+            delete chart.chartRelParts;
+            renderGrid(); scheduleAutosave();
+            showToast('Chart updated', 'success');
+        }
+        function createChartFromSelection() {
+            if (guardProtected()) return;
+            const sheet = sheets[currentSheetName];
+            const b = selectionBounds();
+            const typeIn = prompt('Chart type (bar, line, area, pie, doughnut, scatter):', 'bar');
+            if (typeIn === null) return;
+            const type = typeIn.trim().toLowerCase();
+            if (!['bar','line','area','pie','doughnut','scatter'].includes(type)) {
+                showToast('Unknown chart type: ' + typeIn, 'warning'); return;
+            }
+            const isNum = (r, c) => typeof getCellValue(coordsToCellKey(r, c), new Set()) === 'number';
+            let { minR, maxR, minC, maxC } = b;
+            if (minR === maxR && minC === maxC) {
+                const bounds = sheetBounds(sheet);
+                if (bounds.maxR === 0 && bounds.maxC === 0) {
+                    showToast('Select data for the chart first', 'warning'); return;
+                }
+                minR = 0; minC = 0; maxR = bounds.maxR; maxC = bounds.maxC;
+            }
+            // First row = series names when it holds text above numbers;
+            // first column = categories when it holds text beside numbers.
+            const hasHeader = maxR > minR && !isNum(minR, maxC) && isNum(minR + 1, maxC);
+            const hasCats = maxC > minC && !isNum(minR + (hasHeader ? 1 : 0), minC);
+            const dataMinR = minR + (hasHeader ? 1 : 0);
+            const dataMinC = minC + (hasCats ? 1 : 0);
+            if (dataMinR > maxR || dataMinC > maxC) {
+                showToast('Select numeric data for the chart first', 'warning'); return;
+            }
+            const series = [];
+            for (let c = dataMinC; c <= maxC; c++) {
+                series.push({
+                    nameRef: hasHeader ? quoteSheetRef(currentSheetName, '$' + colToName(c) + '$' + (minR + 1)) : null,
+                    catRef: hasCats ? quoteSheetRef(currentSheetName,
+                        '$' + colToName(minC) + '$' + (dataMinR + 1) + ':$' + colToName(minC) + '$' + (maxR + 1)) : null,
+                    valRef: quoteSheetRef(currentSheetName,
+                        '$' + colToName(c) + '$' + (dataMinR + 1) + ':$' + colToName(c) + '$' + (maxR + 1))
+                });
+            }
+            saveUndoState();
+            sheet.charts = sheet.charts || [];
+            sheet.charts.push({
+                name: 'Chart ' + (sheet.charts.length + 1),
+                chartType: type, barDir: 'col', grouping: 'clustered',
+                title: hasHeader && series.length === 1
+                    ? String(getCellValue(coordsToCellKey(minR, dataMinC), new Set()) || 'Chart') : 'Chart',
+                series, legendPos: series.length > 1 ? 'b' : null,
+                from: { r: Math.min(TOTAL_ROWS - 1, maxR + 2), c: minC, offX: 0, offY: 0 },
+                to: null, ext: { cx: 4572000, cy: 2743200 }
+            });
+            selectedChart = { index: sheet.charts.length - 1 };
+            renderGrid(); scheduleAutosave();
+            showToast('Chart inserted — drag to move, double-click to edit', 'success');
+        }
+
+        function createTableFromSelection() {
+            if (guardProtected()) return;
+            const sheet = sheets[currentSheetName];
+            let b = selectionBounds();
+            if (b.minR === b.maxR && b.minC === b.maxC) {
+                const bounds = sheetBounds(sheet);
+                if (bounds.maxR < 1) { showToast('Select a range with a header row first', 'warning'); return; }
+                b = { minR: 0, minC: 0, maxR: bounds.maxR, maxC: bounds.maxC };
+            }
+            if (b.maxR === b.minR) { showToast('Select at least a header row and one data row', 'warning'); return; }
+            for (let r = b.minR; r <= b.maxR; r++) for (let c = b.minC; c <= b.maxC; c++)
+                if (tableAt(sheet, r, c)) { showToast('Selection overlaps an existing table', 'warning'); return; }
+            saveUndoState();
+            const usedNames = new Set();
+            for (const sn of Object.keys(sheets))
+                for (const t of sheets[sn].tables || [])
+                    usedNames.add(String(t.displayName || t.name || '').toLowerCase());
+            for (const dn of workbookMeta.definedNames || [])
+                usedNames.add(String(dn.name).toLowerCase());
+            let n = 1;
+            while (usedNames.has('table' + n)) n++;
+            const columns = [];
+            const seenHeaders = new Set();
+            for (let c = b.minC; c <= b.maxC; c++) {
+                const key = coordsToCellKey(b.minR, c);
+                let header = String(getCellValue(key, new Set()) ?? '').trim();
+                if (!header || isNumericRaw(header)) header = 'Column' + (c - b.minC + 1);
+                let base = header, k = 2;
+                while (seenHeaders.has(header.toLowerCase())) header = base + ' ' + (k++);
+                seenHeaders.add(header.toLowerCase());
+                if (getRawCellValue(key) !== header) {
+                    if (!sheet.cells[key]) sheet.cells[key] = {};
+                    sheet.cells[key].raw = header;
+                    delete sheet.cells[key].val;
+                }
+                columns.push({ id: c - b.minC + 1, name: header });
+            }
+            const ref = coordsToCellKey(b.minR, b.minC) + ':' + coordsToCellKey(b.maxR, b.maxC);
+            sheet.tables = sheet.tables || [];
+            sheet.tables.push({
+                id: null, name: 'Table' + n, displayName: 'Table' + n, ref,
+                headerRowCount: 1, totalsRowCount: 0, columns,
+                autoFilter: { ref, filterColumns: [] },
+                styleInfo: { name: 'TableStyleMedium9', showFirstColumn: false,
+                             showLastColumn: false, showRowStripes: true, showColumnStripes: false }
+            });
+            if (sheet.autoFilter && sheet.autoFilter.ref === ref) delete sheet.autoFilter;
+            recalculateAllFormulas(); renderGrid(); scheduleAutosave();
+            showToast('Table' + n + ' created (' + ref + ')', 'success');
+        }
+
         function renderGrid() {
             if (!ctx) return;
             const container = document.getElementById('grid-container');
@@ -1421,7 +2275,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     }
                     const rawVal = getCellValue(key, new Set());
                     const cf = conditionalStyleFor(sheet, currentSheetName, r, c, rawVal);
-                    const cell = cf.style ? { ...baseCell, ...cf.style } : baseCell;
+                    const cell = cf.style ? { ...baseCell, ...cf.style } : { ...baseCell };
+                    const ts = tableCellStyle(sheet, r, c);
+                    if (ts) {
+                        if (!cell.bg && ts.bg) cell.bg = ts.bg;
+                        if (ts.bold) cell.bold = true;
+                        if (ts.header && (!baseCell.color || baseCell.color === '#000000') && ts.color)
+                            cell.color = ts.color;
+                    }
                     ctx.fillStyle = cell.bg || (isDarkMode ? '#1e1e1e' : '#ffffff');
                     ctx.fillRect(x, y, drawW, drawH);
                     if (cf.dataBar) {
@@ -1455,7 +2316,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         if (cell.borders.diagonal && cell.borders.diagonalUp) drawSide('diagonal', x, y + drawH, x + drawW, y);
                     }
                     const displayVal = formatDisplayValue(rawVal, cell.numFormat, cell);
-                    if (displayVal !== '') {
+                    if (displayVal !== '' && !(cf.icon && cf.icon.showValue === false)) {
                         ctx.save();
                         ctx.beginPath(); ctx.rect(x + 2, y + 1, drawW - 4, drawH - 2); ctx.clip();
                         ctx.fillStyle = cell.hyperlink ? '#0563C1' : (cell.color || (isDarkMode ? '#f0f0f0' : '#242424'));
@@ -1468,7 +2329,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         if (textAlign === 'general') textAlign = typeof rawVal === 'number' ? 'right' : 'left';
                         if (textAlign === 'fill' || textAlign === 'justify' || textAlign === 'distributed') textAlign = 'left';
                         const indentPx = (cell.indent || 0) * 8 * scale;
-                        let tx = x + 6 + indentPx;
+                        let tx = x + 6 + indentPx + (cf.icon && textAlign === 'left' ? 20 * scale : 0);
                         if (textAlign === 'center' || textAlign === 'centerContinuous') tx = x + drawW / 2;
                         else if (textAlign === 'right') tx = x + drawW - 6 - indentPx;
                         ctx.textAlign = textAlign === 'centerContinuous' ? 'center' : textAlign;
@@ -1482,6 +2343,35 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             ctx.rotate(-(cell.rotation === 255 ? 90 : cell.rotation) * Math.PI / 180);
                             ctx.fillText(displayVal, 0, 0);
                             ctx.restore();
+                        } else if (cell.richText && cell.richText.length &&
+                                   cell.richText.map(rn => rn.text).join('') === String(displayVal)) {
+                            // Per-run formatting (bold/italic/color/size)
+                            const runFont = rn => {
+                                let f = '';
+                                if (rn.italic) f += 'italic ';
+                                if (rn.bold) f += 'bold ';
+                                const rp = rn.fontSizePt ? rn.fontSizePt * 96 / 72 : fsPx;
+                                return f + (rp * scale) + 'px ' + (rn.fontFamily || cell.fontFamily || 'Segoe UI') + ', sans-serif';
+                            };
+                            let totalW = 0;
+                            for (const rn of cell.richText) { ctx.font = runFont(rn); totalW += ctx.measureText(rn.text).width; }
+                            let rx = tx;
+                            if (ctx.textAlign === 'center') rx = tx - totalW / 2;
+                            else if (ctx.textAlign === 'right') rx = tx - totalW;
+                            ctx.textAlign = 'left';
+                            for (const rn of cell.richText) {
+                                ctx.font = runFont(rn);
+                                ctx.fillStyle = rn.color || cell.color || (isDarkMode ? '#f0f0f0' : '#242424');
+                                ctx.fillText(rn.text, rx, ty);
+                                const w = ctx.measureText(rn.text).width;
+                                if (rn.underline || rn.strikethrough) {
+                                    ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1;
+                                    ctx.beginPath();
+                                    const ly = rn.strikethrough ? ty : ty + fsPx * scale / 2 + 1;
+                                    ctx.moveTo(rx, ly); ctx.lineTo(rx + w, ly); ctx.stroke();
+                                }
+                                rx += w;
+                            }
                         } else if (cell.wrap) {
                             const words = String(displayVal).split(/(\s+)/);
                             const lines = []; let line = '';
@@ -1508,9 +2398,43 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         }
                         ctx.restore();
                     }
+                    if (cf.icon)
+                        drawCfIcon(cf.icon, x + 11 * scale, y + drawH / 2,
+                                   Math.max(8, Math.min(16 * scale, drawH - 4)));
                     if (cell.comment) {
                         ctx.fillStyle = '#e81123';
                         ctx.beginPath(); ctx.moveTo(x + drawW - 7, y); ctx.lineTo(x + drawW, y); ctx.lineTo(x + drawW, y + 7); ctx.closePath(); ctx.fill();
+                    }
+                    const tblFound = tableAt(sheet, r, c);
+                    const tblFilter = tblFound && tblFound.table.autoFilter &&
+                        (tblFound.table.headerRowCount === undefined || tblFound.table.headerRowCount > 0) &&
+                        r === tblFound.rg.minR;
+                    if (tblFilter && !(afRange && r === afRange.minR)) {
+                        ctx.fillStyle = isDarkMode ? '#444' : 'rgba(255,255,255,0.85)';
+                        ctx.strokeStyle = '#a6a6a6'; ctx.lineWidth = 1;
+                        ctx.fillRect(x + colW - 16, y + 2, 14, Math.min(16, rowH - 4));
+                        ctx.strokeRect(x + colW - 16, y + 2, 14, Math.min(16, rowH - 4));
+                        ctx.fillStyle = '#404040';
+                        ctx.beginPath();
+                        ctx.moveTo(x + colW - 12, y + 7); ctx.lineTo(x + colW - 6, y + 7); ctx.lineTo(x + colW - 9, y + 12);
+                        ctx.closePath(); ctx.fill();
+                    }
+                    // Data-validation dropdown arrow on the active cell
+                    // (OOXML showDropDown="1" means the arrow is suppressed).
+                    if (r === activeCell.r && c === activeCell.c) {
+                        const dv = listValidationFor(sheet, r, c);
+                        if (dv && dv.showDropDown !== true) {
+                            ctx.fillStyle = isDarkMode ? '#2d2d2d' : '#ffffff';
+                            ctx.strokeStyle = '#107c41'; ctx.lineWidth = 1;
+                            const bw = Math.min(16, drawW), bh = Math.min(18, drawH);
+                            ctx.fillRect(x + drawW - bw, y + 1, bw - 1, bh);
+                            ctx.strokeRect(x + drawW - bw, y + 1, bw - 1, bh);
+                            ctx.fillStyle = '#107c41';
+                            ctx.beginPath();
+                            ctx.moveTo(x + drawW - bw + 4, y + 7); ctx.lineTo(x + drawW - 5, y + 7);
+                            ctx.lineTo(x + drawW - bw / 2 - 0.5, y + 12);
+                            ctx.closePath(); ctx.fill();
+                        }
                     }
                     if (afRange && r === afRange.minR && c >= afRange.minC && c <= afRange.maxC) {
                         ctx.fillStyle = isDarkMode ? '#444' : '#e7e6e6';
@@ -1548,57 +2472,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     ctx.fillText(img.shapeText, rc.x + 6, rc.y + 6, rc.w - 12);
                 }
             }
-            for (const chart of sheet.charts || []) {
-                const rc = anchorRect(chart);
-                ctx.fillStyle = isDarkMode ? '#252526' : '#ffffff';
-                ctx.fillRect(rc.x, rc.y, rc.w, rc.h);
-                ctx.strokeStyle = '#a6a6a6'; ctx.strokeRect(rc.x, rc.y, rc.w, rc.h);
-                ctx.fillStyle = isDarkMode ? '#f0f0f0' : '#242424';
-                ctx.font = `bold ${13 * scale}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-                ctx.fillText(chart.title || 'Chart', rc.x + rc.w / 2, rc.y + 8, rc.w - 16);
-                // simple bar/line preview from first series values
-                const ser = (chart.series || [])[0];
-                let vals = [];
-                if (ser && ser.valRef) {
-                    const rg = parseRangeRef(String(ser.valRef).replace(/^[^!]*!/, ''));
-                    const refSheet = (String(ser.valRef).match(/^'?([^'!]+)'?!/) || [])[1] || currentSheetName;
-                    if (rg) for (let r = rg.minR; r <= rg.maxR; r++) for (let c = rg.minC; c <= rg.maxC; c++) {
-                        const v = getCellValue(coordsToCellKey(r,c), new Set(), sheets[refSheet] ? refSheet : currentSheetName);
-                        if (typeof v === 'number') vals.push(v);
-                    }
-                }
-                if (vals.length) {
-                    const max = Math.max(...vals, 0), min = Math.min(...vals, 0);
-                    const plotY = rc.y + 34 * scale, plotH = rc.h - 48 * scale, plotX = rc.x + 14 * scale, plotW = rc.w - 28 * scale;
-                    ctx.fillStyle = '#4472C4'; ctx.strokeStyle = '#4472C4'; ctx.lineWidth = 2;
-                    if (chart.chartType === 'line' || chart.chartType === 'scatter') {
-                        ctx.beginPath();
-                        vals.forEach((v, i) => {
-                            const px = plotX + (vals.length === 1 ? plotW/2 : plotW * i / (vals.length - 1));
-                            const py = plotY + plotH - (max === min ? plotH/2 : (v - min) / (max - min) * plotH);
-                            i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-                        });
-                        ctx.stroke();
-                    } else if (chart.chartType === 'pie' || chart.chartType === 'doughnut') {
-                        const total = vals.reduce((a,b) => a + Math.abs(b), 0) || 1;
-                        const colors = ['#4472C4','#ED7D31','#A5A5A5','#FFC000','#5B9BD5','#70AD47'];
-                        let ang = -Math.PI / 2;
-                        vals.forEach((v, i) => {
-                            const sweep = Math.abs(v) / total * Math.PI * 2;
-                            ctx.fillStyle = colors[i % colors.length];
-                            ctx.beginPath(); ctx.moveTo(rc.x + rc.w/2, plotY + plotH/2);
-                            ctx.arc(rc.x + rc.w/2, plotY + plotH/2, Math.min(plotW, plotH)/2, ang, ang + sweep);
-                            ctx.closePath(); ctx.fill(); ang += sweep;
-                        });
-                    } else {
-                        const bw = plotW / vals.length;
-                        vals.forEach((v, i) => {
-                            const bh = max === min ? plotH/2 : (v - min) / (max - min) * plotH;
-                            ctx.fillRect(plotX + i * bw + 2, plotY + plotH - bh, bw - 4, bh);
-                        });
-                    }
-                }
-            }
+            (sheet.charts || []).forEach((chart, chartIdx) => {
+                drawChartPreview(chart, anchorRect(chart), scale, chartIdx);
+            });
             // freeze lines
             if (freeze.c > 0) { const fx = hW + g.colOff[freeze.c] * scale;
                 ctx.strokeStyle = '#808080'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(fx, hH); ctx.lineTo(fx, height); ctx.stroke(); }
@@ -1652,6 +2528,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             ctx.fillRect(0, 0, hW, hH);
             ctx.strokeStyle = isDarkMode ? '#333333' : '#c1c1c1';
             ctx.strokeRect(0, 0, hW, hH);
+            if (document.getElementById('comment-overlay')) updateCommentOverlay();
         }
 
         // --- MOUSE & KEYBOARD INTERACTION HANDLERS ---
@@ -1709,6 +2586,33 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const coords = getGridCoordsFromMouse(e);
             if (!coords) return;
             const sheetNow = sheets[currentSheetName];
+            // Chart selection / drag (charts float above cells)
+            if (handleChartMouseDown(mx, my, scale)) return;
+            closeDvDropdown();
+            const cellRc = cellScreenRect(coords.r, coords.c, scale);
+            // Ctrl/Cmd+click follows a hyperlink (http/https/mailto or internal jump)
+            if ((e.ctrlKey || e.metaKey) && sheetNow) {
+                const hlCell = sheetNow.cells[coordsToCellKey(coords.r, coords.c)];
+                if (hlCell && hlCell.hyperlink && followHyperlink(hlCell.hyperlink)) return;
+            }
+            // Data-validation arrow on the already-active cell
+            if (coords.r === activeCell.r && coords.c === activeCell.c && sheetNow) {
+                const dv = listValidationFor(sheetNow, coords.r, coords.c);
+                if (dv && dv.showDropDown !== true &&
+                    mx >= cellRc.x + cellRc.w - 18 && my <= cellRc.y + 20) {
+                    openDvDropdown(coords.r, coords.c);
+                    return;
+                }
+            }
+            if (sheetNow) {
+                const tbl = tableAt(sheetNow, coords.r, coords.c);
+                if (tbl && tbl.table.autoFilter && coords.r === tbl.rg.minR &&
+                    (tbl.table.headerRowCount === undefined || tbl.table.headerRowCount > 0) &&
+                    mx >= cellRc.x + cellRc.w - 18) {
+                    promptFilter(coords.c, tbl.table.autoFilter);
+                    return;
+                }
+            }
             if (sheetNow && sheetNow.autoFilter) {
                 const rg = parseRangeRef(sheetNow.autoFilter.ref);
                 if (rg && coords.r === rg.minR && coords.c >= rg.minC && coords.c <= rg.maxC) {
@@ -1725,6 +2629,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
 
         function handleCanvasMouseMove(e) {
+            if (handleChartMouseMove(e)) return;
             const coords = getGridCoordsFromMouse(e);
             if (fillDrag) {
                 if (coords) { fillDrag.targetR = coords.r; fillDrag.targetC = coords.c; }
@@ -1744,6 +2649,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
 
         function handleCanvasMouseUp() {
+            if (chartDrag) {
+                if (chartDrag.moved) scheduleAutosave();
+                chartDrag = null;
+            }
             if (fillDrag) { applyFillDrag(); fillDrag = null; }
             headerDrag = null;
             isDragging = false;
@@ -1782,14 +2691,41 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
 
         function handleCanvasDblClick(e) {
+            const rect = canvas.getBoundingClientRect();
+            const chartHit = chartAtPoint(e.clientX - rect.left, e.clientY - rect.top, currentZoom / 100);
+            if (chartHit) {
+                selectedChart = { index: chartHit.index };
+                editSelectedChart();
+                return;
+            }
             const coords = getGridCoordsFromMouse(e);
             if (coords) {
                 activateInlineCellEditor(coords.r, coords.c);
             }
         }
+        function followHyperlink(hl) {
+            if (hl.location) {
+                const m = String(hl.location).match(/^(?:'((?:[^']|'')+)'|([^'!]+))!(\$?[A-Za-z]{1,3}\$?\d+)/);
+                if (m) {
+                    const sn = m[1] !== undefined ? m[1].replace(/''/g, "'") : m[2];
+                    if (Object.prototype.hasOwnProperty.call(sheets, sn)) {
+                        switchSheet(sn);
+                        goToCellKey(m[3].replace(/\$/g, '').toUpperCase());
+                        return true;
+                    }
+                }
+                return false;
+            }
+            if (hl.target && /^(https?:|mailto:)/i.test(hl.target)) {
+                window.open(hl.target, '_blank', 'noopener,noreferrer');
+                return true;
+            }
+            return false;
+        }
 
         function handleCanvasWheel(e) {
             e.preventDefault();
+            closeDvDropdown();
             scrollX += e.deltaX;
             scrollY += e.deltaY;
             clampScroll();
@@ -1890,12 +2826,25 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 return;
             }
 
+            if (e.altKey && e.key === 'ArrowDown') {
+                e.preventDefault(); openDvDropdown(activeCell.r, activeCell.c); return;
+            }
+            if (e.key === 'Escape' && selectedChart) {
+                selectedChart = null; renderGrid(); return;
+            }
+            if ((e.key === 'Delete' || e.key === 'Backspace') && selectedChart) {
+                e.preventDefault(); deleteSelectedChart(); return;
+            }
             if (e.key === 'ArrowUp') { e.preventDefault(); moveActiveCell(-1, 0); }
             else if (e.key === 'ArrowDown') { e.preventDefault(); moveActiveCell(1, 0); }
             else if (e.key === 'ArrowLeft') { e.preventDefault(); moveActiveCell(0, -1); }
             else if (e.key === 'ArrowRight') { e.preventDefault(); moveActiveCell(0, 1); }
+            else if (e.key === 'Home') { e.preventDefault(); activeCell.c = 0; selection = { startR: activeCell.r, startC: 0, endR: activeCell.r, endC: 0 }; ensureActiveVisible(); syncFormulaBar(); renderGrid(); updateStatusBarStats(); }
+            else if (e.key === 'End') { e.preventDefault(); const b = sheetBounds(sheets[currentSheetName]); activeCell.c = b.maxC; selection = { startR: activeCell.r, startC: b.maxC, endR: activeCell.r, endC: b.maxC }; ensureActiveVisible(); syncFormulaBar(); renderGrid(); updateStatusBarStats(); }
+            else if (e.key === 'PageDown') { e.preventDefault(); moveActiveCell(20, 0); }
+            else if (e.key === 'PageUp') { e.preventDefault(); moveActiveCell(-20, 0); }
             else if (e.key === 'Enter') { e.preventDefault(); activateInlineCellEditor(activeCell.r, activeCell.c); }
-            else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); clearSelectedRange(); }
+            else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); clearSelectedRange(true); }
             else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
                 activateInlineCellEditor(activeCell.r, activeCell.c, e.key);
             }
@@ -1916,11 +2865,40 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const key = coordsToCellKey(activeCell.r, activeCell.c);
             document.getElementById('name-box').innerText = key;
             document.getElementById('formula-input').value = getRawCellValue(key);
+            updateCommentOverlay();
+        }
+        // Show the active cell's comment/note as a small floating box.
+        function updateCommentOverlay() {
+            const container = document.getElementById('grid-container');
+            if (!container) return;
+            let el = document.getElementById('comment-overlay');
+            const sheet = sheets[currentSheetName];
+            const cell = sheet && sheet.cells[coordsToCellKey(activeCell.r, activeCell.c)];
+            if (!cell || !cell.comment || !cell.comment.text) {
+                if (el) el.remove();
+                return;
+            }
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'comment-overlay';
+                container.appendChild(el);
+            }
+            const rc = cellScreenRect(activeCell.r, activeCell.c, currentZoom / 100);
+            const width = 220;
+            el.style.cssText = 'position:absolute;z-index:30;pointer-events:none;white-space:pre-wrap;' +
+                'left:' + Math.max(0, Math.min(rc.x + rc.w + 6, container.clientWidth - width - 4)) + 'px;' +
+                'top:' + Math.max(0, rc.y) + 'px;width:' + width + 'px;max-height:160px;overflow:hidden;' +
+                'background:#ffffe1;color:#242424;border:1px solid #bf9000;padding:6px 8px;' +
+                'font-size:12px;box-shadow:0 3px 10px rgba(0,0,0,0.2);';
+            el.textContent = (cell.comment.author ? cell.comment.author + ':\n' : '') + cell.comment.text;
         }
 
         function handleFormulaInputKey(e) {
             if (e.key === 'Enter') {
                 commitFormulaInput();
+            } else if (e.key === 'Escape') {
+                syncFormulaBar(); // revert; the blur commit then sees no change
+                e.target.blur();
             }
         }
 
@@ -1988,6 +2966,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     if (!sheet.cells[key]) sheet.cells[key] = {};
                     sheet.cells[key][property] = val;
                     if (property === 'numFormat') delete sheet.cells[key].numFmt;
+                    if (property === 'fontSize') delete sheet.cells[key].fontSizePt;
                 }
             }
             scheduleAutosave();
@@ -1995,6 +2974,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
 
         function toggleCellFormat(property) {
+            if (guardProtected()) return;
             saveUndoState();
             const key = coordsToCellKey(activeCell.r, activeCell.c);
             const sheet = sheets[currentSheetName];
@@ -2003,7 +2983,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             applyCellFormat(property, !currentVal, true);
         }
 
-        function clearSelectedRange() {
+        function clearSelectedRange(contentsOnly = false) {
             if (guardProtected()) return;
             saveUndoState();
             const minR = Math.min(selection.startR, selection.endR);
@@ -2014,7 +2994,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const sheet = sheets[currentSheetName];
             for (let r = minR; r <= maxR; r++) {
                 for (let c = minC; c <= maxC; c++) {
-                    delete sheet.cells[coordsToCellKey(r, c)];
+                    const key = coordsToCellKey(r, c);
+                    if (contentsOnly && sheet.cells[key]) {
+                        delete sheet.cells[key].raw;
+                        delete sheet.cells[key].val;
+                        delete sheet.cells[key].cachedVal;
+                        delete sheet.cells[key].cachedFor;
+                        delete sheet.cells[key].richText;
+                    } else delete sheet.cells[key];
                 }
             }
             recalculateAllFormulas();
@@ -2253,16 +3240,27 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
 
         // --- UNDO / REDO SYSTEM ---
+        function snapshotState() {
+            return JSON.stringify({ __comfyUndo: 1, sheets, workbookMeta });
+        }
+        function restoreSnapshot(json) {
+            const data = JSON.parse(json);
+            if (data && data.__comfyUndo) {
+                sheets = normalizeWorkbook(data.sheets);
+                if (data.workbookMeta) workbookMeta = data.workbookMeta;
+            } else sheets = normalizeWorkbook(data);
+            selectedChart = null; closeDvDropdown();
+        }
         function saveUndoState() {
-            undoStack.push(JSON.stringify(sheets));
+            undoStack.push(snapshotState());
             if (undoStack.length > 30) undoStack.shift();
             redoStack = [];
         }
 
         function undo() {
             if (!undoStack.length) return;
-            redoStack.push(JSON.stringify(sheets));
-            sheets = normalizeWorkbook(JSON.parse(undoStack.pop()));
+            redoStack.push(snapshotState());
+            restoreSnapshot(undoStack.pop());
             if (!Object.prototype.hasOwnProperty.call(sheets, currentSheetName)) currentSheetName = Object.keys(sheets)[0];
             recalculateAllFormulas(); renderSheetTabs(); syncFormulaBar();
             renderGrid();
@@ -2271,8 +3269,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
         function redo() {
             if (!redoStack.length) return;
-            undoStack.push(JSON.stringify(sheets));
-            sheets = normalizeWorkbook(JSON.parse(redoStack.pop()));
+            undoStack.push(snapshotState());
+            restoreSnapshot(redoStack.pop());
             if (!Object.prototype.hasOwnProperty.call(sheets, currentSheetName)) currentSheetName = Object.keys(sheets)[0];
             recalculateAllFormulas(); renderSheetTabs(); syncFormulaBar();
             renderGrid();
@@ -2310,6 +3308,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             if (!newName) { showToast('Sheet name cannot be empty', 'warning'); return; }
             if (newName === oldName) return;
             if (/[\[\]:*?\/\\]/.test(newName)) { showToast('Sheet name cannot contain [ ] : * ? / \\', 'warning'); return; }
+            if (newName.length > 31) { showToast('Sheet name cannot exceed 31 characters', 'warning'); return; }
             if (Object.prototype.hasOwnProperty.call(sheets, newName)) { showToast('A sheet with that name already exists', 'warning'); return; }
             saveUndoState();
             const rebuilt = nullObj();
@@ -2330,6 +3329,24 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     }
                 }
             }
+            const rewriteRef = ref => ref ? String(ref).split(oldQuoted).join(newRef).split(oldPlain).join(newRef) : ref;
+            for (const dn of workbookMeta.definedNames || []) dn.formula = rewriteRef(dn.formula);
+            for (const name of Object.keys(sheets)) {
+                for (const dv of sheets[name].dataValidations || []) {
+                    dv.formula1 = rewriteRef(dv.formula1);
+                    dv.formula2 = rewriteRef(dv.formula2);
+                }
+                for (const chart of sheets[name].charts || []) {
+                    chart.titleRef = rewriteRef(chart.titleRef);
+                    for (const sr of chart.series || []) {
+                        sr.nameRef = rewriteRef(sr.nameRef);
+                        sr.catRef = rewriteRef(sr.catRef);
+                        sr.valRef = rewriteRef(sr.valRef);
+                        sr.xRef = rewriteRef(sr.xRef);
+                    }
+                    if (chart.rawXml) chart.rawXml = rewriteRef(chart.rawXml);
+                }
+            }
             recalculateAllFormulas(); renderSheetTabs(); syncFormulaBar(); renderGrid();
             showToast(`Renamed sheet to ${newName}`, 'success');
         }
@@ -2338,13 +3355,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             if (!confirm(`Delete sheet "${name}"?`)) return;
             saveUndoState();
             delete sheets[name];
-            if (currentSheetName === name) currentSheetName = Object.keys(sheets)[0];
+            if (currentSheetName === name)
+                currentSheetName = Object.keys(sheets).find(n => sheets[n].state === 'visible')
+                    || Object.keys(sheets)[0];
             recalculateAllFormulas(); renderSheetTabs(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
             showToast(`Deleted sheet ${name}`, 'info');
         }
         function switchSheet(name) {
             if (!Object.prototype.hasOwnProperty.call(sheets, name)) return;
             currentSheetName = name;
+            selectedChart = null; closeDvDropdown();
             recalculateAllFormulas();
             renderSheetTabs();
             syncFormulaBar();
@@ -2365,7 +3385,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function sheetBounds(sheet) {
             let maxR = 0, maxC = 0;
             for (const key of Object.keys(sheet.cells)) {
-                const raw = sheet.cells[key].raw;
+                const raw = sheet.cells[key] && sheet.cells[key].raw;
                 if (raw === undefined || raw === null || raw === '') continue;
                 const co = cellKeyToCoords(key);
                 if (co.r >= TOTAL_ROWS || co.c >= TOTAL_COLS) continue;
@@ -2618,7 +3638,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const posEl = xKid(anchor,'pos');
             const pt = el => el ? { c: +(xKid(el,'col')?.textContent || 0), r: +(xKid(el,'row')?.textContent || 0),
                 offX: +(xKid(el,'colOff')?.textContent || 0), offY: +(xKid(el,'rowOff')?.textContent || 0) } : null;
-            const from = pt(fromEl) || { c:0, r:0, offX:0, offY:0 };
+            const from = pt(fromEl) || (posEl
+                ? { c:0, r:0, offX:+posEl.getAttribute('x') || 0, offY:+posEl.getAttribute('y') || 0 }
+                : { c:0, r:0, offX:0, offY:0 });
             const to = pt(toEl);
             const ext = extEl ? { cx: +extEl.getAttribute('cx'), cy: +extEl.getAttribute('cy') } : null;
             const pic = xEls(anchor,'pic')[0];
@@ -2689,14 +3711,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const ERROR_STRINGS = ['#NULL!','#DIV/0!','#VALUE!','#REF!','#NAME?','#NUM!','#N/A','#GETTING_DATA'];
             for (let si = 0; si < sheetEls.length; si++) {
                 const sheetEl = sheetEls[si];
-                const name = sheetEl.getAttribute('name') || ('Sheet' + (si+1));
+                let name = sheetEl.getAttribute('name') || ('Sheet' + (si+1));
+                if (Object.prototype.hasOwnProperty.call(newSheets, name)) {
+                    let dn = 2;
+                    while (Object.prototype.hasOwnProperty.call(newSheets, name + ' (' + dn + ')')) dn++;
+                    name = name + ' (' + dn + ')';
+                }
                 const rel = wbRels[xRelId(sheetEl)];
                 if (!rel || !zip.file(rel.path)) continue;
                 const doc = parseXmlText(await zip.file(rel.path).async('string'));
                 const root = doc.documentElement;
                 const sheetRels = await readRels(zip, rel.path);
                 const sheet = { cells: nullObj(), merges: [], colWidths: {}, rowHeights: {}, hiddenCols: {}, hiddenRows: {},
-                    conditionalFormatting: [], dataValidations: [], images: [], charts: [], printSetup: {},
+                    conditionalFormatting: [], dataValidations: [], images: [], charts: [], tables: [], printSetup: {},
                     state: sheetEl.getAttribute('state') || 'visible' };
                 const sheetPr = xKid(root,'sheetPr');
                 if (sheetPr) {
@@ -2770,12 +3797,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             }
                             out.raw = '=' + formula;
                             hasValue = true;
-                            if (vEl) {
+                            if (vEl && vEl.textContent !== '') {
                                 out.cachedFor = out.raw;
                                 if (t === 'str') out.cachedVal = vEl.textContent;
                                 else if (t === 'b') out.cachedVal = vEl.textContent === '1';
                                 else if (t === 'e') out.cachedVal = vEl.textContent;
-                                else out.cachedVal = parseFloat(vEl.textContent);
+                                else {
+                                    const cv = parseFloat(vEl.textContent);
+                                    if (isFinite(cv)) out.cachedVal = cv;
+                                    else delete out.cachedFor;
+                                }
                             }
                         } else if (t === 's' && vEl) {
                             const ss = sharedStrings[+vEl.textContent] || { text: '' };
@@ -2844,7 +3875,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             color: parseOoxmlColor(xKid(db,'color')) };
                         const icon = xKid(rule,'iconSet');
                         if (icon) r.iconSet = { iconSet: icon.getAttribute('iconSet') || '3TrafficLights1',
-                            cfvo: xKids(icon,'cfvo').map(v => ({ type: v.getAttribute('type'), val: v.getAttribute('val') })) };
+                            reverse: boolAttr(icon.getAttribute('reverse'), false),
+                            showValue: boolAttr(icon.getAttribute('showValue'), true),
+                            cfvo: xKids(icon,'cfvo').map(v => ({ type: v.getAttribute('type'), val: v.getAttribute('val'),
+                                gte: boolAttr(v.getAttribute('gte'), true) })) };
                         rules.push(r);
                     }
                     sheet.conditionalFormatting.push({ sqref: cf.getAttribute('sqref'), rules });
@@ -2913,16 +3947,115 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             if (ch.part && zip.file(ch.part)) {
                                 const chartXml = await zip.file(ch.part).async('string');
                                 const parsed = parseChartXml(chartXml);
-                                sheet.charts.push({ ...ch, rawXml: chartXml, ...parsed });
+                                // Keep chart style/color/external-data parts so the
+                                // raw chart XML stays valid on re-export.
+                                const chartRelParts = [];
+                                try {
+                                    const cRels = await readRels(zip, ch.part);
+                                    for (const [rid, rel] of Object.entries(cRels)) {
+                                        if (!rel.path || !zip.file(rel.path)) continue;
+                                        if (/chartColorStyle|chartStyle/.test(rel.type))
+                                            chartRelParts.push({ id: rid, type: rel.type, target: rel.target,
+                                                part: rel.path, xml: await zip.file(rel.path).async('string') });
+                                        else if (/externalData/.test(rel.type))
+                                            chartRelParts.push({ id: rid, type: rel.type, target: rel.target,
+                                                part: rel.path, base64: await zip.file(rel.path).async('base64') });
+                                    }
+                                } catch (e) { /* chart rels optional */ }
+                                sheet.charts.push({ ...ch, rawXml: chartXml, chartRelParts, ...parsed });
                             }
                         }
                     }
+                }
+                // tables (ListObjects): xl/tables/tableN.xml via tableParts rels
+                for (const tp of xKids(xKid(root,'tableParts'),'tablePart')) {
+                    const tRel = sheetRels[xRelId(tp)];
+                    if (!tRel || !zip.file(tRel.path)) continue;
+                    try {
+                        const tDoc = parseXmlText(await zip.file(tRel.path).async('string'));
+                        const troot = tDoc.documentElement;
+                        const attrs = {};
+                        for (const a of troot.attributes) attrs[a.name] = a.value;
+                        const table = {
+                            id: attrs.id ? +attrs.id : null,
+                            name: attrs.name || attrs.displayName || 'Table',
+                            displayName: attrs.displayName || attrs.name || 'Table',
+                            ref: attrs.ref,
+                            headerRowCount: attrs.headerRowCount !== undefined ? +attrs.headerRowCount : 1,
+                            totalsRowCount: attrs.totalsRowCount !== undefined ? +attrs.totalsRowCount : 0,
+                            attrs, columns: [], styleInfo: null, autoFilter: null
+                        };
+                        const parseAf = afEl => {
+                            if (!afEl) return null;
+                            const af = { ref: afEl.getAttribute('ref'), filterColumns: [] };
+                            for (const fc of xKids(afEl,'filterColumn')) {
+                                const col = { colId: +fc.getAttribute('colId'),
+                                    hiddenButton: boolAttr(fc.getAttribute('hiddenButton'), false) };
+                                const filters = xKid(fc,'filters');
+                                if (filters) { col.blank = boolAttr(filters.getAttribute('blank'), false);
+                                    col.filters = xKids(filters,'filter').map(f => f.getAttribute('val')); }
+                                const custom = xKid(fc,'customFilters');
+                                if (custom) col.customFilters = xKids(custom,'customFilter')
+                                    .map(f => ({ operator: f.getAttribute('operator') || 'equal', val: f.getAttribute('val') }));
+                                const dyn = xKid(fc,'dynamicFilter');
+                                if (dyn) col.dynamicFilter = { type: dyn.getAttribute('type'),
+                                    val: dyn.getAttribute('val'), maxVal: dyn.getAttribute('maxVal') };
+                                const top = xKid(fc,'top10');
+                                if (top) col.top10 = { top: boolAttr(top.getAttribute('top'), true),
+                                    percent: boolAttr(top.getAttribute('percent'), false), val: +top.getAttribute('val') };
+                                af.filterColumns.push(col);
+                            }
+                            const ss = xKid(afEl,'sortState');
+                            if (ss) af.sortState = { ref: ss.getAttribute('ref'),
+                                conditions: xKids(ss,'sortCondition').map(cn => ({
+                                    ref: cn.getAttribute('ref'),
+                                    descending: boolAttr(cn.getAttribute('descending'), false) })) };
+                            return af;
+                        };
+                        table.autoFilter = parseAf(xKid(troot,'autoFilter'));
+                        const ssEl = xKid(troot,'sortState');
+                        if (ssEl && !table.autoFilter)
+                            table.sortState = { ref: ssEl.getAttribute('ref'),
+                                conditions: xKids(ssEl,'sortCondition').map(cn => ({
+                                    ref: cn.getAttribute('ref'),
+                                    descending: boolAttr(cn.getAttribute('descending'), false) })) };
+                        for (const tc of xKids(xKid(troot,'tableColumns'),'tableColumn')) {
+                            const col = { id: +tc.getAttribute('id') || table.columns.length + 1,
+                                name: tc.getAttribute('name') || ('Column' + (table.columns.length + 1)) };
+                            if (tc.getAttribute('uniqueName')) col.uniqueName = tc.getAttribute('uniqueName');
+                            if (tc.getAttribute('totalsRowFunction')) col.totalsRowFunction = tc.getAttribute('totalsRowFunction');
+                            if (tc.getAttribute('totalsRowLabel')) col.totalsRowLabel = tc.getAttribute('totalsRowLabel');
+                            const ccf = xKid(tc,'calculatedColumnFormula');
+                            if (ccf) col.calculatedColumnFormula = ccf.textContent;
+                            const trf = xKid(tc,'totalsRowFormula');
+                            if (trf) col.totalsRowFormula = trf.textContent;
+                            const dxfOf = attr => tc.getAttribute(attr) !== null
+                                ? styles.dxfs[+tc.getAttribute(attr)] : null;
+                            const hs = dxfOf('headerRowDxfId'), ds = dxfOf('dataDxfId'), ts2 = dxfOf('totalsRowDxfId');
+                            if (hs) col.headerStyle = hs;
+                            if (ds) col.dataStyle = ds;
+                            if (ts2) col.totalsStyle = ts2;
+                            table.columns.push(col);
+                        }
+                        const si = xKid(troot,'tableStyleInfo');
+                        if (si) {
+                            table.styleInfo = {
+                                name: si.getAttribute('name') || 'TableStyleMedium2',
+                                showFirstColumn: boolAttr(si.getAttribute('showFirstColumn'), false),
+                                showLastColumn: boolAttr(si.getAttribute('showLastColumn'), false),
+                                showRowStripes: boolAttr(si.getAttribute('showRowStripes'), true),
+                                showColumnStripes: boolAttr(si.getAttribute('showColumnStripes'), false)
+                            };
+                        }
+                        if (table.ref) sheet.tables.push(table);
+                    } catch (e) { /* table part optional */ }
                 }
                 newSheets[name] = sheet;
             }
             if (!Object.keys(newSheets).length) throw new Error('empty workbook');
             saveUndoState();
             sheets = normalizeWorkbook(newSheets);
+            selectedChart = null; closeDvDropdown();
             workbookMeta = { definedNames, date1904, calcMode: calcPr ? calcPr.getAttribute('calcMode') : null };
             const names = Object.keys(sheets);
             currentSheetName = names[Math.min(activeTab, names.length - 1)];
@@ -2940,16 +4073,75 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function parseChartXml(xml) {
             try {
                 const doc = parseXmlText(xml);
-                const typeTag = ['barChart','lineChart','pieChart','scatterChart','areaChart','doughnutChart','radarChart']
+                const typeTag = ['barChart','bar3DChart','lineChart','line3DChart','pieChart','pie3DChart',
+                    'scatterChart','areaChart','area3DChart','doughnutChart','radarChart']
                     .find(t => xEls(doc,t).length);
-                const type = typeTag ? typeTag.replace('Chart','') : 'bar';
+                const type = typeTag ? typeTag.replace(/3DChart|Chart/,'') : 'bar';
+                const chartEl = typeTag ? xEls(doc,typeTag)[0] : null;
+                const valOf = (parent, tag) => {
+                    const el = parent && xKid(parent, tag);
+                    return el ? el.getAttribute('val') : null;
+                };
+                const cacheVals = el => {
+                    if (!el) return [];
+                    const cache = xEls(el,'numCache')[0] || xEls(el,'strCache')[0];
+                    return cache ? xKids(cache,'v').map(v => v.textContent) : [];
+                };
+                const refOf = el => {
+                    if (!el) return null;
+                    const f = xEls(el,'f')[0];
+                    return f ? f.textContent : null;
+                };
                 const titleEl = xEls(doc,'title')[0];
-                const title = titleEl ? xEls(titleEl,'t').map(t => t.textContent).join('') : '';
+                let title = '', titleRef = null;
+                if (titleEl) {
+                    title = xEls(titleEl,'t').map(t => t.textContent).join('');
+                    const tx = xKid(titleEl,'tx');
+                    if (tx && xKid(tx,'strRef')) {
+                        titleRef = refOf(xKid(tx,'strRef'));
+                        if (!title) title = cacheVals(xKid(tx,'strRef')).join('');
+                    }
+                }
+                const legendEl = xEls(doc,'legend')[0];
+                const axisTitle = tag => {
+                    const ax = xEls(doc,tag)[0];
+                    const t = ax && xKid(ax,'title');
+                    return t ? xEls(t,'t').map(x => x.textContent).join('') : '';
+                };
                 const series = xEls(doc,'ser').map(ser => {
-                    const f = tag => { const el = xEls(ser,tag)[0]; const fe = el && xEls(el,'f')[0]; return fe ? fe.textContent : null; };
-                    return { nameRef: f('tx'), catRef: f('cat'), valRef: f('val') || f('yVal') };
+                    const txEl = xKid(ser,'tx');
+                    const catEl = xKid(ser,'cat');
+                    const valEl = xKid(ser,'val') || xKid(ser,'yVal');
+                    const xEl = xKid(ser,'xVal');
+                    const spPr = xKid(ser,'spPr');
+                    const srgb = spPr && xEls(spPr,'srgbClr')[0];
+                    const out = {
+                        nameRef: txEl ? refOf(txEl) : null,
+                        name: txEl ? (cacheVals(txEl).join('') ||
+                            (xKid(txEl,'v') ? xKid(txEl,'v').textContent : '')) : '',
+                        catRef: catEl ? refOf(catEl) : null,
+                        cachedCats: cacheVals(catEl),
+                        valRef: valEl ? refOf(valEl) : null,
+                        cachedVals: cacheVals(valEl).map(v => parseFloat(v)),
+                        xRef: xEl ? refOf(xEl) : null,
+                        cachedXVals: cacheVals(xEl).map(v => parseFloat(v)),
+                        color: srgb ? '#' + srgb.getAttribute('val').toUpperCase() : null,
+                        smooth: boolAttr(valOf(ser,'smooth'), false)
+                    };
+                    if (!out.cachedCats.length) delete out.cachedCats;
+                    if (!out.cachedVals.length) delete out.cachedVals;
+                    if (!out.cachedXVals.length) delete out.cachedXVals;
+                    return out;
                 });
-                return { chartType: type, title, series };
+                return { chartType: type, title, titleRef, series,
+                    barDir: valOf(chartEl,'barDir') || 'col',
+                    grouping: valOf(chartEl,'grouping') || 'clustered',
+                    varyColors: boolAttr(valOf(chartEl,'varyColors'), true),
+                    holeSize: +(valOf(chartEl,'holeSize') || 50),
+                    firstSliceAng: +(valOf(chartEl,'firstSliceAng') || 0),
+                    legendPos: legendEl ? (valOf(legendEl,'legendPos') || 'r') : 'none',
+                    catAxisTitle: axisTitle('catAx'),
+                    valAxisTitle: axisTitle('valAx') };
             } catch (e) { return { chartType: 'bar', title: '', series: [] }; }
         }
         // --- XLSX EXPORT ---
@@ -2998,23 +4190,92 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             if (cell.numFormat === 'Date') return 'yyyy-mm-dd';
             return null;
         }
-        function buildChartXml(chart) {
-            if (chart.rawXml) return chart.rawXml;
-            const type = chart.chartType || 'bar';
+        // Rewrite the sheet prefix of a reference when the exported sheet
+        // name differs (31-char truncation / invalid characters).
+        function rewriteRefSheet(ref, nameMap) {
+            if (!ref || !nameMap) return ref;
+            const m = String(ref).match(/^(?:'((?:[^']|'')+)'|([^'!]+))!(.+)$/);
+            if (!m) return ref;
+            const old = m[1] !== undefined ? m[1].replace(/''/g, "'") : m[2];
+            const neu = nameMap[old];
+            if (!neu || neu === old) return ref;
+            return quoteSheetRef(neu, m[3]);
+        }
+        function buildChartXml(chart, sheetName, nameMap) {
+            if (chart.rawXml) {
+                let xml = chart.rawXml;
+                if (nameMap) for (const [old, neu] of Object.entries(nameMap)) {
+                    if (old === neu) continue;
+                    const newRef = quoteSheetRef(neu, '').slice(0, -1) + '!';
+                    xml = xml.split("'" + old.replace(/'/g, "''") + "'!").join(newRef)
+                             .split(old + '!').join(newRef);
+                }
+                return xml;
+            }
+            const type = ['bar','line','area','pie','doughnut','scatter','radar'].includes(chart.chartType)
+                ? chart.chartType : 'bar';
             const tag = type + 'Chart';
-            const serXml = (chart.series || []).map((s, i) => {
+            const numCache = vals => vals && vals.length
+                ? `<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${vals.length}"/>` +
+                  vals.map((v, i) => v === null || v === undefined || isNaN(v) ? ''
+                      : `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join('') + '</c:numCache>' : '';
+            const strCache = vals => vals && vals.length
+                ? `<c:strCache><c:ptCount val="${vals.length}"/>` +
+                  vals.map((v, i) => `<c:pt idx="${i}"><c:v>${xmlEsc(v ?? '')}</c:v></c:pt>`).join('') +
+                  '</c:strCache>' : '';
+            const data = chartSeriesData(chart, sheetName || currentSheetName);
+            const serXml = (chart.series || []).map((sr, i) => {
+                const d = data[i] || { vals: [], cats: [], xvals: [] };
                 let x = `<c:ser><c:idx val="${i}"/><c:order val="${i}"/>`;
-                if (s.nameRef) x += `<c:tx><c:strRef><c:f>${xmlEsc(s.nameRef)}</c:f></c:strRef></c:tx>`;
-                if (s.catRef) x += `<c:cat><c:strRef><c:f>${xmlEsc(s.catRef)}</c:f></c:strRef></c:cat>`;
-                if (s.valRef) x += `<c:val><c:numRef><c:f>${xmlEsc(s.valRef)}</c:f></c:numRef></c:val>`;
+                if (sr.nameRef) x += `<c:tx><c:strRef><c:f>${xmlEsc(rewriteRefSheet(sr.nameRef, nameMap))}</c:f>${strCache([d.name])}</c:strRef></c:tx>`;
+                else if (sr.name || d.name) x += `<c:tx><c:v>${xmlEsc(sr.name || d.name)}</c:v></c:tx>`;
+                if (sr.color) {
+                    const hex = String(sr.color).replace('#', '').slice(-6).toUpperCase();
+                    x += `<c:spPr><a:solidFill><a:srgbClr val="${hex}"/></a:solidFill>` +
+                         `<a:ln><a:solidFill><a:srgbClr val="${hex}"/></a:solidFill></a:ln></c:spPr>`;
+                }
+                if (type === 'scatter') {
+                    if (sr.xRef) x += `<c:xVal><c:numRef><c:f>${xmlEsc(rewriteRefSheet(sr.xRef, nameMap))}</c:f>${numCache(d.xvals)}</c:numRef></c:xVal>`;
+                    if (sr.valRef) x += `<c:yVal><c:numRef><c:f>${xmlEsc(rewriteRefSheet(sr.valRef, nameMap))}</c:f>${numCache(d.vals)}</c:numRef></c:yVal>`;
+                } else {
+                    if (sr.catRef) x += `<c:cat><c:strRef><c:f>${xmlEsc(rewriteRefSheet(sr.catRef, nameMap))}</c:f>${strCache(d.cats)}</c:strRef></c:cat>`;
+                    if (sr.valRef) x += `<c:val><c:numRef><c:f>${xmlEsc(rewriteRefSheet(sr.valRef, nameMap))}</c:f>${numCache(d.vals)}</c:numRef></c:val>`;
+                }
+                if (sr.smooth) x += '<c:smooth val="1"/>';
                 return x + '</c:ser>';
             }).join('');
-            const title = chart.title ? `<c:title><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:rPr lang="en-US"/><a:t>${xmlEsc(chart.title)}</a:t></a:r></a:p></c:rich><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>` : '<c:autoTitleDeleted val="1"/>';
-            const grouping = type === 'bar' ? '<c:barDir val="col"/><c:grouping val="clustered"/>' : '';
-            const axes = (type === 'pie' || type === 'doughnut') ? '' :
-                '<c:catAx><c:axId val="100"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:crossAx val="200"/></c:catAx>' +
-                '<c:valAx><c:axId val="200"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:crossAx val="100"/></c:valAx>';
-            return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:chart>${title}<c:plotArea><c:layout/><c:${tag}>${grouping}${serXml}</c:${tag}>${axes}</c:plotArea></c:chart></c:chartSpace>`;
+            const richTitle = text => `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/>` +
+                `<a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:rPr lang="en-US"/><a:t>${xmlEsc(text)}</a:t></a:r></a:p>` +
+                `</c:rich></c:tx><c:overlay val="0"/></c:title>`;
+            let titleXml;
+            if (chart.titleRef) titleXml = `<c:title><c:tx><c:strRef><c:f>${xmlEsc(rewriteRefSheet(chart.titleRef, nameMap))}</c:f></c:strRef></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>`;
+            else if (chart.title) titleXml = richTitle(chart.title) + '<c:autoTitleDeleted val="0"/>';
+            else titleXml = '<c:autoTitleDeleted val="1"/>';
+            let grouping = '';
+            if (type === 'bar') grouping = `<c:barDir val="${chart.barDir === 'bar' ? 'bar' : 'col'}"/>` +
+                `<c:grouping val="${xmlAttr(chart.grouping || 'clustered')}"/>` +
+                `<c:varyColors val="${chart.varyColors === false ? 0 : 1}"/>`;
+            else if (type === 'line' || type === 'area')
+                grouping = `<c:grouping val="${xmlAttr(chart.grouping === 'stacked' || chart.grouping === 'percentStacked' ? chart.grouping : 'standard')}"/>`;
+            else if (type === 'pie') grouping = `<c:varyColors val="1"/><c:firstSliceAng val="${chart.firstSliceAng || 0}"/>`;
+            else if (type === 'doughnut') grouping = `<c:varyColors val="1"/><c:holeSize val="${chart.holeSize || 50}"/><c:firstSliceAng val="${chart.firstSliceAng || 0}"/>`;
+            else if (type === 'scatter') grouping = '<c:scatterStyle val="lineMarker"/>';
+            else if (type === 'radar') grouping = '<c:radarStyle val="marker"/>';
+            const axisTitleXml = text => text ? richTitle(text) : '';
+            let axes = '';
+            if (type === 'scatter') {
+                axes = `<c:valAx><c:axId val="100"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/>${axisTitleXml(chart.catAxisTitle)}<c:axPos val="b"/><c:crossAx val="200"/></c:valAx>` +
+                       `<c:valAx><c:axId val="200"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/>${axisTitleXml(chart.valAxisTitle)}<c:axPos val="l"/><c:crossAx val="100"/></c:valAx>`;
+            } else if (type !== 'pie' && type !== 'doughnut') {
+                const horiz = type === 'bar' && chart.barDir === 'bar';
+                axes = `<c:catAx><c:axId val="100"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/>${axisTitleXml(chart.catAxisTitle)}<c:axPos val="${horiz ? 'l' : 'b'}"/><c:crossAx val="200"/></c:catAx>` +
+                       `<c:valAx><c:axId val="200"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/>${axisTitleXml(chart.valAxisTitle)}<c:axPos val="${horiz ? 'b' : 'l'}"/><c:crossAx val="100"/></c:valAx>`;
+            }
+            const showLegend = chart.legendPos !== 'none' &&
+                (chart.legendPos || (chart.series || []).length > 1 || type === 'pie' || type === 'doughnut');
+            const legend = showLegend
+                ? `<c:legend><c:legendPos val="${xmlAttr(chart.legendPos || 'b')}"/><c:overlay val="0"/></c:legend>` : '';
+            return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:chart>${titleXml}<c:plotArea><c:layout/><c:${tag}>${grouping}${serXml}</c:${tag}>${axes}</c:plotArea>${legend}</c:chart></c:chartSpace>`;
         }
         async function exportXlsxOoxml(baseTitle) {
             recalculateAllFormulas();
@@ -3064,8 +4325,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 return reg(xfs, xfMap, xf);
             }
             styleIndex({});
+            // OOXML expects fills[0]=none and fills[1]=gray125.
+            reg(fills, fillMap, '<fill><patternFill patternType="gray125"/></fill>');
             // dxfs for conditional formatting
             const dxfList = [];
+            const dxfFmtMap = new Map();
             function dxfIndex(style) {
                 if (!style) return null;
                 let s = '<dxf>';
@@ -3074,7 +4338,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 if (style.bg || style.fillPattern) s += fillXml(style);
                 if (style.borders) s += borderXml(style.borders);
                 const fmt = effectiveNumFmt(style);
-                if (fmt) s += `<numFmt numFmtId="${builtinByFormat[fmt] || 164}" formatCode="${xmlAttr(fmt)}"/>`;
+                if (fmt) {
+                    if (!dxfFmtMap.has(fmt)) dxfFmtMap.set(fmt, 164 + dxfFmtMap.size);
+                    s += `<numFmt numFmtId="${builtinByFormat[fmt] || dxfFmtMap.get(fmt)}" formatCode="${xmlAttr(fmt)}"/>`;
+                }
                 s += '</dxf>';
                 let idx = dxfList.indexOf(s);
                 if (idx < 0) { dxfList.push(s); idx = dxfList.length - 1; }
@@ -3082,6 +4349,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
             // shared strings
             const sharedStrings = [], ssMap = new Map();
+            let sharedStringRefs = 0;
             function sharedStringIndex(cell) {
                 let xml;
                 if (cell.richText && cell.richText.length && cell.richText.map(r => r.text).join('') === String(cell.raw)) {
@@ -3099,10 +4367,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 } else {
                     xml = `<si><t xml:space="preserve">${xmlEsc(cell.raw)}</t></si>`;
                 }
+                sharedStringRefs++;
                 if (!ssMap.has(xml)) { ssMap.set(xml, sharedStrings.length); sharedStrings.push(xml); }
                 return ssMap.get(xml);
             }
-            const mediaParts = [], chartParts = [], drawingParts = [], commentParts = [];
+            const mediaParts = [], chartParts = [], drawingParts = [], commentParts = [], tableParts = [];
+            const exportNameMap = {};
+            origNames.forEach((n, i) => { exportNameMap[n] = sheetNames[i]; });
+            const usedTableNames = new Set();
+            let tableCounter = 0;
             const sheetXmls = [], sheetRelsList = [];
             let mediaCounter = 0, chartCounter = 0;
             origNames.forEach((origName, sheetIdx) => {
@@ -3131,7 +4404,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         let val = getCellValue(k, new Set(), origName);
                         if (isErrorValue(val) && cell.cachedFor === cell.raw && cell.cachedVal !== undefined) val = cell.cachedVal;
                         const fAttrs = cell.arrayFormula ? ` t="array" ref="${xmlAttr(cell.arrayFormula)}"` : '';
-                        inner += `<f${fAttrs}>${xmlEsc(cell.raw.slice(1))}</f>`;
+                        let formulaOut = cell.raw.slice(1);
+                        for (const [old, neu] of Object.entries(exportNameMap)) {
+                            if (old === neu) continue;
+                            const newRef = quoteSheetRef(neu, '').slice(0, -1) + '!';
+                            formulaOut = formulaOut.split("'" + old.replace(/'/g, "''") + "'!").join(newRef)
+                                                   .split(old + '!').join(newRef);
+                        }
+                        inner += `<f${fAttrs}>${xmlEsc(formulaOut)}</f>`;
                         if (typeof val === 'number' && isFinite(val)) inner += `<v>${val}</v>`;
                         else if (typeof val === 'boolean') { attrs += ' t="b"'; inner += `<v>${val ? 1 : 0}</v>`; }
                         else if (isErrorValue(val)) { attrs += ' t="e"'; inner += `<v>${xmlEsc(val)}</v>`; }
@@ -3161,6 +4441,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 const bounds = sheetBounds(sheet);
                 let maxR = bounds.maxR, maxC = bounds.maxC;
                 for (const m of sheet.merges || []) { maxR = Math.max(maxR, m.maxR); maxC = Math.max(maxC, m.maxC); }
+                for (const t of sheet.tables || []) {
+                    const trg = parseRangeRef(t.ref);
+                    if (trg) { maxR = Math.max(maxR, trg.maxR); maxC = Math.max(maxC, trg.maxC); }
+                }
                 // sheet xml assembly
                 let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
                     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
@@ -3213,7 +4497,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         : 'sheet="1" objects="1" scenarios="1"';
                     x += `<sheetProtection ${attrs}/>`;
                 }
-                if (sheet.autoFilter && sheet.autoFilter.ref) {
+                if (sheet.autoFilter && sheet.autoFilter.ref &&
+                    !(sheet.tables || []).some(t => t.autoFilter && t.autoFilter.ref === sheet.autoFilter.ref)) {
                     x += `<autoFilter ref="${xmlAttr(sheet.autoFilter.ref)}">`;
                     for (const fc of sheet.autoFilter.filterColumns || []) {
                         x += `<filterColumn colId="${fc.colId}"${fc.hiddenButton ? ' hiddenButton="1"' : ''}>`;
@@ -3248,8 +4533,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         if (rule.dataBar) x += '<dataBar>' +
                             rule.dataBar.cfvo.map(v => `<cfvo type="${xmlAttr(v.type)}"${v.val !== null && v.val !== undefined ? ` val="${xmlAttr(v.val)}"` : ''}/>`).join('') +
                             `<color rgb="FF${String(rule.dataBar.color || '#638EC6').replace('#','').slice(-6).toUpperCase()}"/></dataBar>`;
-                        if (rule.iconSet) x += `<iconSet iconSet="${xmlAttr(rule.iconSet.iconSet)}">` +
-                            rule.iconSet.cfvo.map(v => `<cfvo type="${xmlAttr(v.type)}"${v.val !== null && v.val !== undefined ? ` val="${xmlAttr(v.val)}"` : ''}/>`).join('') + '</iconSet>';
+                        if (rule.iconSet) x += `<iconSet iconSet="${xmlAttr(
+                            ['3Arrows','3ArrowsGray','3Flags','3Signs','3Symbols','3Symbols2','3TrafficLights1',
+                             '3TrafficLights2','4Arrows','4ArrowsGray','4Rating','4RedToBlack','4TrafficLights',
+                             '5Arrows','5ArrowsGray','5Quarters','5Rating'].includes(rule.iconSet.iconSet)
+                            ? rule.iconSet.iconSet : '3TrafficLights1')}"` +
+                            (rule.iconSet.reverse ? ' reverse="1"' : '') +
+                            (rule.iconSet.showValue === false ? ' showValue="0"' : '') + '>' +
+                            rule.iconSet.cfvo.map(v => `<cfvo type="${xmlAttr(v.type)}"${v.val !== null && v.val !== undefined ? ` val="${xmlAttr(v.val)}"` : ''}${v.gte === false ? ' gte="0"' : ''}/>`).join('') + '</iconSet>';
                         x += '</cfRule>';
                     }
                     x += '</conditionalFormatting>';
@@ -3259,29 +4550,36 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     for (const dv of sheet.dataValidations) {
                         x += `<dataValidation type="${xmlAttr(dv.type)}"${dv.operator ? ` operator="${xmlAttr(dv.operator)}"` : ''}` +
                             ` allowBlank="${dv.allowBlank ? 1 : 0}" showDropDown="${dv.showDropDown ? 1 : 0}"` +
-                            ` showInputMessage="${dv.showInputMessage ? 1 : 0}" showErrorMessage="${dv.showErrorMessage ? 1 : 0}"` +
+                            ` showInputMessage="${dv.showInputMessage ? 1 : 0}" showErrorMessage="${dv.showErrorMessage === false ? 0 : 1}"` +
                             ` errorStyle="${xmlAttr(dv.errorStyle || 'stop')}"` +
                             (dv.errorTitle ? ` errorTitle="${xmlAttr(dv.errorTitle)}"` : '') +
                             (dv.error ? ` error="${xmlAttr(dv.error)}"` : '') +
                             (dv.promptTitle ? ` promptTitle="${xmlAttr(dv.promptTitle)}"` : '') +
                             (dv.prompt ? ` prompt="${xmlAttr(dv.prompt)}"` : '') +
                             ` sqref="${xmlAttr(dv.sqref)}">` +
-                            (dv.formula1 !== null && dv.formula1 !== undefined ? `<formula1>${xmlEsc(dv.formula1)}</formula1>` : '') +
-                            (dv.formula2 !== null && dv.formula2 !== undefined ? `<formula2>${xmlEsc(dv.formula2)}</formula2>` : '') +
+                            (dv.formula1 !== null && dv.formula1 !== undefined ? `<formula1>${xmlEsc(rewriteRefSheet(dv.formula1, exportNameMap))}</formula1>` : '') +
+                            (dv.formula2 !== null && dv.formula2 !== undefined ? `<formula2>${xmlEsc(rewriteRefSheet(dv.formula2, exportNameMap))}</formula2>` : '') +
                             '</dataValidation>';
                     }
                     x += '</dataValidations>';
                 }
                 if (hyperlinks.length) x += '<hyperlinks>' + hyperlinks.join('') + '</hyperlinks>';
                 // print settings
+                const printOptAttrs = Object.entries(ps)
+                    .filter(([k]) => k.startsWith('print_'))
+                    .map(([k, v]) => ` ${k.slice(6)}="${xmlAttr(v)}"`).join('');
+                if (printOptAttrs) x += `<printOptions${printOptAttrs}/>`;
                 const orientation = ps.orientation || pageSetup.orientation || 'portrait';
                 const mg = ps.margins || { left:0.7, right:0.7, top:0.75, bottom:0.75, header:0.3, footer:0.3 };
                 x += `<pageMargins left="${mg.left}" right="${mg.right}" top="${mg.top}" bottom="${mg.bottom}" header="${mg.header}" footer="${mg.footer}"/>`;
-                x += `<pageSetup paperSize="${ps.paperSize || 9}" orientation="${xmlAttr(orientation)}"` +
-                    (ps.scale ? ` scale="${ps.scale}"` : '') +
-                    (ps.fitToWidth ? ` fitToWidth="${ps.fitToWidth}"` : '') +
-                    (ps.fitToHeight ? ` fitToHeight="${ps.fitToHeight}"` : '') +
-                    (ps.pageOrder ? ` pageOrder="${xmlAttr(ps.pageOrder)}"` : '') + '/>';
+                const psAttrs = { paperSize: ps.paperSize || 9, orientation };
+                for (const [k, v] of Object.entries(ps)) {
+                    if (['margins','headerFooter','fitToPage','rowBreaks','colBreaks','orientation','paperSize'].includes(k)) continue;
+                    if (k.startsWith('print_') || v === undefined || v === null || typeof v === 'object') continue;
+                    psAttrs[k] = v;
+                }
+                x += '<pageSetup' + Object.entries(psAttrs)
+                    .map(([k, v]) => ` ${k}="${xmlAttr(v)}"`).join('') + '/>';
 
                 if (ps.headerFooter && Object.keys(ps.headerFooter).length) {
                     x += '<headerFooter>' + Object.entries(ps.headerFooter).map(([k,v]) => `<${k}>${xmlEsc(v)}</${k}>`).join('') + '</headerFooter>';
@@ -3322,7 +4620,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 });
                 (sheet.charts || []).forEach((chart, i) => {
                     const part = `xl/charts/chart${++chartCounter}.xml`;
-                    chartParts.push({ part, xml: buildChartXml(chart) });
+                    chartParts.push({ part, xml: buildChartXml(chart, origName, exportNameMap),
+                        relParts: chart.rawXml ? (chart.chartRelParts || []) : [] });
                     const rid = 'rId' + (++dRelCounter);
                     drawingRels.push({ id: rid, type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart',
                         target: '../charts/' + part.split('/').pop() });
@@ -3351,6 +4650,92 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     const vmlRid = addRel('http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing', '../drawings/vmlDrawing' + (sheetIdx+1) + '.vml');
                     x += `<legacyDrawing r:id="${vmlRid}"/>`;
                 }
+                // tables (ListObjects)
+                if (sheet.tables && sheet.tables.length) {
+                    const tpRels = [];
+                    for (const table of sheet.tables) {
+                        if (!table.ref) continue;
+                        let displayName = String(table.displayName || table.name || 'Table')
+                            .replace(/[^A-Za-z0-9_.\\]/g, '_');
+                        if (!/^[A-Za-z_\\]/.test(displayName)) displayName = 'T_' + displayName;
+                        let baseName = displayName, suffix = 2;
+                        while (usedTableNames.has(displayName.toLowerCase()))
+                            displayName = baseName + '_' + (suffix++);
+                        usedTableNames.add(displayName.toLowerCase());
+                        const part = `xl/tables/table${++tableCounter}.xml`;
+                        const rg = parseRangeRef(table.ref);
+                        const colCount = rg ? rg.maxC - rg.minC + 1 : (table.columns || []).length;
+                        const cols = [];
+                        for (let i = 0; i < colCount; i++)
+                            cols.push((table.columns || [])[i] || { id: i + 1, name: 'Column' + (i + 1) });
+                        const afXml = af => {
+                            if (!af || !af.ref) return '';
+                            let ax = `<autoFilter ref="${xmlAttr(af.ref)}">`;
+                            for (const fc of af.filterColumns || []) {
+                                ax += `<filterColumn colId="${fc.colId}"${fc.hiddenButton ? ' hiddenButton="1"' : ''}>`;
+                                if (fc.filters) ax += `<filters${fc.blank ? ' blank="1"' : ''}>` +
+                                    fc.filters.map(v => `<filter val="${xmlAttr(v)}"/>`).join('') + '</filters>';
+                                if (fc.customFilters) ax += '<customFilters>' + fc.customFilters.map(f =>
+                                    `<customFilter operator="${xmlAttr(f.operator)}" val="${xmlAttr(f.val)}"/>`).join('') + '</customFilters>';
+                                if (fc.dynamicFilter) ax += `<dynamicFilter type="${xmlAttr(fc.dynamicFilter.type)}"` +
+                                    `${fc.dynamicFilter.val ? ` val="${xmlAttr(fc.dynamicFilter.val)}"` : ''}` +
+                                    `${fc.dynamicFilter.maxVal ? ` maxVal="${xmlAttr(fc.dynamicFilter.maxVal)}"` : ''}/>`;
+                                if (fc.top10) ax += `<top10 top="${fc.top10.top ? 1 : 0}" percent="${fc.top10.percent ? 1 : 0}" val="${fc.top10.val}"/>`;
+                                ax += '</filterColumn>';
+                            }
+                            if (af.sortState) ax += `<sortState ref="${xmlAttr(af.sortState.ref)}">` +
+                                (af.sortState.conditions || []).map(cn =>
+                                    `<sortCondition ref="${xmlAttr(cn.ref)}"${cn.descending ? ' descending="1"' : ''}/>`).join('') + '</sortState>';
+                            return ax + '</autoFilter>';
+                        };
+                        const extraAttrs = Object.entries(table.attrs || {})
+                            .filter(([k]) => !['id','name','displayName','ref','headerRowCount','totalsRowCount'].includes(k) && !k.startsWith('xmlns'))
+                            .map(([k, v]) => ` ${k}="${xmlAttr(v)}"`).join('');
+                        let tx = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+                            `<table xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"` +
+                            ` id="${tableCounter}" name="${xmlAttr(displayName)}" displayName="${xmlAttr(displayName)}"` +
+                            ` ref="${xmlAttr(table.ref)}"` +
+                            ((table.headerRowCount === undefined ? 1 : table.headerRowCount) !== 1
+                                ? ` headerRowCount="${table.headerRowCount}"` : '') +
+                            (table.totalsRowCount ? ` totalsRowCount="${table.totalsRowCount}"` : '') +
+                            extraAttrs + '>';
+                        tx += afXml(table.autoFilter);
+                        if (table.sortState && !table.autoFilter)
+                            tx += `<sortState ref="${xmlAttr(table.sortState.ref)}">` +
+                                (table.sortState.conditions || []).map(cn =>
+                                    `<sortCondition ref="${xmlAttr(cn.ref)}"${cn.descending ? ' descending="1"' : ''}/>`).join('') + '</sortState>';
+                        tx += `<tableColumns count="${cols.length}">`;
+                        cols.forEach((col, i) => {
+                            const hDxf = col.headerStyle ? dxfIndex(col.headerStyle) : null;
+                            const dDxf = col.dataStyle ? dxfIndex(col.dataStyle) : null;
+                            const tDxf = col.totalsStyle ? dxfIndex(col.totalsStyle) : null;
+                            tx += `<tableColumn id="${col.id || i + 1}" name="${xmlAttr(col.name || ('Column' + (i + 1)))}"` +
+                                (col.uniqueName ? ` uniqueName="${xmlAttr(col.uniqueName)}"` : '') +
+                                (col.totalsRowFunction ? ` totalsRowFunction="${xmlAttr(col.totalsRowFunction)}"` : '') +
+                                (col.totalsRowLabel ? ` totalsRowLabel="${xmlAttr(col.totalsRowLabel)}"` : '') +
+                                (hDxf !== null ? ` headerRowDxfId="${hDxf}"` : '') +
+                                (dDxf !== null ? ` dataDxfId="${dDxf}"` : '') +
+                                (tDxf !== null ? ` totalsRowDxfId="${tDxf}"` : '') + '>';
+                            if (col.calculatedColumnFormula)
+                                tx += `<calculatedColumnFormula>${xmlEsc(col.calculatedColumnFormula)}</calculatedColumnFormula>`;
+                            if (col.totalsRowFormula)
+                                tx += `<totalsRowFormula>${xmlEsc(col.totalsRowFormula)}</totalsRowFormula>`;
+                            tx += '</tableColumn>';
+                        });
+                        tx += '</tableColumns>';
+                        const si = table.styleInfo;
+                        if (si) tx += `<tableStyleInfo name="${xmlAttr(si.name || 'TableStyleMedium2')}"` +
+                            ` showFirstColumn="${si.showFirstColumn ? 1 : 0}" showLastColumn="${si.showLastColumn ? 1 : 0}"` +
+                            ` showRowStripes="${si.showRowStripes === false ? 0 : 1}" showColumnStripes="${si.showColumnStripes ? 1 : 0}"/>`;
+                        tx += '</table>';
+                        tableParts.push({ part, xml: tx });
+                        tpRels.push(addRel('http://schemas.openxmlformats.org/officeDocument/2006/relationships/table',
+                                           '../tables/' + part.split('/').pop()));
+                    }
+                    if (tpRels.length)
+                        x += `<tableParts count="${tpRels.length}">` +
+                             tpRels.map(id => `<tablePart r:id="${id}"/>`).join('') + '</tableParts>';
+                }
                 x += '</worksheet>';
                 sheetXmls.push(x);
                 sheetRelsList.push(rels);
@@ -3373,13 +4758,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             wbXml += `<bookViews><workbookView activeTab="${activeIdx}"/></bookViews><sheets>`;
             sheetNames.forEach((n, i) => {
                 const state = sheets[origNames[i]].state;
-                wbXml += `<sheet name="${xmlAttr(n)}" sheetId="${i+1}"${state && state !== 'visible' ? ` state="${xmlAttr(state)}"` : ''} r:id="rId${i+1}"/>`;
+                wbXml += `<sheet name="${xmlAttr(n)}" sheetId="${i+1}"${['hidden','veryHidden'].includes(state) ? ` state="${state}"` : ''} r:id="rId${i+1}"/>`;
             });
             wbXml += '</sheets>';
             const dns = (workbookMeta.definedNames || []).filter(dn => dn.name && dn.formula);
             if (dns.length) {
                 wbXml += '<definedNames>' + dns.map(dn =>
-                    `<definedName name="${xmlAttr(dn.name)}"${dn.localSheetId !== null && dn.localSheetId !== undefined ? ` localSheetId="${dn.localSheetId}"` : ''}${dn.hidden ? ' hidden="1"' : ''}>${xmlEsc(dn.formula)}</definedName>`).join('') + '</definedNames>';
+                    `<definedName name="${xmlAttr(dn.name)}"${dn.localSheetId !== null && dn.localSheetId !== undefined ? ` localSheetId="${dn.localSheetId}"` : ''}${dn.hidden ? ' hidden="1"' : ''}>${xmlEsc(rewriteRefSheet(dn.formula, exportNameMap))}</definedName>`).join('') + '</definedNames>';
             }
             wbXml += `<calcPr calcId="191029"${workbookMeta.calcMode ? ` calcMode="${xmlAttr(workbookMeta.calcMode)}"` : ''}/></workbook>`;
             const wbRels = sheetNames.map((n, i) =>
@@ -3407,6 +4792,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 drawingParts.map(d => `<Override PartName="/${d.part}" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('') +
                 chartParts.map(c => `<Override PartName="/${c.part}" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`).join('') +
                 commentParts.filter(c => c.part.includes('comments')).map(c => `<Override PartName="/${c.part}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/>`).join('') +
+                tableParts.map(t => `<Override PartName="/${t.part}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>`).join('') +
+                chartParts.flatMap(c => c.relParts || []).map(rp =>
+                    `<Override PartName="/${rp.part}" ContentType="${/chartColorStyle/.test(rp.type)
+                        ? 'application/vnd.ms-office.chartcolorstyle+xml'
+                        : /chartStyle/.test(rp.type) ? 'application/vnd.ms-office.chartstyle+xml'
+                        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}"/>`).join('') +
                 '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
                 '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>' +
                 '</Types>';
@@ -3421,7 +4812,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             zip.file('xl/workbook.xml', wbXml);
             zip.file('xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${wbRels}</Relationships>`);
             zip.file('xl/styles.xml', stylesXml);
-            zip.file('xl/sharedStrings.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${sharedStrings.length}" uniqueCount="${sharedStrings.length}">${sharedStrings.join('')}</sst>`);
+            zip.file('xl/sharedStrings.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${sharedStringRefs}" uniqueCount="${sharedStrings.length}">${sharedStrings.join('')}</sst>`);
             zip.file('xl/theme/theme1.xml', themeXml);
             sheetXmls.forEach((xml, i) => {
                 zip.file(`xl/worksheets/sheet${i+1}.xml`, xml);
@@ -3440,7 +4831,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
             }
             for (const m of mediaParts) zip.file(m.part, m.base64, { base64: true });
-            for (const c of chartParts) zip.file(c.part, c.xml);
+            for (const c of chartParts) {
+                zip.file(c.part, c.xml);
+                if (c.relParts && c.relParts.length) {
+                    const cname = c.part.split('/').pop();
+                    zip.file('xl/charts/_rels/' + cname + '.rels',
+                        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+                        c.relParts.map(rp => `<Relationship Id="${xmlAttr(rp.id)}" Type="${xmlAttr(rp.type)}" Target="${xmlAttr(rp.target)}"/>`).join('') +
+                        '</Relationships>');
+                    for (const rp of c.relParts)
+                        zip.file(rp.part, rp.xml !== undefined ? rp.xml : rp.base64,
+                                 rp.xml !== undefined ? undefined : { base64: true });
+                }
+            }
+            for (const t of tableParts) zip.file(t.part, t.xml);
             for (const c of commentParts) zip.file(c.part, c.xml);
             const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
             downloadBlob(blob, `${baseTitle}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -3472,8 +4876,31 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             f = translateFormulaRefs(f.slice(1), r - anchor.r, c - anchor.c);
             return evaluateFormula('=' + f, coordsToCellKey(r,c), new Set(), sheetName);
         }
+        // Evaluate a cfvo threshold against the range values.
+        function cfvoValue(cfvo, vals, sheetName, r, c, anchor) {
+            if (!cfvo || !vals.length) return NaN;
+            const min = Math.min(...vals), max = Math.max(...vals);
+            const v = parseFloat(cfvo.val);
+            switch (cfvo.type) {
+                case 'min': return min;
+                case 'max': return max;
+                case 'num': return v;
+                case 'percent': return min + (max - min) * (isNaN(v) ? 0 : v) / 100;
+                case 'percentile': {
+                    const sorted = [...vals].sort((a, b) => a - b);
+                    const rank = Math.max(0, Math.min(100, isNaN(v) ? 0 : v)) / 100 * (sorted.length - 1);
+                    const lo = Math.floor(rank), hi = Math.ceil(rank);
+                    return sorted[lo] + (sorted[hi] - sorted[lo]) * (rank - lo);
+                }
+                case 'formula': {
+                    const out = evalCfFormula(cfvo.val, sheetName, r, c, anchor || { r, c });
+                    return typeof out === 'number' ? out : parseFloat(out);
+                }
+                default: return v;
+            }
+        }
         function conditionalStyleFor(sheet, sheetName, r, c, value) {
-            let style = null, dataBar = null;
+            let style = null, dataBar = null, icon = null;
             for (const cf of sheet.conditionalFormatting || []) {
                 if (!rangeContains(cf.sqref, r, c)) continue;
                 const anchorPart = String(cf.sqref).split(/\s+/)[0].replace(/^[^!]*!/, '');
@@ -3524,8 +4951,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         } else if (rule.type === 'colorScale' && rule.colorScale && !isNaN(num)) {
                             const vals = cfRangeValues(sheetName, cf.sqref);
                             if (vals.length) {
-                                const min = Math.min(...vals), max = Math.max(...vals);
-                                const t = max === min ? 0.5 : (num - min) / (max - min);
+                                const cfvos = rule.colorScale.cfvo || [];
+                                const lo = cfvos.length ? cfvoValue(cfvos[0], vals, sheetName, r, c, anchor) : Math.min(...vals);
+                                const hi = cfvos.length ? cfvoValue(cfvos[cfvos.length - 1], vals, sheetName, r, c, anchor) : Math.max(...vals);
+                                const t = hi === lo || isNaN(lo) || isNaN(hi) ? 0.5
+                                    : Math.max(0, Math.min(1, (num - lo) / (hi - lo)));
                                 const cols = rule.colorScale.colors.filter(Boolean);
                                 if (cols.length >= 2) {
                                     const seg = t * (cols.length - 1), i = Math.min(cols.length - 2, Math.floor(seg)), f = seg - i;
@@ -3539,9 +4969,29 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         } else if (rule.type === 'dataBar' && rule.dataBar && !isNaN(num)) {
                             const vals = cfRangeValues(sheetName, cf.sqref);
                             if (vals.length) {
-                                const min = Math.min(0, ...vals), max = Math.max(...vals);
+                                const cfvos = rule.dataBar.cfvo || [];
+                                let min = cfvos[0] ? cfvoValue(cfvos[0], vals, sheetName, r, c, anchor) : Math.min(0, ...vals);
+                                let max = cfvos[1] ? cfvoValue(cfvos[1], vals, sheetName, r, c, anchor) : Math.max(...vals);
+                                if (isNaN(min)) min = Math.min(0, ...vals);
+                                if (isNaN(max)) max = Math.max(...vals);
                                 dataBar = { fraction: max === min ? 0 : Math.max(0, Math.min(1, (num - min) / (max - min))),
                                             color: rule.dataBar.color || '#638EC6' };
+                            }
+                            continue;
+                        } else if (rule.type === 'iconSet' && rule.iconSet && !isNaN(num)) {
+                            const vals = cfRangeValues(sheetName, cf.sqref);
+                            const cfvos = rule.iconSet.cfvo || [];
+                            if (vals.length && cfvos.length) {
+                                let idx = 0;
+                                for (let i = 1; i < cfvos.length; i++) {
+                                    const th = cfvoValue(cfvos[i], vals, sheetName, r, c, anchor);
+                                    if (isNaN(th)) continue;
+                                    if (cfvos[i].gte === false ? num > th : num >= th) idx = i;
+                                }
+                                if (rule.iconSet.reverse) idx = cfvos.length - 1 - idx;
+                                icon = { set: rule.iconSet.iconSet || '3TrafficLights1',
+                                         index: idx, count: cfvos.length,
+                                         showValue: rule.iconSet.showValue !== false };
                             }
                             continue;
                         }
@@ -3549,7 +4999,49 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     if (match && rule.style) style = { ...(style || {}), ...rule.style };
                 }
             }
-            return { style, dataBar };
+            return { style, dataBar, icon };
+        }
+        // Items for a list validation, or null when the source cannot be
+        // resolved locally (external workbook, unknown name, ...).
+        function dvListItems(dv, sheetName, r, c) {
+            const f1 = dv && dv.formula1;
+            if (!f1) return null;
+            const f = String(f1).trim();
+            if (f.startsWith('"') && f.endsWith('"') && f.length >= 2)
+                return f.slice(1, -1).split(',');
+            const indirect = f.match(/^INDIRECT\(\s*(.+)\)$/i);
+            if (indirect) {
+                let inner = indirect[1].trim();
+                if (inner.startsWith('"') && inner.endsWith('"')) inner = inner.slice(1, -1).replace(/""/g, '"');
+                else {
+                    const v = evaluateFormula('=' + inner, coordsToCellKey(r || 0, c || 0), new Set(), sheetName);
+                    if (typeof v !== 'string' || !v) return null;
+                    inner = v;
+                }
+                return dvListItems({ formula1: inner }, sheetName, r, c);
+            }
+            let rg = parseSheetRangeRef(f, sheetName);
+            if (!rg) {
+                const st = f.match(/^([A-Za-z_\\][A-Za-z0-9_.]*)\[((?:[^\[\]]|\[[^\]]*\])*)\]$/);
+                if (st) { try { rg = resolveStructuredRef(st[1], st[2], sheetName, coordsToCellKey(r || 0, c || 0)); } catch (e) { return null; } }
+            }
+            if (!rg && /^[A-Za-z_\\][A-Za-z0-9_.]*$/.test(f)) {
+                try { rg = resolveDefinedName(f, sheetName); } catch (e) { return null; }
+                if (rg && 'value' in rg) return [String(rg.value)];
+            }
+            if (!rg || !Object.prototype.hasOwnProperty.call(sheets, rg.sheetName)) return null;
+            const items = [];
+            for (let rr = rg.minR; rr <= Math.min(rg.maxR, TOTAL_ROWS - 1); rr++)
+                for (let cc = rg.minC; cc <= Math.min(rg.maxC, TOTAL_COLS - 1); cc++) {
+                    const v = getCellValue(coordsToCellKey(rr, cc), new Set(), rg.sheetName);
+                    items.push(v === undefined || v === null ? '' : String(v));
+                }
+            return items;
+        }
+        function listValidationFor(sheet, r, c) {
+            for (const dv of (sheet && sheet.dataValidations) || [])
+                if (dv.type === 'list' && rangeContains(dv.sqref, r, c)) return dv;
+            return null;
         }
         function validateCellValue(sheet, r, c, raw) {
             for (const dv of sheet.dataValidations || []) {
@@ -3568,14 +5060,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     notBetween: v < Math.min(a,b) || v > Math.max(a,b), equal: v === a, notEqual: v !== a,
                     greaterThan: v > a, lessThan: v < a, greaterThanOrEqual: v >= a, lessThanOrEqual: v <= a }[dv.operator || 'between']);
                 if (dv.type === 'list') {
-                    let items = [];
-                    if (f1 && f1.startsWith('"')) items = f1.slice(1, -1).split(',');
-                    else if (f1) {
-                        const rg = parseRangeRef(String(f1).replace(/^[^!]*!/, ''));
-                        if (rg) for (let rr = rg.minR; rr <= rg.maxR; rr++) for (let cc = rg.minC; cc <= rg.maxC; cc++)
-                            items.push(String(getCellValue(coordsToCellKey(rr,cc), new Set())));
-                    }
-                    ok = items.includes(String(raw));
+                    const owner = Object.keys(sheets).find(n => sheets[n] === sheet) || currentSheetName;
+                    const items = dvListItems(dv, owner, r, c);
+                    // Unresolvable source (e.g. external workbook): don't lock the cell.
+                    ok = items === null || items.includes(String(raw));
                 } else if (dv.type === 'whole') ok = Number.isInteger(num) && compare(num, numBound(f1), numBound(f2));
                 else if (dv.type === 'decimal') ok = !isNaN(num) && compare(num, numBound(f1), numBound(f2));
                 else if (dv.type === 'date') {
@@ -3604,6 +5092,168 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             showToast((dv.errorTitle ? dv.errorTitle + ': ' : '') + msg, 'warning');
             return false;
         }
+        // --- DATA VALIDATION DROPDOWN ---
+        let dvDropdownEl = null;
+        function closeDvDropdown() {
+            if (dvDropdownEl) { dvDropdownEl.remove(); dvDropdownEl = null; }
+        }
+        function commitDvValue(r, c, val) {
+            closeDvDropdown();
+            if (guardProtected()) return;
+            if (val === getRawCellValue(coordsToCellKey(r, c))) return;
+            if (!checkValidationBeforeCommit(r, c, val)) { syncFormulaBar(); renderGrid(); return; }
+            saveUndoState();
+            const key = coordsToCellKey(r, c);
+            const sheet = sheets[currentSheetName];
+            if (!sheet.cells[key]) sheet.cells[key] = {};
+            sheet.cells[key].raw = val;
+            delete sheet.cells[key].cachedVal; delete sheet.cells[key].cachedFor;
+            delete sheet.cells[key].richText; delete sheet.cells[key].val;
+            recalculateAllFormulas(); syncFormulaBar(); renderGrid(); updateStatusBarStats();
+            if (canvas) canvas.focus();
+        }
+        function openDvDropdown(r, c) {
+            closeDvDropdown();
+            const sheet = sheets[currentSheetName];
+            const dv = listValidationFor(sheet, r, c);
+            if (!dv) return false;
+            const items = dvListItems(dv, currentSheetName, r, c);
+            if (items === null) {
+                showToast('Validation list source cannot be resolved in this workbook', 'warning');
+                return false;
+            }
+            const container = document.getElementById('grid-container');
+            const rc = cellScreenRect(r, c, currentZoom / 100);
+            const el = document.createElement('div');
+            el.id = 'dv-dropdown';
+            el.setAttribute('role', 'listbox');
+            el.setAttribute('aria-label', 'Data validation list');
+            const width = Math.max(rc.w, 150);
+            const left = Math.max(0, Math.min(rc.x, container.clientWidth - width - 4));
+            let top = rc.y + rc.h;
+            const maxH = 230;
+            if (top + Math.min(maxH, 30 + items.length * 26) > container.clientHeight)
+                top = Math.max(0, rc.y - Math.min(maxH, 30 + items.length * 26));
+            el.style.cssText = 'position:absolute;z-index:40;overflow-y:auto;max-height:' + maxH + 'px;' +
+                'left:' + left + 'px;top:' + top + 'px;width:' + width + 'px;' +
+                'background:' + (isDarkMode ? '#2d2d2d' : '#ffffff') + ';' +
+                'color:' + (isDarkMode ? '#f0f0f0' : '#242424') + ';' +
+                'border:1px solid #107c41;box-shadow:0 4px 14px rgba(0,0,0,0.25);font-size:12px;';
+            if (dv.showInputMessage && (dv.promptTitle || dv.prompt)) {
+                const head = document.createElement('div');
+                head.style.cssText = 'padding:6px 8px;border-bottom:1px solid ' +
+                    (isDarkMode ? '#444' : '#e1dfdd') + ';white-space:pre-wrap;';
+                head.textContent = [dv.promptTitle, dv.prompt].filter(Boolean).join('\n');
+                el.appendChild(head);
+            }
+            const current = getRawCellValue(coordsToCellKey(r, c));
+            const addOption = (label, val, italic) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.setAttribute('role', 'option');
+                btn.textContent = label;
+                btn.title = label;
+                btn.style.cssText = 'display:block;width:100%;text-align:left;padding:5px 8px;' +
+                    'background:' + (val === current ? (isDarkMode ? '#0f5132' : '#e6f2ec') : 'transparent') + ';' +
+                    'border:none;cursor:pointer;color:inherit;font:inherit;' +
+                    'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' +
+                    (italic ? 'font-style:italic;opacity:0.7;' : '');
+                btn.addEventListener('mouseenter', () => btn.focus());
+                btn.addEventListener('click', () => commitDvValue(r, c, val));
+                btn.addEventListener('keydown', e => {
+                    if (e.key === 'Escape') { e.preventDefault(); closeDvDropdown(); if (canvas) canvas.focus(); }
+                    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        const btns = [...el.querySelectorAll('button')];
+                        const i = btns.indexOf(btn);
+                        const next = btns[(i + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length];
+                        if (next) next.focus();
+                    }
+                });
+                el.appendChild(btn);
+                return btn;
+            };
+            if (dv.allowBlank) addOption('(blank)', '', true);
+            const seen = new Set();
+            for (const item of items) {
+                if (item === '' || seen.has(item)) continue;
+                seen.add(item);
+                addOption(item, item, false);
+            }
+            if (!el.querySelector('button')) {
+                const empty = document.createElement('div');
+                empty.style.cssText = 'padding:6px 8px;opacity:0.7;';
+                empty.textContent = 'No list items';
+                el.appendChild(empty);
+            }
+            container.appendChild(el);
+            dvDropdownEl = el;
+            const focusBtn = [...el.querySelectorAll('button')]
+                .find(b => b.textContent === current) || el.querySelector('button');
+            if (focusBtn) focusBtn.focus();
+            return true;
+        }
+        // Capture phase: runs before the canvas handler that may open a
+        // fresh dropdown, so the opening click does not close it again.
+        document.addEventListener('mousedown', e => {
+            if (dvDropdownEl && !dvDropdownEl.contains(e.target)) closeDvDropdown();
+        }, true);
+        function createListValidation() {
+            if (guardProtected()) return;
+            const sheet = sheets[currentSheetName];
+            const b = selectionBounds();
+            const sqref = coordsToCellKey(b.minR, b.minC) +
+                (b.minR === b.maxR && b.minC === b.maxC ? '' : ':' + coordsToCellKey(b.maxR, b.maxC));
+            const existing = listValidationFor(sheet, b.minR, b.minC);
+            const input = prompt('List items for ' + sqref + ' (comma-separated, blank removes validation):',
+                existing ? (dvListItems(existing, currentSheetName, b.minR, b.minC) || []).join(',') : '');
+            if (input === null) return;
+            saveUndoState();
+            sheet.dataValidations = (sheet.dataValidations || [])
+                .filter(dv => dv.sqref !== sqref);
+            const items = input.split(',').map(v => v.trim()).filter(Boolean);
+            if (items.length) {
+                if (items.some(v => v.includes('"'))) {
+                    showToast('List items cannot contain double quotes', 'warning');
+                    undoStack.pop(); return;
+                }
+                sheet.dataValidations.push({ sqref, type: 'list', operator: null,
+                    allowBlank: true, showDropDown: false, showInputMessage: false,
+                    showErrorMessage: true, errorStyle: 'stop',
+                    formula1: '"' + items.join(',') + '"', formula2: null });
+                showToast('Validation list set for ' + sqref, 'success');
+            } else showToast('Validation removed for ' + sqref, 'info');
+            renderGrid(); scheduleAutosave();
+        }
+        function applyIconSet() {
+            if (guardProtected()) return;
+            const sheet = sheets[currentSheetName];
+            const b = selectionBounds();
+            const sqref = coordsToCellKey(b.minR, b.minC) +
+                (b.minR === b.maxR && b.minC === b.maxC ? '' : ':' + coordsToCellKey(b.maxR, b.maxC));
+            const setIn = prompt('Icon set (3TrafficLights1, 3Arrows, 3Flags, 3Symbols, 3Signs, 4Rating, 5Quarters, 5Rating):',
+                                 '3TrafficLights1');
+            if (setIn === null) return;
+            const set = setIn.trim();
+            const validSets = ['3Arrows','3ArrowsGray','3Flags','3Signs','3Symbols','3Symbols2',
+                '3TrafficLights1','3TrafficLights2','4Arrows','4ArrowsGray','4Rating','4RedToBlack',
+                '4TrafficLights','5Arrows','5ArrowsGray','5Quarters','5Rating'];
+            if (!validSets.includes(set)) {
+                showToast('Unknown icon set: ' + set, 'warning'); return;
+            }
+            const count = /^[345]/.test(set) ? +set[0] : 3;
+            saveUndoState();
+            sheet.conditionalFormatting = sheet.conditionalFormatting || [];
+            const priorities = sheet.conditionalFormatting.flatMap(cf => (cf.rules || []).map(r => r.priority || 0));
+            sheet.conditionalFormatting.push({ sqref, rules: [{
+                type: 'iconSet', priority: Math.max(0, ...priorities) + 1,
+                iconSet: { iconSet: set, reverse: false, showValue: true,
+                    cfvo: Array.from({ length: count }, (_, i) => ({
+                        type: 'percent', val: String(Math.round(i * 100 / count)), gte: true })) }
+            }]});
+            renderGrid(); scheduleAutosave();
+            showToast('Icon set applied to ' + sqref, 'success');
+        }
         function toggleFreezePanes() {
             const sheet = sheets[currentSheetName];
             saveUndoState();
@@ -3628,13 +5278,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
             renderGrid(); scheduleAutosave();
         }
-        function applyFilterColumn(sheet, colOffset, values) {
-            const rg = parseRangeRef(sheet.autoFilter.ref);
-            sheet.autoFilter.filterColumns = (sheet.autoFilter.filterColumns || []).filter(f => f.colId !== colOffset);
-            if (values) sheet.autoFilter.filterColumns.push({ colId: colOffset, filters: values });
+        function applyFilterColumn(sheet, colOffset, values, afOverride) {
+            const af = afOverride || sheet.autoFilter;
+            const rg = parseRangeRef(af.ref);
+            af.filterColumns = (af.filterColumns || []).filter(f => f.colId !== colOffset);
+            if (values) af.filterColumns.push({ colId: colOffset, filters: values });
             sheet.hiddenRows = sheet.hiddenRows || {};
             for (let r = rg.minR + 1; r <= rg.maxR; r++) delete sheet.hiddenRows[r];
-            for (const fc of sheet.autoFilter.filterColumns) {
+            for (const fc of af.filterColumns) {
                 if (!fc.filters) continue;
                 for (let r = rg.minR + 1; r <= rg.maxR; r++) {
                     const v = String(getCellValue(coordsToCellKey(r, rg.minC + fc.colId), new Set()));
@@ -3642,17 +5293,18 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
             }
         }
-        function promptFilter(col) {
+        function promptFilter(col, afOverride) {
             const sheet = sheets[currentSheetName];
-            if (!sheet.autoFilter) return;
-            const rg = parseRangeRef(sheet.autoFilter.ref);
+            const af = afOverride || sheet.autoFilter;
+            if (!af) return;
+            const rg = parseRangeRef(af.ref);
             if (col < rg.minC || col > rg.maxC) return;
             const values = [...new Set(Array.from({ length: rg.maxR - rg.minR }, (_, i) =>
                 String(getCellValue(coordsToCellKey(rg.minR + 1 + i, col), new Set()))))].filter(v => v !== '');
             const input = prompt('Filter ' + colToName(col) + ' — enter a value, or blank for all:\n' + values.slice(0, 20).join(', '), '');
             if (input === null) return;
             saveUndoState();
-            applyFilterColumn(sheet, col - rg.minC, input === '' ? null : [input]);
+            applyFilterColumn(sheet, col - rg.minC, input === '' ? null : [input], af);
             renderGrid(); scheduleAutosave();
         }
         // --- GEOMETRY (column widths / row heights / freeze panes) ---
@@ -3700,6 +5352,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
         const imageCache = new Map();
         function cachedImage(dataUrl) {
+            if (!/^data:image\//.test(String(dataUrl || ''))) {
+                // Never fetch remote images: the app must work fully offline.
+                if (!imageCache.has('__blocked__')) imageCache.set('__blocked__', new Image());
+                return imageCache.get('__blocked__');
+            }
             if (!imageCache.has(dataUrl)) {
                 const img = new Image();
                 img.onload = () => renderGrid();
@@ -3868,8 +5525,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     }
                     if (!Object.keys(newSheets).length) throw new Error('empty');
                     saveUndoState();
-                    sheets = newSheets;
-                    currentSheetName = workbook.SheetNames[0];
+                    sheets = normalizeWorkbook(newSheets);
+                    workbookMeta = { definedNames: [], date1904: false, activeSheet: null, calcMode: null };
+                    selectedChart = null; closeDvDropdown();
+                    currentSheetName = Object.keys(sheets).find(n => sheets[n].state === 'visible')
+                        || Object.keys(sheets)[0];
                     document.getElementById('doc-title').value = file.name;
                     recalculateAllFormulas();
                     renderSheetTabs();
@@ -3892,6 +5552,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             if (hasWorkbookData() && !confirm('Load this template and replace the current workbook?')) return;
             saveUndoState();
             sheets = normalizeWorkbook({ 'Sheet1': { cells: {}, merges: [] } });
+            workbookMeta = { definedNames: [], date1904: false, activeSheet: null, calcMode: null };
+            selectedChart = null; closeDvDropdown();
             currentSheetName = 'Sheet1';
 
             const cells = sheets['Sheet1'].cells;
@@ -4009,6 +5671,76 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 else { if (n.minC >= at) n.minC += delta; if (n.maxC >= at) n.maxC += delta; }
                 return n;
             }).filter(m => m.maxR >= m.minR && m.maxC >= m.minC);
+            // Ranges (filter / CF / DV / tables), index maps and anchors follow.
+            const shiftRange = rg => {
+                if (!rg) return null;
+                const n = { ...rg };
+                const lo = axis === 'row' ? 'minR' : 'minC';
+                const hi = axis === 'row' ? 'maxR' : 'maxC';
+                if (delta > 0) {
+                    if (n[lo] >= at) { n[lo] += delta; n[hi] += delta; }
+                    else if (n[hi] >= at) n[hi] += delta;
+                } else {
+                    if (n[lo] > at) { n[lo] += delta; n[hi] += delta; }
+                    else if (n[hi] >= at) n[hi] += delta;
+                }
+                return n[hi] >= n[lo] ? n : null;
+            };
+            const shiftRef = ref => {
+                if (!ref) return ref;
+                return String(ref).split(/\s+/).map(part => {
+                    const m = part.match(/^((?:'(?:[^']|'')+'|[^'!]+)!)?(.+)$/);
+                    const prefix = m && m[1] ? m[1] : '';
+                    const body = m ? m[2] : part;
+                    if (!/^[A-Za-z]{1,3}\d+(?::[A-Za-z]{1,3}\d+)?$/.test(body.replace(/\$/g, ''))) return part;
+                    const shifted = shiftRange(parseRangeRef(body));
+                    return shifted ? prefix + rangeRefStr(shifted) : part;
+                }).join(' ');
+            };
+            if (sheet.autoFilter && sheet.autoFilter.ref)
+                sheet.autoFilter.ref = shiftRef(sheet.autoFilter.ref);
+            for (const cf of sheet.conditionalFormatting || []) cf.sqref = shiftRef(cf.sqref);
+            for (const dv of sheet.dataValidations || []) dv.sqref = shiftRef(dv.sqref);
+            for (const t of sheet.tables || []) {
+                t.ref = shiftRef(t.ref);
+                if (t.autoFilter && t.autoFilter.ref) t.autoFilter.ref = shiftRef(t.autoFilter.ref);
+                if (t.attrs) t.attrs.ref = t.ref;
+            }
+            const shiftMap = obj => {
+                if (!obj) return obj;
+                const out = {};
+                for (const k of Object.keys(obj)) {
+                    let idx = +k;
+                    if (delta < 0 && idx === at) continue;
+                    if (idx >= at) idx += delta;
+                    if (idx >= 0) out[idx] = obj[k];
+                }
+                return out;
+            };
+            if (axis === 'row') {
+                sheet.rowHeights = shiftMap(sheet.rowHeights);
+                sheet.hiddenRows = shiftMap(sheet.hiddenRows);
+                sheet.rowStyles = shiftMap(sheet.rowStyles);
+                sheet.rowOutline = shiftMap(sheet.rowOutline);
+                if (sheet.freeze && sheet.freeze.r > at) sheet.freeze.r += delta;
+            } else {
+                sheet.colWidths = shiftMap(sheet.colWidths);
+                sheet.hiddenCols = shiftMap(sheet.hiddenCols);
+                sheet.colStyles = shiftMap(sheet.colStyles);
+                sheet.colOutline = shiftMap(sheet.colOutline);
+                if (sheet.freeze && sheet.freeze.c > at) sheet.freeze.c += delta;
+            }
+            const shiftAnchor = pt => {
+                if (!pt) return pt;
+                const n = { ...pt };
+                if (axis === 'row') { if (n.r >= at) n.r = Math.max(0, n.r + delta); }
+                else if (n.c >= at) n.c = Math.max(0, n.c + delta);
+                return n;
+            };
+            for (const item of [...(sheet.images || []), ...(sheet.charts || [])]) {
+                item.from = shiftAnchor(item.from);
+                if (item.to) item.to = shiftAnchor(item.to);
+            }
         }
         function insertRow() {
             if (guardProtected()) return;
@@ -4098,7 +5830,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             return Object.keys(sheet.cells)
                 .filter(k => {
                     const cell = sheet.cells[k];
-                    if (!cell.raw) return false;
+                    if (!cell || !cell.raw) return false;
                     return String(cell.raw).toLowerCase().includes(q) ||
                            String(getCellValue(k, new Set())).toLowerCase().includes(q);
                 })
@@ -4425,9 +6157,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             let popCount = 0;
             let formulaCount = 0;
             for (const key in sheet.cells) {
-                if (sheet.cells[key].raw) {
+                const cell = sheet.cells[key];
+                if (cell && cell.raw !== undefined && cell.raw !== null && cell.raw !== '') {
                     popCount++;
-                    if (sheet.cells[key].raw.startsWith('=')) formulaCount++;
+                    if (typeof cell.raw === 'string' && cell.raw.startsWith('=')) formulaCount++;
                 }
             }
 
@@ -4514,7 +6247,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "2.0";
+  var CURRENT_VERSION = "2.1";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
