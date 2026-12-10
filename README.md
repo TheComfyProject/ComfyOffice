@@ -12,7 +12,7 @@ No install. No account. No server. Works offline.
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyOffice/)
 [![Offline](https://img.shields.io/badge/works-offline-success)](#getting-started)
 
-### [Try it online](https://thecomfyproject.github.io/ComfyOffice/) &nbsp;·&nbsp; [Download the release](https://github.com/TheComfyProject/ComfyOffice/releases/latest)
+### [TRY IT ONLINE](https://thecomfyproject.github.io/ComfyOffice/) &nbsp;·&nbsp; [DOWNLOAD THE RELEASE](https://github.com/TheComfyProject/ComfyOffice/releases/latest)
 
 | Notes | Grids | Slides |
 |:---:|:---:|:---:|
