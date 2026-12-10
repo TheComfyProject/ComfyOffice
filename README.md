@@ -2,6 +2,8 @@
 
 # ComfyOffice
 
+**English** · [日本語](README.ja.md)
+
 **A cozy little office suite that lives in a single HTML file.**
 
 Documents, spreadsheets, and presentations: right in your browser.
