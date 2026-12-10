@@ -9,7 +9,7 @@
 Documents, spreadsheets, and presentations: right in your browser.
 No install. No account. No server. Works offline.
 
-[![Version](https://img.shields.io/badge/version-2.1-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v2.1)
+[![Version](https://img.shields.io/badge/version-2.2-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v2.2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyOffice/)
 [![Offline](https://img.shields.io/badge/works-offline-success)](#getting-started)
@@ -33,7 +33,7 @@ No install. No account. No server. Works offline.
 - **Real Office files**: Notes opens/saves `.docx`, Grids opens/saves `.xlsx`, and Slides opens/saves `.pptx`, with formatting preserved.
 - **Familiar interface**: a ribbon-style toolbar modeled after the office software most people already know, so there is very little to learn.
 
-## What is new in Version 2.1
+## What is new in Version 2.2
 
 - **Notes:** DOCX round trips now preserve shape geometry, comments and replies, multiple sections with separate headers and footers, endnotes, fields, bookmarks, watermarks, and page background color. Pasted HTML is sanitized before it enters the document.
 - **Grids:** XLSX support now includes data validation dropdowns, icon-set conditional formatting, tables, structured references, improved chart previews, and basic chart creation and editing. Inserting or deleting rows and columns also updates tables, filters, validation, and conditional formatting.

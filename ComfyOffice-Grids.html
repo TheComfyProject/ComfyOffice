@@ -546,7 +546,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 
             <div class="text-xs text-emerald-300">
                 <p class="font-semibold">ComfyOffice Grids</p>
-                <p>Version 2.1</p>
+                <p>Version 2.2</p>
             </div>
         </div>
 
@@ -3393,7 +3393,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
             return { maxR, maxC };
         }
-        const XLSX_ERROR_CODES = { '#NULL!':0, '#DIV/0!':7, '#VALUE!':15, '#REF!':23, '#NAME?':29, '#NUM!':36, '#N/A':42 };
         function uniqueExportSheetName(name, used) {
             let base = String(name).replace(/[\[\]:*?\/\\]/g, ' ').trim() || 'Sheet';
             base = base.slice(0, 31);
@@ -3422,7 +3421,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function xEls(node, tag) { return node ? Array.from(node.getElementsByTagNameNS('*', tag)) : []; }
         function xKids(node, tag) { return node ? Array.from(node.children).filter(e => e.localName === tag) : []; }
         function xKid(node, tag) { return xKids(node, tag)[0] || null; }
-        function xAttr(node, name) { return node ? node.getAttribute(name) : null; }
         function xRelId(node) { return node ? (node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id') || node.getAttribute('r:id')) : null; }
         function boolAttr(v, dflt) { if (v === null || v === undefined) return dflt; return v === '1' || v === 'true' || v === 'on'; }
         function resolvePartPath(baseDir, target) {
@@ -5366,19 +5364,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             return imageCache.get(dataUrl);
         }
 
-        function cellStyleForXlsx(cell) {
-            const style = {};
-            const font = {};
-            if (cell.bold) font.bold = true;
-            if (cell.italic) font.italic = true;
-            if (cell.underline) font.underline = true;
-            if (cell.strikethrough) font.strike = true;
-            if (cell.color) font.color = { rgb: String(cell.color).replace('#','').toUpperCase() };
-            if (Object.keys(font).length) style.font = font;
-            if (cell.bg) style.fill = { patternType: 'solid', fgColor: { rgb: String(cell.bg).replace('#','').toUpperCase() } };
-            if (cell.align) style.alignment = { horizontal: cell.align };
-            return Object.keys(style).length ? style : null;
-        }
         async function exportWorkbook(format) {
             let rawTitle = document.getElementById('doc-title').value.trim() || 'Book1';
             const baseTitle = rawTitle.replace(/\.(xlsx|csv|html)$/i, '');
@@ -6247,7 +6232,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "2.1";
+  var CURRENT_VERSION = "2.2";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {

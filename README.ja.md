@@ -9,7 +9,7 @@
 文書、表計算、プレゼンテーションをブラウザでそのまま。
 インストール不要。アカウント不要。サーバー不要。オフラインで動きます。
 
-[![Version](https://img.shields.io/badge/version-2.1-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v2.1)
+[![Version](https://img.shields.io/badge/version-2.2-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v2.2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyOffice/)
 [![Offline](https://img.shields.io/badge/works-offline-success)](#始め方)
@@ -33,7 +33,7 @@
 - **本物のOfficeファイル**: Notesは `.docx`、Gridsは `.xlsx`、Slidesは `.pptx` を開いて保存でき、書式も保持されます。
 - **慣れた画面**: 多くの人がすでに知っているオフィスソフトをモデルにしたリボン形式のツールバーなので、覚えることはほとんどありません。
 
-## Version 2.1の更新内容
+## Version 2.2の更新内容
 
 - **Notes:** DOCXの往復で、図形ジオメトリ、コメントと返信、ヘッダーとフッターが分かれた複数セクション、文末脚注、フィールド、ブックマーク、透かし、ページ背景色を保持するようになりました。貼り付けたHTMLは文書に入る前にサニタイズされます。
 - **Grids:** XLSXで、データ検証ドロップダウン、アイコンセットの条件付き書式、テーブル、構造化参照に対応し、グラフプレビューと簡易的なグラフ作成、編集を追加しました。行と列の挿入、削除では、テーブル、フィルター、データ検証、条件付き書式も追随します。

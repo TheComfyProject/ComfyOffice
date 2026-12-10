@@ -664,7 +664,7 @@
 
             <div class="text-xs text-red-200">
                 <p class="font-semibold">ComfyOffice Slides</p>
-                <p>Version 2.1</p>
+                <p>Version 2.2</p>
             </div>
         </div>
 
@@ -2519,7 +2519,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function xKid(el, name){ return el ? [...el.children].find(c => c.localName === name) || null : null; }
         function xDesc(el, name){ return el ? [...el.getElementsByTagName('*')].filter(c => c.localName === name) : []; }
         function xFirst(el, name){ return xDesc(el, name)[0] || null; }
-        function xAttr(el, name){ return el ? el.getAttribute(name) : null; }
         function xRelId(el){ return el ? (el.getAttributeNS(PPTX_NS_R, 'id') || el.getAttribute('r:id') || el.getAttributeNS(PPTX_NS_R, 'embed') || el.getAttribute('r:embed') || el.getAttributeNS(PPTX_NS_R, 'link') || el.getAttribute('r:link')) : null; }
         function xmlEsc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
         function parseXml(str){ const d = new DOMParser().parseFromString(str, 'text/xml'); if (d.getElementsByTagName('parsererror').length) throw new Error('XML parse error'); return d; }
@@ -3760,7 +3759,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "2.1";
+  var CURRENT_VERSION = "2.2";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
