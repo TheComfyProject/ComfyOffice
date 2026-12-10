@@ -3768,7 +3768,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     var bar = document.createElement("div");
     bar.id = "comfy-update-banner";
     bar.setAttribute("role", "status");
-    bar.style.cssText = "position:fixed;left:16px;bottom:16px;z-index:2147483647;display:flex;align-items:center;gap:10px;max-width:min(92vw,420px);padding:" + (subtle ? "7px 10px" : "11px 14px") + ";border-radius:10px;background:" + (subtle ? "rgba(24,24,27,.82)" : "#18181b") + ";color:" + (subtle ? "#d4d4d8" : "#fafafa") + ";border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 28px rgba(0,0,0,.35);font:500 " + (subtle ? "12px" : "13px") + "/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;";
+    bar.style.cssText = "position:fixed;left:16px;bottom:16px;z-index:2147483647;display:flex;align-items:center;gap:10px;max-width:min(92vw,420px);padding:" + (subtle ? "7px 10px" : "11px 14px") + ";border-radius:6px;background:" + (subtle ? "rgba(255,255,255,.96)" : "#ffffff") + ";color:" + (subtle ? "#605e5c" : "#242424") + ";border:1px solid #e1dfdd;box-shadow:0 6.4px 14.4px rgba(0,0,0,.13),0 1.2px 3.6px rgba(0,0,0,.11);font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,sans-serif;font-weight:500;font-size:" + (subtle ? "12px" : "13px") + ";line-height:1.45;";
     var msg = document.createElement("span");
     msg.textContent = text;
     bar.appendChild(msg);
@@ -3777,14 +3777,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       link.href = url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.textContent = "リリースを見る";
-      link.style.cssText = "color:#f5c451;font-weight:700;text-decoration:none;white-space:nowrap;";
+      link.textContent = "View release";
+      link.style.cssText = "color:#c43e1c;font-weight:600;text-decoration:none;white-space:nowrap;";
       bar.appendChild(link);
     }
     var close = document.createElement("button");
     close.type = "button";
     close.textContent = "\u00d7";
-    close.setAttribute("aria-label", "閉じる");
+    close.setAttribute("aria-label", "Dismiss");
     close.style.cssText = "appearance:none;border:0;background:transparent;color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:2px 4px;opacity:.75;";
     close.addEventListener("click", function () { bar.remove(); });
     bar.appendChild(close);
@@ -3806,12 +3806,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         if (data.version !== CURRENT_VERSION) {
           var url = (typeof data.url === "string" && data.url.indexOf("https://github.com/TheComfyProject/") === 0) ? data.url : FALLBACK_URL;
           var label = /^[0-9]/.test(data.version) ? "v" + data.version : data.version;
-          showBanner("アップデートがあります（" + label + "）", url, false);
+          showBanner("Update available (" + label + ")", url, false);
         }
       })
       .catch(function () {
         if (timer) clearTimeout(timer);
-        showBanner("アップデートを確認できません", null, true);
+        showBanner("Could not check for updates", null, true);
       });
   }
   if (document.readyState === "loading") {
