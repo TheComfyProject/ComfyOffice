@@ -84,7 +84,6 @@
         .slide-element.selected {
             outline: 2px dashed #c43e1c;
             outline-offset: 2px;
-            z-index: 1000 !important;
         }
 
         /* Resize Handles */
@@ -265,6 +264,18 @@
         .rich-media-audio audio { width:100%; }
         .anim-motionPath { }
         #print-area { display:none; }
+        /* v3 arrange: marquee, smart guides, grid, rotation */
+        #grid-overlay{position:absolute;inset:0;pointer-events:none;z-index:1;display:none;}
+        #smart-guides{position:absolute;inset:0;pointer-events:none;z-index:2000;}
+        .smart-guide{position:absolute;background:#e11d9f;box-shadow:0 0 0 .5px rgba(255,255,255,.7);}
+        .smart-guide-v{top:0;bottom:0;width:1px;}
+        .smart-guide-h{left:0;right:0;height:1px;}
+        #marquee-box{position:absolute;border:1.5px solid #2563eb;background:rgba(37,99,235,.14);z-index:2001;display:none;pointer-events:none;}
+        .rotate-handle{position:absolute;left:calc(50% - calc(9px * var(--inv,1)));top:calc(-30px * var(--inv,1));width:calc(18px * var(--inv,1));height:calc(18px * var(--inv,1));border-radius:50%;background:#fff;border:2px solid #c43e1c;color:#c43e1c;font-size:calc(11px * var(--inv,1));line-height:1;display:flex;align-items:center;justify-content:center;cursor:grab;z-index:1003;touch-action:none;}
+        .rotate-handle:active{cursor:grabbing;}
+        .slide-element.multi-selected{outline:2px solid #2563eb;outline-offset:2px;}
+        .arrange-btn{padding:2px 5px;border:1px solid #e5e7eb;border-radius:4px;font-size:10px;color:#374151;background:#fff;white-space:nowrap;}
+        .arrange-btn:hover{background:#fef2f2;border-color:#fca5a5;}
         @media print {
             @page { size: landscape; margin: 10mm; }
             header, nav, footer, aside, #backstage-overlay, .no-print, #workspace-container { display:none !important; }
@@ -272,7 +283,7 @@
             #print-area { display:block !important; }
             .print-slide { position:relative; overflow:hidden; width:960px; margin:0 auto; page-break-after:always; break-after:page; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
             .print-slide:last-child { page-break-after:auto; break-after:auto; }
-            .resize-handle, .element-delete-btn { display:none !important; }
+            .resize-handle, .element-delete-btn, .rotate-handle, #grid-overlay, #smart-guides, #marquee-box { display:none !important; }
         }
     </style>
 <link rel="icon" type="image/png" href="data:image/png;base64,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"></head>
@@ -444,23 +455,56 @@
                 <span class="text-[9px] text-gray-400 uppercase tracking-wider font-semibold">Drawing</span>
             </div>
 
-            <!-- Layer Order -->
+            <!-- Arrange: multi-select, align, group, z-order, rotation, snap (v3) -->
             <div class="flex flex-col items-center">
-                <div class="flex items-center space-x-1 mb-1">
-                    <button onclick="bringSelectedForward()" class="p-1.5 hover:bg-gray-100 rounded text-gray-700 text-xs flex flex-col items-center" title="Bring Forward">
-                        <i class="fa-solid fa-layer-group text-sm text-office-pptRed"></i>
-                        <span class="text-[10px]">Forward</span>
-                    </button>
-                    <button onclick="sendSelectedBackward()" class="p-1.5 hover:bg-gray-100 rounded text-gray-700 text-xs flex flex-col items-center" title="Send Backward">
-                        <i class="fa-solid fa-layer-group text-sm text-gray-400"></i>
-                        <span class="text-[10px]">Backward</span>
-                    </button>
-                    <button onclick="deleteSelectedElement()" class="p-1.5 hover:bg-gray-100 rounded text-red-600 text-xs flex flex-col items-center" title="Delete Selected Element" aria-label="Delete selected element">
+                <div class="flex items-center space-x-2 mb-1">
+                    <div style="display:grid;grid-template-columns:repeat(3,auto);gap:2px" title="Align selected elements (one element: align to slide)">
+                        <button class="arrange-btn" onclick="alignSelected('left')" title="Align left">&#8676;</button>
+                        <button class="arrange-btn" onclick="alignSelected('centerH')" title="Align centre horizontally">&#8596;</button>
+                        <button class="arrange-btn" onclick="alignSelected('right')" title="Align right">&#8677;</button>
+                        <button class="arrange-btn" onclick="alignSelected('top')" title="Align top">&#8679;</button>
+                        <button class="arrange-btn" onclick="alignSelected('middle')" title="Align middle vertically">&#8597;</button>
+                        <button class="arrange-btn" onclick="alignSelected('bottom')" title="Align bottom">&#8681;</button>
+                    </div>
+                    <div class="flex flex-col space-y-0.5">
+                        <button class="arrange-btn" onclick="distributeSelected('h')" title="Distribute horizontally (3+ elements)">Distribute H</button>
+                        <button class="arrange-btn" onclick="distributeSelected('v')" title="Distribute vertically (3+ elements)">Distribute V</button>
+                        <span class="text-[10px] text-gray-500" id="selection-count">0 selected</span>
+                    </div>
+                    <div class="flex flex-col space-y-0.5">
+                        <button class="arrange-btn" onclick="groupSelected()" title="Group (Ctrl+G)">Group</button>
+                        <button class="arrange-btn" onclick="ungroupSelected()" title="Ungroup (Ctrl+Shift+G)">Ungroup</button>
+                        <button class="arrange-btn" onclick="selectAllElements()" title="Select all (Ctrl+A)">Select All</button>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(2,auto);gap:2px" title="Z-order">
+                        <button class="arrange-btn" onclick="moveSelectedZ('front')" title="Bring to front">To Front</button>
+                        <button class="arrange-btn" onclick="moveSelectedZ('forward')" title="Bring forward">Forward</button>
+                        <button class="arrange-btn" onclick="moveSelectedZ('back')" title="Send to back">To Back</button>
+                        <button class="arrange-btn" onclick="moveSelectedZ('backward')" title="Send backward">Backward</button>
+                    </div>
+                    <div class="flex flex-col space-y-0.5">
+                        <label class="text-[10px] text-gray-600 flex items-center space-x-1">Rotate
+                            <input id="rotation-input" type="number" min="-360" max="360" step="1" value="0" class="w-14 border border-gray-300 rounded px-1 py-0.5 text-[11px]" onchange="setSelectedRotation(this.value)" title="Rotation in degrees">
+                            <span>&deg;</span>
+                            <button class="arrange-btn" onclick="rotateSelectedBy(-15)" title="Rotate -15 degrees">-15&deg;</button>
+                            <button class="arrange-btn" onclick="rotateSelectedBy(15)" title="Rotate +15 degrees">+15&deg;</button>
+                            <button class="arrange-btn" onclick="setSelectedRotation(0)" title="Reset rotation">0&deg;</button>
+                        </label>
+                        <label class="text-[10px] text-gray-600 flex items-center space-x-1">
+                            <input id="snap-grid-toggle" type="checkbox" onchange="setSnapGrid(this.checked)"> Snap to grid
+                            <select id="snap-grid-size" class="border border-gray-300 rounded text-[10px] py-0.5" onchange="setGridSize(this.value)" title="Grid size (% of slide width)">
+                                <option value="1">1%</option><option value="2">2%</option>
+                                <option value="2.5" selected>2.5%</option><option value="5">5%</option><option value="10">10%</option>
+                            </select>
+                            <input id="smart-guides-toggle" type="checkbox" checked onchange="setSmartGuides(this.checked)"> Smart guides
+                        </label>
+                    </div>
+                    <button onclick="deleteSelectedElement()" class="p-1.5 hover:bg-gray-100 rounded text-red-600 text-xs flex flex-col items-center" title="Delete Selected Element(s)" aria-label="Delete selected element">
                         <i class="fa-solid fa-trash text-sm"></i>
                         <span class="text-[10px]">Delete El.</span>
                     </button>
                 </div>
-                <span class="text-[9px] text-gray-400 uppercase tracking-wider font-semibold">Arrange</span>
+                <span class="text-[9px] text-gray-400 uppercase tracking-wider font-semibold">Arrange (Shift+click / drag = multi-select)</span>
             </div>
         </div>
 
@@ -518,13 +562,37 @@
 
         <!-- DESIGN TAB RIBBON -->
         <div id="ribbon-design" class="ribbon-content hidden flex items-center space-x-4">
-            <div class="flex items-center space-x-3 overflow-x-auto">
-                <span class="text-xs font-semibold text-gray-500">Themes:</span>
-                <button onclick="applySlideTheme('classic')" class="px-3 py-2 border rounded bg-white hover:border-red-500 text-xs font-bold shadow-sm">Classic Light</button>
-                <button onclick="applySlideTheme('slate')" class="px-3 py-2 border rounded bg-slate-800 text-white text-xs font-bold shadow-sm">Modern Slate</button>
-                <button onclick="applySlideTheme('emerald')" class="px-3 py-2 border rounded bg-emerald-900 text-amber-300 text-xs font-bold shadow-sm">Emerald Executive</button>
-                <button onclick="applySlideTheme('cyber')" class="px-3 py-2 border rounded bg-indigo-950 text-cyan-300 text-xs font-bold shadow-sm">Dark Cyber</button>
-                <button onclick="applySlideTheme('warm')" class="px-3 py-2 border rounded bg-gradient-to-r from-amber-500 to-red-600 text-white text-xs font-bold shadow-sm">Sunset Warmth</button>
+            <div class="flex flex-col space-y-1">
+                <div class="flex items-center space-x-2 overflow-x-auto">
+                    <span class="text-xs font-semibold text-gray-500">Themes:</span>
+                    <button onclick="applySlideTheme('classic')" class="px-3 py-1.5 border rounded bg-white hover:border-red-500 text-xs font-bold shadow-sm">Classic Light</button>
+                    <button onclick="applySlideTheme('slate')" class="px-3 py-1.5 border rounded bg-slate-800 text-white text-xs font-bold shadow-sm">Modern Slate</button>
+                    <button onclick="applySlideTheme('emerald')" class="px-3 py-1.5 border rounded bg-emerald-900 text-amber-300 text-xs font-bold shadow-sm">Emerald Executive</button>
+                    <button onclick="applySlideTheme('cyber')" class="px-3 py-1.5 border rounded bg-indigo-950 text-cyan-300 text-xs font-bold shadow-sm">Dark Cyber</button>
+                    <button onclick="applySlideTheme('warm')" class="px-3 py-1.5 border rounded bg-gradient-to-r from-amber-500 to-red-600 text-white text-xs font-bold shadow-sm">Sunset Warmth</button>
+                    <button onclick="applySlideTheme('ocean')" class="px-3 py-1.5 border rounded bg-sky-50 text-sky-900 text-xs font-bold shadow-sm">Ocean</button>
+                    <button onclick="applySlideTheme('paper')" class="px-3 py-1.5 border rounded bg-amber-50 text-stone-800 text-xs font-bold shadow-sm">Paper</button>
+                    <button onclick="applySlideTheme('coral')" class="px-3 py-1.5 border rounded bg-rose-600 text-white text-xs font-bold shadow-sm">Coral</button>
+                    <button onclick="applySlideTheme('mono')" class="px-3 py-1.5 border rounded bg-neutral-900 text-neutral-100 text-xs font-bold shadow-sm">Mono</button>
+                </div>
+                <div class="flex items-center space-x-1.5 overflow-x-auto">
+                    <span class="text-xs font-semibold text-gray-500">Layout (current slide):</span>
+                    <button class="arrange-btn" onclick="applyLayoutToCurrentSlide('title')">Title</button>
+                    <button class="arrange-btn" onclick="applyLayoutToCurrentSlide('content')">Title + Content</button>
+                    <button class="arrange-btn" onclick="applyLayoutToCurrentSlide('two-column')">Two Column</button>
+                    <button class="arrange-btn" onclick="applyLayoutToCurrentSlide('section')">Section</button>
+                    <button class="arrange-btn" onclick="applyLayoutToCurrentSlide('caption')">Caption</button>
+                    <button class="arrange-btn" onclick="applyLayoutToCurrentSlide('blank')">Blank</button>
+                    <span class="text-xs text-gray-400">|</span>
+                    <label class="text-xs text-gray-600">New slide
+                        <select id="new-slide-layout" class="border border-gray-300 rounded text-xs py-0.5">
+                            <option value="title">Title</option><option value="content" selected>Title + Content</option>
+                            <option value="two-column">Two Column</option><option value="section">Section</option>
+                            <option value="caption">Caption</option><option value="blank">Blank</option>
+                        </select>
+                    </label>
+                    <button class="arrange-btn" onclick="addNewSlide(document.getElementById('new-slide-layout').value)">Add Slide</button>
+                </div>
             </div>
         </div>
 
@@ -578,6 +646,10 @@
                     <i class="fa-solid fa-step-forward text-office-pptRed"></i>
                     <span>From Current Slide</span>
                 </button>
+                <button onclick="openPresenterView()" class="p-2 border border-gray-300 rounded hover:bg-gray-100 flex items-center space-x-2 text-xs font-medium" title="Presenter view in a separate window: current/next slide, speaker notes, timer">
+                    <i class="fa-solid fa-chalkboard-user text-office-pptRed"></i>
+                    <span>Presenter View</span>
+                </button>
             </div>
         </div>
 
@@ -587,6 +659,8 @@
                 <button onclick="switchViewMode('normal')" class="p-2 border rounded text-xs font-semibold text-office-pptRed bg-red-50">Normal View</button>
                 <button onclick="openSlideSorter()" class="p-2 border rounded text-xs font-medium text-gray-700 hover:bg-gray-100">Slide Sorter</button>
                 <button onclick="toggleDarkMode()" class="p-2 border rounded text-xs font-medium text-gray-700 hover:bg-gray-100">Toggle Dark Theme</button>
+                <button onclick="openPresenterView()" class="p-2 border rounded text-xs font-medium text-gray-700 hover:bg-gray-100">Presenter View</button>
+                <button onclick="openHistoryModal()" class="p-2 border rounded text-xs font-medium text-gray-700 hover:bg-gray-100" title="Named snapshots, version history and storage usage">History &amp; Storage</button>
             </div>
         </div>
     </div>
@@ -616,14 +690,17 @@
                 <!-- Drawing Layer Canvas -->
                 <canvas id="drawing-canvas"></canvas>
 
+                <div id="grid-overlay"></div>
                 <!-- Rendered Elements injected dynamically -->
                 <div id="slide-elements-layer" class="slide-scale-inner"></div>
+                <div id="smart-guides"></div>
+                <div id="marquee-box"></div>
             </div>
             <div class="mt-3 no-print">
                 <label for="speaker-notes" class="text-xs font-bold text-gray-500">Speaker Notes</label>
                 <textarea id="speaker-notes" rows="3" placeholder="Add speaker notes for this slide..."
                     class="w-full mt-1 border border-gray-300 rounded p-2 text-sm bg-white"
-                    oninput="if(slides[currentSlideIndex]){slides[currentSlideIndex].notes=this.value;schedulePersist();}"></textarea>
+                    oninput="if(slides[currentSlideIndex]){slides[currentSlideIndex].notes=this.value;schedulePersist();updatePresenterView();}"></textarea>
             </div>
             </div>
         </main>
@@ -635,6 +712,7 @@
             <span>Slide <strong id="stat-current-slide">1</strong> of <span id="stat-total-slides">1</span></span>
             <span class="border-l border-gray-300 pl-4"><i class="fa-solid fa-palette text-office-pptRed mr-1"></i><span id="stat-theme-name">Office Classic</span></span>
             <span class="hidden md:inline border-l border-gray-300 pl-4 text-emerald-600"><i class="fa-solid fa-circle-check mr-1"></i>Local autosave on</span>
+            <span class="hidden md:inline border-l border-gray-300 pl-4" id="stat-selection">0 selected</span>
         </div>
 
         <div class="flex items-center space-x-3">
@@ -680,12 +758,15 @@
                     <button onclick="printSlides()" class="w-full text-left px-3 py-2 rounded hover:bg-white/10 text-red-100 flex items-center space-x-3">
                         <i class="fa-solid fa-print w-5"></i><span>Print / PDF</span>
                     </button>
+                    <button onclick="openHistoryModal()" class="w-full text-left px-3 py-2 rounded hover:bg-white/10 text-red-100 flex items-center space-x-3">
+                        <i class="fa-solid fa-clock-rotate-left w-5"></i><span>History &amp; Storage</span>
+                    </button>
                 </nav>
             </div>
 
             <div class="text-xs text-red-200">
                 <p class="font-semibold">ComfyOffice Slides</p>
-                <p>Version 2.3</p>
+                <p>Version 3.0</p>
             </div>
         </div>
 
@@ -845,6 +926,27 @@
         </div>
     </div>
 
+    <!-- VERSION HISTORY / SNAPSHOTS / STORAGE MODAL (v3) -->
+    <div id="history-modal" role="dialog" aria-modal="true" class="fixed inset-0 bg-black/40 z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl p-5 border border-gray-200 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b pb-2 mb-3">
+                <h3 class="font-bold text-gray-800 text-sm"><i class="fa-solid fa-clock-rotate-left text-office-pptRed mr-2"></i>Version History &amp; Storage (Slides)</h3>
+                <button onclick="closeHistoryModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p id="storage-usage" class="text-xs text-gray-600 mb-3">Calculating storage usage...</p>
+            <div class="flex items-center space-x-2 mb-3">
+                <input id="snapshot-name" type="text" placeholder="Snapshot name (e.g. Before redesign)" class="flex-1 border border-gray-300 rounded px-2.5 py-1.5 text-xs outline-none focus:border-red-500">
+                <button onclick="createNamedSnapshot()" class="bg-office-pptRed hover:bg-office-pptDarkRed text-white px-3 py-1.5 rounded text-xs font-medium whitespace-nowrap">Save Snapshot</button>
+                <button onclick="createVersionSnapshot(true)" class="bg-gray-700 hover:bg-gray-800 text-white px-3 py-1.5 rounded text-xs font-medium whitespace-nowrap">Save Version Now</button>
+            </div>
+            <p class="text-[11px] text-gray-500 mb-2">Autosave runs continuously (IndexedDB, localStorage fallback). A version-history entry is also kept automatically at most every 2 minutes while editing (latest 15). Restoring first saves the current deck as a version, so a restore can itself be undone from here.</p>
+            <div id="history-list" class="space-y-1.5 text-xs"></div>
+            <div class="mt-4 flex justify-end">
+                <button onclick="closeHistoryModal()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded text-xs font-medium">Close</button>
+            </div>
+        </div>
+    </div>
+
     <!-- TOAST NOTIFICATION CONTAINER -->
     <div id="print-area" aria-hidden="true"></div>
     <div id="toast-container" class="fixed bottom-10 right-5 z-50 space-y-2 pointer-events-none no-print"></div>
@@ -869,8 +971,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         // Global Application State Data Structure
         let slides = [];
         let currentSlideIndex = 0;
-        let selectedElementId = null;
+        let selectedElementId = null;      // primary selection (compat)
+        let selectedElementIds = new Set(); // v3 multi-selection
         let copiedElementData = null;
+        let copiedElementsData = [];
+        let snapGridEnabled = false, snapGridSize = 2.5, smartGuidesEnabled = true;
+        let presenterWindow = null;
+        try{ const prefs=JSON.parse(localStorage.getItem('comfyoffice-slides-prefs-v3')||'{}');
+            snapGridEnabled=!!prefs.snapGrid; smartGuidesEnabled=prefs.smartGuides!==false;
+            if([1,2,2.5,5,10].includes(prefs.gridSize)) snapGridSize=prefs.gridSize;
+        }catch(e){}
         let currentZoom = 100;
         let isDarkMode = false;
         let isLaserActive = false;
@@ -1052,7 +1162,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     if(/^[a-zA-Z0-9]+$/.test(k)&&typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)) themeColors[k]=v.toLowerCase();
             const font=v=>(typeof v==='string')?v.replace(/[<>"']/g,'').slice(0,100):'';
             return {widthIn:clampNum(src.widthIn,1,50,13.333),heightIn:clampNum(src.heightIn,1,50,7.5),
-                themeColors,majorFont:font(src.majorFont),minorFont:font(src.minorFont)};
+                themeColors,majorFont:font(src.majorFont),minorFont:font(src.minorFont),
+                themeName:(typeof src.themeName==='string'&&/^[a-z-]{1,30}$/.test(src.themeName))?src.themeName:'',
+                accent:safeHexColor(src.accent,'')};
         }
         function slideBgCss(slide){
             if(slide.bgImage&&isSafeImageSrc(slide.bgImage))
@@ -1162,6 +1274,146 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
         const idbGet = ()=>idbRequest('readonly', store=>store.get(STORAGE_KEY));
         const idbPut = (value)=>idbRequest('readwrite', store=>store.put(value, STORAGE_KEY));
+        // v3 generic key/value over the same store (snapshots + version history).
+        const SNAP_PREFIX='comfyoffice-slides-snapshot-';
+        function kvGet(key){
+            if(storageMode==='indexeddb') return idbRequest('readonly', s=>s.get(key));
+            try{ const raw=localStorage.getItem(key); return Promise.resolve(raw?JSON.parse(raw):undefined); }
+            catch(e){ return Promise.reject(e); }
+        }
+        function kvPut(key,value){
+            if(storageMode==='indexeddb') return idbRequest('readwrite', s=>s.put(value,key));
+            try{ localStorage.setItem(key,JSON.stringify(value)); return Promise.resolve(); }
+            catch(e){ return Promise.reject(e); }
+        }
+        function kvDelete(key){
+            if(storageMode==='indexeddb') return idbRequest('readwrite', s=>s.delete(key));
+            try{ localStorage.removeItem(key); return Promise.resolve(); }catch(e){ return Promise.reject(e); }
+        }
+        async function kvSnapshotRecords(){
+            if(storageMode==='indexeddb'){
+                const [keys,vals]=await Promise.all([
+                    idbRequest('readonly', s=>s.getAllKeys()),
+                    idbRequest('readonly', s=>s.getAll())]);
+                return keys.map((k,i)=>({key:k,value:vals[i]}))
+                    .filter(r=>typeof r.key==='string'&&r.key.startsWith(SNAP_PREFIX)&&r.value&&r.value.data);
+            }
+            const out=[];
+            try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i);
+                if(k&&k.startsWith(SNAP_PREFIX)){ try{ const v=JSON.parse(localStorage.getItem(k));
+                    if(v&&v.data) out.push({key:k,value:v}); }catch(e){} } } }catch(e){}
+            return out;
+        }
+        function deckSnapshotData(){
+            return { title:document.getElementById('presentation-title').value,
+                currentSlideIndex, slides:JSON.parse(JSON.stringify(slides)),
+                deckMeta:JSON.parse(JSON.stringify(deckMeta)) };
+        }
+        let lastAutoSnapshotAt=0;
+        async function saveSnapshotRecord(kind,name){
+            const rec={ id:uid('snap_'), kind, name:String(name||'').slice(0,120),
+                createdAt:Date.now(), data:deckSnapshotData() };
+            rec.bytes=JSON.stringify(rec.data).length;
+            await kvPut(SNAP_PREFIX+rec.id, rec);
+            // Prune: keep latest 15 auto versions, latest 50 named snapshots.
+            const all=(await kvSnapshotRecords()).sort((a,b)=>b.value.createdAt-a.value.createdAt);
+            const autos=all.filter(r=>r.value.kind!=='named'), named=all.filter(r=>r.value.kind==='named');
+            for(const r of autos.slice(15)) await kvDelete(r.key);
+            for(const r of named.slice(50)) await kvDelete(r.key);
+            return rec;
+        }
+        function maybeAutoSnapshot(){
+            const now=Date.now();
+            if(now-lastAutoSnapshotAt<120000) return;
+            lastAutoSnapshotAt=now;
+            saveSnapshotRecord('auto','').catch(()=>{});
+        }
+        async function createVersionSnapshot(manual){
+            try{ await saveSnapshotRecord('auto',''); lastAutoSnapshotAt=Date.now();
+                if(manual) showToast('Version saved to history','success');
+                if(manual) refreshHistoryModal();
+            }catch(e){ showToast('Could not save version: '+(e&&e.message?e.message:e),'warning'); }
+        }
+        async function createNamedSnapshot(){
+            const input=document.getElementById('snapshot-name');
+            const name=(input.value||'').trim()||('Snapshot '+new Date().toLocaleString());
+            try{ await saveSnapshotRecord('named',name); input.value='';
+                showToast('Snapshot "'+name+'" saved','success'); refreshHistoryModal();
+            }catch(e){ showToast('Could not save snapshot: '+(e&&e.message?e.message:e),'warning'); }
+        }
+        function formatBytes(n){
+            if(!isFinite(n)) return '?';
+            if(n<1024) return n+' B';
+            if(n<1024*1024) return (n/1024).toFixed(1)+' KB';
+            return (n/1024/1024).toFixed(2)+' MB';
+        }
+        async function refreshHistoryModal(){
+            const list=document.getElementById('history-list');
+            const usage=document.getElementById('storage-usage');
+            if(!list) return;
+            list.innerHTML='<p class="text-gray-500">Loading...</p>';
+            try{
+                const records=(await kvSnapshotRecords()).sort((a,b)=>b.value.createdAt-a.value.createdAt);
+                const snapBytes=records.reduce((s,r)=>s+(r.value.bytes||JSON.stringify(r.value.data).length),0);
+                let autosaveBytes=0;
+                try{ const cur=storageMode==='indexeddb'?await idbGet():JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
+                    if(cur) autosaveBytes=JSON.stringify(cur).length; }catch(e){}
+                let estimateText='';
+                try{ if(navigator.storage&&navigator.storage.estimate){
+                    const est=await navigator.storage.estimate();
+                    if(est&&(est.usage!=null||est.quota!=null))
+                        estimateText=' Browser storage for this origin: '+formatBytes(est.usage||0)+' used'+(est.quota?' of '+formatBytes(est.quota)+' quota':'')+'.';
+                } }catch(e){}
+                usage.textContent='Slides storage ('+(storageMode==='indexeddb'?'IndexedDB':'localStorage fallback')+'): autosave '
+                    +formatBytes(autosaveBytes)+', '+records.length+' snapshot/version record(s) using '+formatBytes(snapBytes)+'.'+estimateText;
+                if(!records.length){ list.innerHTML='<p class="text-gray-500">No snapshots or versions yet. Save a snapshot above, or keep editing and autosave versions will appear.</p>'; return; }
+                list.innerHTML='';
+                records.forEach(r=>{
+                    const v=r.value;
+                    const row=document.createElement('div');
+                    row.className='flex items-center space-x-2 border border-gray-200 rounded px-2.5 py-1.5';
+                    const label=document.createElement('span'); label.className='flex-1 min-w-0';
+                    const title=document.createElement('span'); title.className='font-semibold text-gray-800 block truncate';
+                    title.textContent=v.kind==='named'?('Snapshot: '+(v.name||'(unnamed)')):'Auto version';
+                    const meta=document.createElement('span'); meta.className='text-gray-500';
+                    meta.textContent=new Date(v.createdAt).toLocaleString()+' - '+((v.data.slides||[]).length)+' slide(s), '+formatBytes(v.bytes||0);
+                    label.append(title,meta);
+                    const restore=document.createElement('button');
+                    restore.className='arrange-btn'; restore.textContent='Restore';
+                    restore.onclick=()=>restoreSnapshot(r.key);
+                    const del=document.createElement('button');
+                    del.className='arrange-btn'; del.textContent='Delete';
+                    del.onclick=async()=>{ if(confirm('Delete this '+(v.kind==='named'?'snapshot':'version')+'?')){
+                        await kvDelete(r.key); refreshHistoryModal(); } };
+                    row.append(label,restore,del);
+                    list.appendChild(row);
+                });
+            }catch(e){
+                usage.textContent='Storage usage unavailable: '+(e&&e.message?e.message:e);
+                list.innerHTML='<p class="text-gray-500">Could not read history records.</p>';
+            }
+        }
+        function openHistoryModal(){
+            document.getElementById('history-modal').classList.remove('hidden');
+            refreshHistoryModal();
+        }
+        function closeHistoryModal(){ document.getElementById('history-modal').classList.add('hidden'); }
+        async function restoreSnapshot(key){
+            const rec=await kvGet(key).catch(()=>null);
+            if(!rec||!rec.data){ showToast('Snapshot not found','warning'); return; }
+            const valid=validateDeck(rec.data);
+            if(!valid){ showToast('Snapshot data is invalid','warning'); return; }
+            if(!confirm('Restore this '+(rec.kind==='named'?'snapshot':'version')+'? The current deck is saved as a version first.')) return;
+            try{ await saveSnapshotRecord('auto',''); }catch(e){}
+            resetDeckState();
+            slides=valid;
+            if(rec.data.deckMeta&&typeof rec.data.deckMeta==='object') deckMeta=sanitizeDeckMeta(rec.data.deckMeta);
+            currentSlideIndex=Math.min(Math.max(0,rec.data.currentSlideIndex|0),slides.length-1);
+            if(typeof rec.data.title==='string') document.getElementById('presentation-title').value=rec.data.title.slice(0,200);
+            saveHistoryState(); renderThumbnails(); renderActiveSlide(); updatePresenterView();
+            closeHistoryModal(); toggleBackstage(false);
+            showToast('Restored '+(rec.kind==='named'?('snapshot "'+(rec.name||'')+'"'):'version'),'success');
+        }
         function savedStatusText(){
             return storageMode==='localstorage'
                 ? 'Saved locally (localStorage fallback)'
@@ -1184,6 +1436,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
                 if(persistGeneration===gen){
                     deckDirty=false; setSaveStatus(savedStatusText());
+                    maybeAutoSnapshot();
                 }
             }catch(e){
                 deckDirty=true;
@@ -1263,6 +1516,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         name: typeof el.name==='string'?el.name.slice(0,200):'',
                         alt: typeof el.alt==='string'?el.alt.slice(0,500):'',
                         hidden: !!el.hidden,
+                        groupId: (typeof el.groupId==='string'&&/^[a-zA-Z0-9_-]{1,60}$/.test(el.groupId))?el.groupId:'',
+                        role: ['title','body','body2','caption'].includes(el.role)?el.role:'',
                         rotation: clampNum(el.rotation,-360,360,0),
                         flipH: !!el.flipH, flipV: !!el.flipV,
                         prst: typeof el.prst==='string'&&/^[a-zA-Z][a-zA-Z0-9]*$/.test(el.prst)?el.prst:'',
@@ -1290,6 +1545,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     bgGradient: safeGradient(sl.bgGradient),
                     bgImage: (typeof sl.bgImage==='string'&&isSafeImageSrc(sl.bgImage))?sl.bgImage:null,
                     notes: typeof sl.notes==='string'?sl.notes.slice(0,20000):'',
+                    layout: ['title','content','two-column','section','caption','blank'].includes(sl.layout)?sl.layout:'',
+                    theme: (typeof sl.theme==='string'&&/^[a-z-]{1,30}$/.test(sl.theme))?sl.theme:'',
                     hidden: !!sl.hidden,
                     transitionName: typeof sl.transitionName==='string'&&/^[a-zA-Z]+$/.test(sl.transitionName)?sl.transitionName:'',
                     transitionDur: Math.round(clampNum(sl.transitionDur,0,10000,0)),
@@ -1305,7 +1562,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             return out;
         }
         function resetDeckState(){
-            selectedElementId=null; copiedElementData=null;
+            clearSelection(); copiedElementData=null; copiedElementsData=[];
             historyStack=[]; historyStep=-1;
             if(isDrawingActive) toggleDrawingTool(false);
         }
@@ -1352,6 +1609,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
             // Initialize Interact.js Drag & Resize Engine
             initInteractJS();
+            initMarqueeSelection();
+            const sg=document.getElementById('snap-grid-toggle'); if(sg) sg.checked=snapGridEnabled;
+            const gs=document.getElementById('snap-grid-size'); if(gs) gs.value=String(snapGridSize);
+            const gu=document.getElementById('smart-guides-toggle'); if(gu) gu.checked=smartGuidesEnabled;
+            updateGridOverlay(); updateSelectionVisuals();
         });
 
         // Toast Notification System
@@ -1477,6 +1739,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 transition: transition,
                 elements: elements,
                 notes: '',
+                layout: '',
+                theme: '',
                 inkStrokes: []
             };
         }
@@ -1492,6 +1756,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 height: height,
                 content: content,
                 animation: '',
+                groupId: '',
+                role: '',
+                rotation: 0,
                 style: Object.assign({
                     fontSize: '18px',
                     fontFamily: 'Segoe UI',
@@ -1574,14 +1841,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
                 domEl.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    selectElement(el.id);
+                    selectElement(el.id, e);
                 });
                 if (['chart','smartart','media'].includes(el.type)) {
                     domEl.addEventListener('dblclick', (e) => { e.stopPropagation(); editRichElement(el.id); });
                 }
 
-                const delBtn = domEl.querySelector('.element-delete-btn');
-                if (delBtn) delBtn.addEventListener('click', (e)=>{ e.stopPropagation(); selectedElementId=el.id; deleteSelectedElement(); });
                 if (contentDiv && !['chart','smartart','media'].includes(el.type)) {
                     let thumbTimer=null;
                     contentDiv.addEventListener('paste', (e)=>{
@@ -1612,12 +1877,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
             });
 
-            canvas.onclick = () => deselectElement();
+            canvas.onclick = (e) => { if(suppressCanvasClick){ suppressCanvasClick=false; return; }
+                if(!e.target.closest('.slide-element')) deselectElement(); };
+            updateGridOverlay();
             const tsel=document.getElementById('transition-select');
             if (tsel) tsel.value=TRANS_CLASSES.includes(slide.transition)?slide.transition:'trans-fade';
             fitSlideScales();
             redrawInk();
             updateStatThemeName();
+            updateSelectionVisuals();
         }
 
         // Helper to Generate HTML string for Slide Elements
@@ -2039,7 +2307,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
         function renderElementsHTML(elements, isMainCanvas = false, animate = false) {
             return elements.map(el => {
-                const isSelected = isMainCanvas && el.id === selectedElementId;
+                const isSelected = isMainCanvas && selectedElementIds.has(el.id);
                 const isEditable = isMainCanvas && (el.type === 'text' || el.type === 'shape' || el.type === 'table');
                 let innerHtml = el.type==='chart' ? chartSvg(el)
                     : el.type==='smartart' ? smartArtSvg(el)
@@ -2089,6 +2357,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     ">
                         <div class="element-content" ${isEditable ? 'contenteditable="true" spellcheck="false"' : ''}>${innerHtml}</div>
                         ${isSelected ? `
+                            ${el.id===selectedElementId?'<div class="rotate-handle" title="Drag to rotate (Shift = 15 degree steps)">&#8635;</div>':''}
                             <button type="button" class="element-delete-btn" title="Delete element" aria-label="Delete element">&times;</button>
                             <div class="resize-handle handle-nw" data-handle="nw"></div>
                             <div class="resize-handle handle-ne" data-handle="ne"></div>
@@ -2103,10 +2372,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         // Slide Management Functions
         function selectSlide(idx) {
             currentSlideIndex = idx;
-            selectedElementId = null;
+            clearSelection();
             renderThumbnails();
             renderActiveSlide();
             schedulePersist();
+            updatePresenterView();
         }
 
         function addNewSlide(layout = 'title') {
@@ -2116,14 +2386,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     createElementObj('text', 10, 30, 80, 20, '<h1 style="font-size: 44px; font-weight: bold; color: #c43e1c;">New Slide Title</h1>'),
                     createElementObj('text', 10, 52, 80, 20, '<p style="font-size: 22px; color: #475569;">Add subtitle or details here</p>')
                 ]);
-            } else {
+                newSlide.elements[0].role='title'; newSlide.elements[1].role='body';
+                newSlide.layout='title';
+            } else if (layout === 'content') {
                 newSlide = createSlideObj('#ffffff', [
                     createElementObj('text', 8, 8, 80, 15, '<h2 style="font-size: 32px; font-weight: bold; color: #1e293b;">Section Title Header</h2>'),
-                    createElementObj('text', 8, 28, 84, 60, '<p style="font-size: 18px; color: #334155;">• Enter detailed bullet points or content here.<br>• Click element to edit style, size, or position.</p>')
+                    createElementObj('text', 8, 28, 84, 60, '<p style="font-size: 18px; color: #334155;">\u2022 Enter detailed bullet points or content here.<br>\u2022 Click element to edit style, size, or position.</p>')
                 ]);
+                newSlide.elements[0].role='title'; newSlide.elements[1].role='body';
+                newSlide.layout='content';
+            } else {
+                newSlide = makeLayoutSlide(layout);
             }
             slides.splice(currentSlideIndex + 1, 0, newSlide);
             currentSlideIndex++;
+            clearSelection();
             saveHistoryState();
             renderThumbnails();
             renderActiveSlide();
@@ -2137,8 +2414,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function duplicateSlideAt(idx) {
             const clone = JSON.parse(JSON.stringify(slides[idx]));
             clone.id = uid('slide_');
-            clone.elements.forEach(e=>{ e.id = uid('el_'); });
-            selectedElementId = null;
+            const groupMap={};
+            clone.elements.forEach(e=>{ e.id = uid('el_');
+                if(e.groupId){ if(!groupMap[e.groupId]) groupMap[e.groupId]=uid('grp_'); e.groupId=groupMap[e.groupId]; } });
+            clearSelection();
             slides.splice(idx + 1, 0, clone);
             currentSlideIndex = idx + 1;
             saveHistoryState();
@@ -2160,38 +2439,91 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             if (idx < currentSlideIndex) currentSlideIndex--;
             if (currentSlideIndex >= slides.length) currentSlideIndex = slides.length - 1;
             if (currentSlideIndex < 0) currentSlideIndex = 0;
-            selectedElementId = null;
+            clearSelection();
             saveHistoryState();
             renderThumbnails();
             renderActiveSlide();
             showToast('Slide removed', 'info');
         }
 
-        // Interact.js Dragging & Resizing Integration
+        // Interact.js Dragging & Resizing Integration (v3: multi-drag, snap, smart guides)
+        let dragState=null, suppressElementClickUntil=0;
+        function hideSmartGuides(){ const g=document.getElementById('smart-guides'); if(g) g.innerHTML=''; }
+        function showSmartGuides(guides){
+            const g=document.getElementById('smart-guides'); if(!g) return;
+            g.innerHTML=guides.map(guide=>guide.axis==='v'
+                ? '<div class="smart-guide smart-guide-v" style="left:'+guide.at+'%"></div>'
+                : '<div class="smart-guide smart-guide-h" style="top:'+guide.at+'%"></div>').join('');
+        }
+        function selectionBBox(els){
+            if(!els.length) return null;
+            const x=Math.min(...els.map(e=>e.x)), y=Math.min(...els.map(e=>e.y));
+            const r=Math.max(...els.map(e=>e.x+e.width)), b=Math.max(...els.map(e=>e.y+e.height));
+            return {x,y,width:r-x,height:b-y,right:r,bottom:b,cx:(x+r)/2,cy:(y+b)/2};
+        }
         function initInteractJS() {
             interact('#slide-elements-layer .slide-element').draggable({
-                ignoreFrom: '.resize-handle, .element-delete-btn',
+                ignoreFrom: '.resize-handle, .element-delete-btn, .rotate-handle',
                 listeners: {
-                    move(event) {
+                    start(event) {
                         if (isDrawingActive) return;
-                        const target = event.target;
-                        const slide = slides[currentSlideIndex];
-                        const elObj = slide.elements.find(e => e.id === target.dataset.elementId);
-                        if (!elObj) return;
-
+                        const id=event.target.dataset.elementId;
+                        if(!selectedElementIds.has(id)) selectElement(id, event.originalEvent);
+                        const slide=slides[currentSlideIndex];
+                        const els=getSelectedElements();
+                        dragState={ cumX:0, cumY:0,
+                            starts:new Map(els.map(e=>[e.id,{x:e.x,y:e.y}])),
+                            bbox:selectionBBox(els),
+                            others:slide.elements.filter(e=>!selectedElementIds.has(e.id)) };
+                    },
+                    move(event) {
+                        if (isDrawingActive || !dragState) return;
                         const parentRect = document.getElementById('active-slide-canvas').getBoundingClientRect();
-                        
-                        // Convert delta pixel movement to percentage
-                        const dxPercent = (event.dx / parentRect.width) * 100;
-                        const dyPercent = (event.dy / parentRect.height) * 100;
-
-                        elObj.x = clampNum(elObj.x + dxPercent, 0, Math.max(0,100-elObj.width), elObj.x);
-                        elObj.y = clampNum(elObj.y + dyPercent, 0, Math.max(0,100-elObj.height), elObj.y);
-
-                        target.style.left = `${elObj.x}%`;
-                        target.style.top = `${elObj.y}%`;
+                        dragState.cumX += (event.dx / parentRect.width) * 100;
+                        dragState.cumY += (event.dy / parentRect.height) * 100;
+                        let dx=dragState.cumX, dy=dragState.cumY;
+                        const bb=dragState.bbox, guides=[];
+                        if(bb){
+                            // Snap to grid (bbox left/top).
+                            if(snapGridEnabled){
+                                dx=Math.round((bb.x+dx)/snapGridSize)*snapGridSize-bb.x;
+                                dy=Math.round((bb.y+dy)/snapGridSize)*snapGridSize-bb.y;
+                            }
+                            // Smart guides: bbox edges/centres vs slide + other elements.
+                            if(smartGuidesEnabled){
+                                const xTargets=[0,50,100], yTargets=[0,50,100];
+                                dragState.others.forEach(o=>{ xTargets.push(o.x,o.x+o.width/2,o.x+o.width);
+                                    yTargets.push(o.y,o.y+o.height/2,o.y+o.height); });
+                                const snapAxis=(edges,targets,delta)=>{
+                                    let best=null;
+                                    edges.forEach(edge=>targets.forEach(target=>{
+                                        const adj=target-(edge+delta);
+                                        if(Math.abs(adj)<=0.8&&(!best||Math.abs(adj)<Math.abs(best.adj)))
+                                            best={adj,target};
+                                    }));
+                                    return best;
+                                };
+                                const sx=snapAxis([bb.x,bb.cx,bb.right],xTargets,dx);
+                                if(sx){ dx+=sx.adj; guides.push({axis:'v',at:sx.target}); }
+                                const sy=snapAxis([bb.y,bb.cy,bb.bottom],yTargets,dy);
+                                if(sy){ dy+=sy.adj; guides.push({axis:'h',at:sy.target}); }
+                            }
+                            // Keep the whole selection on the slide.
+                            dx=clampNum(dx,-bb.x,100-bb.right,dx);
+                            dy=clampNum(dy,-bb.y,100-bb.bottom,dy);
+                        }
+                        showSmartGuides(guides);
+                        getSelectedElements().forEach(elObj=>{
+                            const s=dragState.starts.get(elObj.id); if(!s) return;
+                            elObj.x=s.x+dx; elObj.y=s.y+dy;
+                            const dom=mainElementDom(elObj.id);
+                            if(dom){ dom.style.left=elObj.x+'%'; dom.style.top=elObj.y+'%'; }
+                        });
                     },
                     end() {
+                        if(dragState&&(Math.abs(dragState.cumX)>0.3||Math.abs(dragState.cumY)>0.3))
+                            suppressElementClickUntil=Date.now()+300;
+                        dragState=null; hideSmartGuides();
                         renderThumbnails();
                         saveHistoryState();
                     }
@@ -2204,19 +2536,23 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         const slide = slides[currentSlideIndex];
                         const elObj = slide.elements.find(e => e.id === target.dataset.elementId);
                         if (!elObj) return;
-
                         const parentRect = document.getElementById('active-slide-canvas').getBoundingClientRect();
-
-                        const wPercent = (event.rect.width / parentRect.width) * 100;
-                        const hPercent = (event.rect.height / parentRect.height) * 100;
-                        const xPercent = (event.deltaRect.left / parentRect.width) * 100;
-                        const yPercent = (event.deltaRect.top / parentRect.height) * 100;
-
+                        let wPercent = (event.rect.width / parentRect.width) * 100;
+                        let hPercent = (event.rect.height / parentRect.height) * 100;
+                        let xPercent = (event.deltaRect.left / parentRect.width) * 100;
+                        let yPercent = (event.deltaRect.top / parentRect.height) * 100;
+                        if(snapGridEnabled){
+                            const snap=v=>Math.round(v/snapGridSize)*snapGridSize;
+                            // Snap the moving edges; keep the anchored edge put via delta.
+                            if(event.deltaRect.left) xPercent=snap(elObj.x+xPercent)-elObj.x;
+                            if(event.deltaRect.top) yPercent=snap(elObj.y+yPercent)-elObj.y;
+                            wPercent=Math.max(snapGridSize,snap(wPercent));
+                            hPercent=Math.max(snapGridSize,snap(hPercent));
+                        }
                         elObj.width = clampNum(wPercent, 2, Math.max(2,100-elObj.x), elObj.width);
                         elObj.height = clampNum(hPercent, 2, Math.max(2,100-elObj.y), elObj.height);
                         elObj.x = clampNum(elObj.x + xPercent, 0, Math.max(0,100-elObj.width), elObj.x);
                         elObj.y = clampNum(elObj.y + yPercent, 0, Math.max(0,100-elObj.height), elObj.y);
-
                         target.style.width = `${elObj.width}%`;
                         target.style.height = `${elObj.height}%`;
                         target.style.left = `${elObj.x}%`;
@@ -2228,6 +2564,56 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     }
                 }
             });
+        }
+
+        // Marquee (rubber-band) selection on empty canvas area.
+        let suppressCanvasClick=false;
+        function initMarqueeSelection(){
+            const canvas=document.getElementById('active-slide-canvas');
+            const box=document.getElementById('marquee-box');
+            if(!canvas||!box||canvas.dataset.marqueeBound) return;
+            canvas.dataset.marqueeBound='1';
+            let start=null;
+            const posPct=e=>{ const r=canvas.getBoundingClientRect();
+                return { x:clampNum((e.clientX-r.left)/r.width*100,0,100,0),
+                         y:clampNum((e.clientY-r.top)/r.height*100,0,100,0) }; };
+            canvas.addEventListener('pointerdown',e=>{
+                if(isDrawingActive||isSlideShowActive) return;
+                if(e.target.closest('.slide-element')||e.target.closest('button')) return;
+                start={...posPct(e), additive:e.shiftKey||e.ctrlKey||e.metaKey, moved:false};
+                canvas.setPointerCapture&&e.pointerId!==undefined&&canvas.setPointerCapture(e.pointerId);
+            });
+            canvas.addEventListener('pointermove',e=>{
+                if(!start) return;
+                const cur=posPct(e);
+                const x=Math.min(start.x,cur.x), y=Math.min(start.y,cur.y);
+                const w=Math.abs(cur.x-start.x), h=Math.abs(cur.y-start.y);
+                if(w>0.4||h>0.4) start.moved=true;
+                if(!start.moved) return;
+                box.style.display='block';
+                box.style.left=x+'%'; box.style.top=y+'%';
+                box.style.width=w+'%'; box.style.height=h+'%';
+                start.rect={x,y,right:x+w,bottom:y+h};
+            });
+            const finish=e=>{
+                if(!start) return;
+                const wasMoved=start.moved, rect=start.rect, additive=start.additive;
+                start=null; box.style.display='none';
+                if(!wasMoved||!rect) return;
+                suppressCanvasClick=true;
+                const slide=slides[currentSlideIndex]; if(!slide) return;
+                const hit=slide.elements.filter(el=>
+                    el.x<rect.right&&el.x+el.width>rect.x&&el.y<rect.bottom&&el.y+el.height>rect.y)
+                    .map(el=>el.id);
+                const expanded=expandGroupIds(hit);
+                if(additive){
+                    const next=new Set(selectedElementIds);
+                    expanded.forEach(id=>next.add(id));
+                    setSelection([...next], expanded[expanded.length-1]||selectedElementId);
+                }else setSelection(expanded);
+            };
+            canvas.addEventListener('pointerup',finish);
+            canvas.addEventListener('pointercancel',finish);
         }
 
         // Selection & Element Manipulation
@@ -2249,41 +2635,81 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const tc=document.getElementById('text-color'); const hex=toHex(color); if(tc&&hex) tc.value=hex;
             const bc=document.getElementById('bg-color'); const bhex=toHex(elObj.style.backgroundColor||''); if(bc&&bhex) bc.value=bhex;
         }
-        function selectElement(id) {
+        // --- v3 selection model: selectedElementIds (Set) + selectedElementId (primary) ---
+        function expandGroupIds(ids){
+            const slide=slides[currentSlideIndex]; if(!slide) return [...ids];
+            const out=new Set(ids), groups=new Set();
+            slide.elements.forEach(el=>{ if(out.has(el.id)&&el.groupId) groups.add(el.groupId); });
+            if(groups.size) slide.elements.forEach(el=>{ if(el.groupId&&groups.has(el.groupId)) out.add(el.id); });
+            return [...out];
+        }
+        function setSelection(ids, primaryId){
+            const slide=slides[currentSlideIndex];
+            const valid=slide?ids.filter(id=>slide.elements.some(e=>e.id===id)):[];
+            selectedElementIds=new Set(valid);
+            selectedElementId=(primaryId&&selectedElementIds.has(primaryId))?primaryId:(valid[valid.length-1]||null);
+            const primary=slide?slide.elements.find(e=>e.id===selectedElementId):null;
+            if(primary) syncFontControls(primary);
+            updateSelectionVisuals();
+        }
+        function clearSelection(){
+            selectedElementIds=new Set(); selectedElementId=null;
+            updateSelectionVisuals();
+        }
+        function getSelectedElements(){
+            const slide=slides[currentSlideIndex]; if(!slide) return [];
+            return slide.elements.filter(el=>selectedElementIds.has(el.id));
+        }
+        function selectAllElements(){
+            const slide=slides[currentSlideIndex]; if(!slide) return;
+            setSelection(slide.elements.map(e=>e.id));
+            showToast(slide.elements.length+' element(s) selected','info');
+        }
+        function selectElement(id, event) {
             const slide=slides[currentSlideIndex];
             const elObj=slide?slide.elements.find(e=>e.id===id):null;
-            if (selectedElementId === id) { syncFontControls(elObj); return; }
-            selectedElementId = id;
-            syncFontControls(elObj);
-            updateSelectionVisuals();
-            const domEl = mainElementDom(id);
-            const delBtn = domEl && domEl.querySelector('.element-delete-btn');
-            if (delBtn) delBtn.addEventListener('click', (e)=>{ e.stopPropagation(); deleteSelectedElement(); });
+            if(!elObj) return;
+            const additive=!!(event&&(event.shiftKey||event.ctrlKey||event.metaKey));
+            const groupIds=expandGroupIds([id]);
+            if(additive){
+                const next=new Set(selectedElementIds);
+                if(groupIds.every(g=>next.has(g))) groupIds.forEach(g=>next.delete(g));
+                else groupIds.forEach(g=>next.add(g));
+                setSelection([...next], next.has(id)?id:undefined);
+            }else if(event&&Date.now()<suppressElementClickUntil&&selectedElementIds.has(id)){
+                // Click generated by finishing a multi-drag: keep the selection.
+                selectedElementId=id; syncFontControls(elObj); updateSelectionVisuals();
+            }else setSelection(groupIds, id);
         }
         function deleteSelectedElement() {
-            if (!selectedElementId) { showToast('Select an element first','warning'); return; }
+            if (!selectedElementIds.size) { showToast('Select an element first','warning'); return; }
             const slide = slides[currentSlideIndex];
-            slide.elements = slide.elements.filter(el => el.id !== selectedElementId);
-            selectedElementId = null;
+            const n=selectedElementIds.size;
+            slide.elements = slide.elements.filter(el => !selectedElementIds.has(el.id));
+            clearSelection();
             renderActiveSlide(); renderThumbnails(); saveHistoryState();
-            showToast('Element deleted','info');
+            showToast(n>1?n+' elements deleted':'Element deleted','info');
         }
-
         function deselectElement() {
-            if (selectedElementId) {
-                selectedElementId = null;
-                updateSelectionVisuals();
-            }
+            if (selectedElementIds.size) clearSelection();
         }
-
         function updateSelectionVisuals() {
             const layer = document.getElementById('slide-elements-layer');
+            const count=selectedElementIds.size;
+            const countEl=document.getElementById('selection-count');
+            if(countEl) countEl.textContent=count+' selected';
+            const statEl=document.getElementById('stat-selection');
+            if(statEl) statEl.textContent=count+' selected';
+            const slide=slides[currentSlideIndex];
+            const primary=slide?slide.elements.find(e=>e.id===selectedElementId):null;
+            const rot=document.getElementById('rotation-input');
+            if(rot&&document.activeElement!==rot) rot.value=primary?Math.round(clampNum(primary.rotation,-360,360,0)):0;
             if (!layer) return;
-
             layer.querySelectorAll('.slide-element').forEach(domEl => {
-                const isSelected = (domEl.dataset.elementId === selectedElementId);
+                const isSelected = selectedElementIds.has(domEl.dataset.elementId);
+                domEl.classList.toggle('selected', isSelected);
+                domEl.classList.toggle('multi-selected', isSelected&&count>1);
                 if (isSelected) {
-                    domEl.classList.add('selected');
                     if (!domEl.querySelector('.resize-handle')) {
                         domEl.insertAdjacentHTML('beforeend', `
                             <button type="button" class="element-delete-btn" title="Delete element" aria-label="Delete element">&times;</button>
@@ -2292,59 +2718,225 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             <div class="resize-handle handle-sw" data-handle="sw"></div>
                             <div class="resize-handle handle-se" data-handle="se"></div>
                         `);
+                        const delBtn=domEl.querySelector('.element-delete-btn');
+                        if(delBtn&&!delBtn.dataset.bound){ delBtn.dataset.bound='1';
+                            delBtn.addEventListener('click',e=>{ e.stopPropagation();
+                            if(!selectedElementIds.has(domEl.dataset.elementId)) setSelection([domEl.dataset.elementId]);
+                            deleteSelectedElement(); }); }
                     }
+                    const existingDel=domEl.querySelector('.element-delete-btn');
+                    if(existingDel&&!existingDel.dataset.bound){ existingDel.dataset.bound='1';
+                        existingDel.addEventListener('click',e=>{ e.stopPropagation();
+                            if(!selectedElementIds.has(domEl.dataset.elementId)) setSelection([domEl.dataset.elementId]);
+                            deleteSelectedElement(); }); }
+                    const wantRotate=domEl.dataset.elementId===selectedElementId;
+                    let rh=domEl.querySelector('.rotate-handle');
+                    if(wantRotate&&!rh){
+                        domEl.insertAdjacentHTML('beforeend',
+                            '<div class="rotate-handle" title="Drag to rotate (Shift = 15 degree steps)">&#8635;</div>');
+                        rh=domEl.querySelector('.rotate-handle');
+                    }
+                    if(rh&&!wantRotate){ rh.remove(); rh=null; }
+                    if(rh&&!rh.dataset.bound){ rh.dataset.bound='1'; bindRotateHandle(rh, domEl.dataset.elementId); }
                 } else {
-                    domEl.classList.remove('selected');
-                    domEl.querySelectorAll('.resize-handle, .element-delete-btn').forEach(h => h.remove());
+                    domEl.querySelectorAll('.resize-handle, .element-delete-btn, .rotate-handle').forEach(h => h.remove());
                 }
             });
         }
-
+        function bindRotateHandle(handle, elementId){
+            handle.addEventListener('pointerdown',e=>{
+                e.preventDefault(); e.stopPropagation();
+                const canvas=document.getElementById('active-slide-canvas');
+                const slide=slides[currentSlideIndex];
+                const els=getSelectedElements(); if(!els.length) return;
+                const rect=canvas.getBoundingClientRect();
+                const bb=selectionBBox(els);
+                const cx=rect.left+(bb.cx/100)*rect.width, cy=rect.top+(bb.cy/100)*rect.height;
+                const startAngle=Math.atan2(e.clientY-cy,e.clientX-cx)*180/Math.PI;
+                const startRot=new Map(els.map(el=>[el.id,clampNum(el.rotation,-360,360,0)]));
+                handle.setPointerCapture&&e.pointerId!==undefined&&handle.setPointerCapture(e.pointerId);
+                const move=ev=>{
+                    let delta=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI-startAngle;
+                    if(ev.shiftKey) delta=Math.round(delta/15)*15;
+                    els.forEach(el=>{
+                        let r=(startRot.get(el.id)||0)+delta;
+                        r=((r+180)%360+360)%360-180;
+                        el.rotation=Math.round(r*10)/10;
+                        const dom=mainElementDom(el.id);
+                        if(dom) dom.style.transform='rotate('+el.rotation+'deg) scale('+(el.flipH?-1:1)+','+(el.flipV?-1:1)+')';
+                    });
+                    const rot=document.getElementById('rotation-input');
+                    const primary=els.find(el=>el.id===selectedElementId)||els[0];
+                    if(rot) rot.value=Math.round(primary.rotation);
+                };
+                const up=()=>{
+                    handle.removeEventListener('pointermove',move);
+                    handle.removeEventListener('pointerup',up);
+                    handle.removeEventListener('pointercancel',up);
+                    renderThumbnails(); saveHistoryState();
+                };
+                handle.addEventListener('pointermove',move);
+                handle.addEventListener('pointerup',up);
+                handle.addEventListener('pointercancel',up);
+            });
+            handle.addEventListener('click',e=>e.stopPropagation());
+        }
+        // --- Arrange operations (v3) ---
+        function afterArrange(msg){
+            renderActiveSlide(); renderThumbnails(); saveHistoryState();
+            if(msg) showToast(msg,'info');
+        }
+        function alignSelected(mode){
+            const els=getSelectedElements();
+            if(!els.length){ showToast('Select an element first','warning'); return; }
+            const bb=selectionBBox(els);
+            const single=els.length===1;
+            els.forEach(el=>{
+                if(mode==='left') el.x=single?0:bb.x;
+                else if(mode==='right') el.x=(single?100:bb.right)-el.width;
+                else if(mode==='centerH') el.x=(single?50:bb.cx)-el.width/2;
+                else if(mode==='top') el.y=single?0:bb.y;
+                else if(mode==='bottom') el.y=(single?100:bb.bottom)-el.height;
+                else if(mode==='middle') el.y=(single?50:bb.cy)-el.height/2;
+                el.x=clampNum(el.x,0,Math.max(0,100-el.width),el.x);
+                el.y=clampNum(el.y,0,Math.max(0,100-el.height),el.y);
+            });
+            afterArrange('Aligned '+els.length+' element(s)');
+        }
+        function distributeSelected(axis){
+            const els=getSelectedElements();
+            if(els.length<3){ showToast('Select 3 or more elements to distribute','warning'); return; }
+            const horiz=axis==='h';
+            const sorted=[...els].sort((a,b)=>horiz?a.x-b.x:a.y-b.y);
+            const start=horiz?sorted[0].x:sorted[0].y;
+            const last=sorted[sorted.length-1];
+            const end=horiz?last.x+last.width:last.y+last.height;
+            const totalSize=sorted.reduce((s,el)=>s+(horiz?el.width:el.height),0);
+            const gap=(end-start-totalSize)/(sorted.length-1);
+            let cursor=start;
+            sorted.forEach(el=>{
+                if(horiz){ el.x=cursor; cursor+=el.width+gap; }
+                else { el.y=cursor; cursor+=el.height+gap; }
+            });
+            afterArrange('Distributed '+els.length+' elements '+(horiz?'horizontally':'vertically'));
+        }
+        function groupSelected(){
+            const els=getSelectedElements();
+            if(els.length<2){ showToast('Select 2 or more elements to group (Shift+click or drag)','warning'); return; }
+            const gid=uid('grp_');
+            els.forEach(el=>el.groupId=gid);
+            afterArrange('Grouped '+els.length+' elements');
+        }
+        function ungroupSelected(){
+            const els=getSelectedElements();
+            const grouped=els.filter(el=>el.groupId);
+            if(!grouped.length){ showToast('Selected element(s) are not grouped','warning'); return; }
+            const gids=new Set(grouped.map(el=>el.groupId));
+            slides[currentSlideIndex].elements.forEach(el=>{ if(gids.has(el.groupId)) el.groupId=''; });
+            afterArrange('Ungrouped '+grouped.length+' elements');
+        }
+        function moveSelectedZ(mode){
+            const slide=slides[currentSlideIndex];
+            if(!selectedElementIds.size){ showToast('Select an element first','warning'); return; }
+            // Stable order by current z, then array position; array order is what PPTX export uses.
+            const ordered=slide.elements.map((el,i)=>({el,i}))
+                .sort((a,b)=>(parseInt(a.el.style.zIndex)||10)-(parseInt(b.el.style.zIndex)||10)||a.i-b.i)
+                .map(x=>x.el);
+            const sel=ordered.filter(el=>selectedElementIds.has(el.id));
+            const rest=ordered.filter(el=>!selectedElementIds.has(el.id));
+            let next;
+            if(mode==='front') next=rest.concat(sel);
+            else if(mode==='back') next=sel.concat(rest);
+            else if(mode==='forward'){
+                next=[...ordered];
+                for(let i=next.length-2;i>=0;i--){
+                    if(selectedElementIds.has(next[i].id)&&!selectedElementIds.has(next[i+1].id))
+                        [next[i],next[i+1]]=[next[i+1],next[i]];
+                }
+            }else{
+                next=[...ordered];
+                for(let i=1;i<next.length;i++){
+                    if(selectedElementIds.has(next[i].id)&&!selectedElementIds.has(next[i-1].id))
+                        [next[i],next[i-1]]=[next[i-1],next[i]];
+                }
+            }
+            next.forEach((el,i)=>{ el.style.zIndex=10+i; });
+            slide.elements=next;
+            afterArrange(mode==='front'?'Brought to front':mode==='back'?'Sent to back':
+                mode==='forward'?'Brought forward':'Sent backward');
+        }
+        function setSelectedRotation(deg){
+            const els=getSelectedElements();
+            if(!els.length){ showToast('Select an element first','warning'); return; }
+            let r=clampNum(deg,-360,360,0);
+            r=((r+180)%360+360)%360-180;
+            els.forEach(el=>el.rotation=Math.round(r*10)/10);
+            afterArrange('Rotation set to '+Math.round(r)+' degrees');
+        }
+        function rotateSelectedBy(delta){
+            const els=getSelectedElements();
+            if(!els.length){ showToast('Select an element first','warning'); return; }
+            els.forEach(el=>{
+                let r=clampNum(el.rotation,-360,360,0)+delta;
+                el.rotation=Math.round((((r+180)%360+360)%360-180)*10)/10;
+            });
+            afterArrange('Rotated by '+delta+' degrees');
+        }
+        function saveSnapPrefs(){
+            try{ localStorage.setItem('comfyoffice-slides-prefs-v3',JSON.stringify(
+                {snapGrid:snapGridEnabled,gridSize:snapGridSize,smartGuides:smartGuidesEnabled})); }catch(e){}
+        }
+        function setSnapGrid(on){ snapGridEnabled=!!on; saveSnapPrefs(); updateGridOverlay();
+            showToast('Snap to grid '+(on?'on':'off'),'info'); }
+        function setGridSize(v){ const n=parseFloat(v); if([1,2,2.5,5,10].includes(n)) snapGridSize=n;
+            saveSnapPrefs(); updateGridOverlay(); }
+        function setSmartGuides(on){ smartGuidesEnabled=!!on; saveSnapPrefs(); if(!on) hideSmartGuides();
+            showToast('Smart guides '+(on?'on':'off'),'info'); }
+        function updateGridOverlay(){
+            const g=document.getElementById('grid-overlay'); if(!g) return;
+            if(!snapGridEnabled){ g.style.display='none'; return; }
+            const canvas=document.getElementById('active-slide-canvas');
+            const w=canvas?canvas.clientWidth:1000, h=canvas?canvas.clientHeight:562;
+            const stepX=w*snapGridSize/100, stepY=h*snapGridSize/100;
+            g.style.display='block';
+            g.style.backgroundImage='linear-gradient(to right, rgba(37,99,235,.18) 1px, transparent 1px),'+
+                'linear-gradient(to bottom, rgba(37,99,235,.18) 1px, transparent 1px)';
+            g.style.backgroundSize=stepX+'px '+stepY+'px';
+        }
         function applySelectedStyle(prop, val) {
-            if (!selectedElementId) {
+            const els=getSelectedElements();
+            if (!els.length) {
                 showToast('Select an element on slide first', 'warning');
                 return;
             }
-            const slide = slides[currentSlideIndex];
-            const elObj = slide.elements.find(e => e.id === selectedElementId);
-            if (elObj) {
+            els.forEach(elObj=>{
                 elObj.style[prop] = val;
-                const domEl = mainElementDom(selectedElementId);
+                const domEl = mainElementDom(elObj.id);
                 if (domEl) {
                     if (['color', 'fontSize', 'fontFamily', 'fontWeight', 'fontStyle', 'textDecoration', 'textAlign'].includes(prop)) {
                         domEl.style[prop] = val;
                         domEl.querySelectorAll('.element-content, .element-content *').forEach(n=>{ n.style[prop]=val; });
                         const cd=domEl.querySelector('.element-content');
-                        if(cd) elObj.content=sanitizeHtml(cd.innerHTML);
+                        if(cd&&!['chart','smartart','media'].includes(elObj.type)) elObj.content=sanitizeHtml(cd.innerHTML);
                     } else if (prop === 'backgroundColor') {
                         domEl.style.backgroundColor = val;
-                    } else {
-                        renderActiveSlide();
-                        return;
                     }
-                } else {
-                    renderActiveSlide();
-                    return;
                 }
-                renderThumbnails();
-                saveHistoryState();
-            }
+            });
+            renderThumbnails();
+            saveHistoryState();
         }
-
         function toggleSelectedStyle(prop, valTrue, valFalse) {
-            if (!selectedElementId) return;
-            const slide = slides[currentSlideIndex];
-            const elObj = slide.elements.find(e => e.id === selectedElementId);
-            if (elObj) {
-                elObj.style[prop] = elObj.style[prop] === valTrue ? valFalse : valTrue;
-                applySelectedStyle(prop, elObj.style[prop]);
-            }
+            const els=getSelectedElements();
+            if (!els.length) return;
+            const target=els[0].style[prop]===valTrue?valFalse:valTrue;
+            applySelectedStyle(prop, target);
         }
 
         function addTextBox() {
             const newEl = createElementObj('text', 15, 20, 60, 20, 'Click to edit text...');
             slides[currentSlideIndex].elements.push(newEl);
-            selectedElementId = newEl.id;
+            setSelection([newEl.id]);
             renderActiveSlide();
             renderThumbnails();
             saveHistoryState();
@@ -2378,7 +2970,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 newEl = createElementObj('shape', 30, 30, 20, 20, '<div style="text-align: center; color: white; font-weight: bold; font-size: 14px;">TOP RESULT</div>', 'badge', { backgroundColor: '#f59e0b', borderRadius: '12px' });
             }
             slides[currentSlideIndex].elements.push(newEl);
-            selectedElementId = newEl.id;
+            setSelection([newEl.id]);
             renderActiveSlide();
             renderThumbnails();
             saveHistoryState();
@@ -2388,7 +2980,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function addTable() {
             const newEl = createElementObj('table', 10, 25, 80, 45, defaultTableHtml());
             slides[currentSlideIndex].elements.push(newEl);
-            selectedElementId = newEl.id;
+            setSelection([newEl.id]);
             renderActiveSlide();
             renderThumbnails();
             saveHistoryState();
@@ -2398,7 +2990,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function addCallout() {
             const newEl = createElementObj('shape', 20, 25, 50, 30, '<p style="font-weight: bold; color: #1e3a8a;"><i class="fa-regular fa-lightbulb text-amber-500 mr-2"></i>Executive Takeaway:</p><p style="font-size: 14px; color: #1e293b; margin-top: 6px;">Insert key note or notice takeaway statement here.</p>', 'callout', { backgroundColor: '#eff6ff', borderColor: '#3b82f6', borderWidth: '2px', borderRadius: '8px' });
             slides[currentSlideIndex].elements.push(newEl);
-            selectedElementId = newEl.id;
+            setSelection([newEl.id]);
             renderActiveSlide();
             renderThumbnails();
             saveHistoryState();
@@ -2518,7 +3110,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             if(type==='media'&&data.kind==='audio'){ el.y=38; el.height=20; }
             el.name=type==='chart'?(data.title||'Chart'):type==='smartart'?'SmartArt':(data.name||'Media');
             slides[currentSlideIndex].elements.push(el);
-            selectedElementId=el.id;
+            setSelection([el.id]);
             renderActiveSlide(); renderThumbnails(); saveHistoryState();
             return el;
         }
@@ -2661,71 +3253,73 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
         }
 
-        // Layer Arrangement
-        function bringSelectedForward() {
-            if (!selectedElementId) return;
-            const slide = slides[currentSlideIndex];
-            const elObj = slide.elements.find(e => e.id === selectedElementId);
-            if (elObj) {
-                elObj.style.zIndex = (parseInt(elObj.style.zIndex) || 10) + 5;
-                renderActiveSlide(); saveHistoryState();
-                showToast('Brought element forward', 'info');
-            }
-        }
+        // Layer Arrangement (v3: delegates to moveSelectedZ)
+        function bringSelectedForward() { moveSelectedZ('forward'); }
+        function sendSelectedBackward() { moveSelectedZ('backward'); }
 
-        function sendSelectedBackward() {
-            if (!selectedElementId) return;
-            const slide = slides[currentSlideIndex];
-            const elObj = slide.elements.find(e => e.id === selectedElementId);
-            if (elObj) {
-                elObj.style.zIndex = Math.max(1, (parseInt(elObj.style.zIndex) || 10) - 5);
-                renderActiveSlide(); saveHistoryState();
-                showToast('Sent element backward', 'info');
-            }
-        }
-
-        // Copy / Paste Element
+        // Copy / Paste Element(s)
         function copyElement() {
-            if (!selectedElementId) return;
-            const slide = slides[currentSlideIndex];
-            const elObj = slide.elements.find(e => e.id === selectedElementId);
-            if (elObj) {
-                copiedElementData = JSON.parse(JSON.stringify(elObj));
-                showToast('Element copied to clipboard', 'info');
-            }
+            const els=getSelectedElements();
+            if (!els.length) return;
+            copiedElementsData = JSON.parse(JSON.stringify(els));
+            copiedElementData = copiedElementsData[0]||null;
+            showToast(els.length>1?els.length+' elements copied':'Element copied to clipboard', 'info');
         }
-
         function pasteElement() {
-            if (!copiedElementData) return;
-            const clone = JSON.parse(JSON.stringify(copiedElementData));
-            clone.id = uid('el_');
-            clone.x = clampNum(clone.x+5,0,Math.max(0,100-clone.width),clone.x);
-            clone.y = clampNum(clone.y+5,0,Math.max(0,100-clone.height),clone.y);
-            slides[currentSlideIndex].elements.push(clone);
-            selectedElementId = clone.id;
-            renderActiveSlide();
-            renderThumbnails();
+            const src=copiedElementsData.length?copiedElementsData:(copiedElementData?[copiedElementData]:[]);
+            if (!src.length) return;
+            const groupMap={}, newIds=[];
+            src.forEach(item=>{
+                const clone = JSON.parse(JSON.stringify(item));
+                clone.id = uid('el_');
+                if(clone.groupId){ if(!groupMap[clone.groupId]) groupMap[clone.groupId]=uid('grp_');
+                    clone.groupId=groupMap[clone.groupId]; }
+                clone.x = clampNum(clone.x+3,0,Math.max(0,100-clone.width),clone.x);
+                clone.y = clampNum(clone.y+3,0,Math.max(0,100-clone.height),clone.y);
+                clone.style.zIndex=(parseInt(clone.style.zIndex)||10)+1;
+                slides[currentSlideIndex].elements.push(clone);
+                newIds.push(clone.id);
+            });
+            renderActiveSlide(); renderThumbnails();
+            setSelection(newIds);
             saveHistoryState();
-            showToast('Element pasted', 'success');
+            showToast(newIds.length>1?newIds.length+' elements pasted':'Element pasted', 'success');
+        }
+        function duplicateSelectedElements(){
+            const els=getSelectedElements();
+            if(!els.length) return;
+            copyElement(); pasteElement();
         }
 
-        // Design Themes
+        // Design Themes & Layouts (v3)
+        const SLIDE_THEMES={
+            classic:{label:'Office Classic',bg:'#ffffff',fg:'#111111',accent:'#c43e1c',font:'Segoe UI'},
+            slate:{label:'Modern Slate',bg:'#0f172a',fg:'#f8fafc',accent:'#38bdf8',font:'Segoe UI'},
+            emerald:{label:'Emerald Executive',bg:'#064e3b',fg:'#fde68a',accent:'#f59e0b',font:'Georgia'},
+            cyber:{label:'Dark Cyber',bg:'#090d16',fg:'#22d3ee',accent:'#e879f9',font:'Consolas'},
+            warm:{label:'Sunset Warmth',bg:'#fff7ed',fg:'#7c2d12',accent:'#ea580c',font:'Segoe UI'},
+            ocean:{label:'Ocean',bg:'#f0f9ff',fg:'#0c4a6e',accent:'#0284c7',font:'Segoe UI'},
+            paper:{label:'Paper',bg:'#faf6ee',fg:'#292524',accent:'#b45309',font:'Georgia'},
+            coral:{label:'Coral',bg:'#fff1f2',fg:'#881337',accent:'#e11d48',font:'Segoe UI'},
+            mono:{label:'Mono',bg:'#171717',fg:'#f5f5f5',accent:'#a3a3a3',font:'Consolas'}
+        };
         function applySlideTheme(themeKey) {
-            const themes={
-                slate:{bg:'#0f172a',fg:'#f8fafc'}, emerald:{bg:'#064e3b',fg:'#fde68a'},
-                cyber:{bg:'#090d16',fg:'#22d3ee'}, warm:{bg:'#fff7ed',fg:'#7c2d12'},
-                classic:{bg:'#ffffff',fg:'#111111'}
-            };
-            const theme=themes[themeKey]||themes.classic;
+            const theme=SLIDE_THEMES[themeKey]||SLIDE_THEMES.classic;
+            deckMeta.themeName=SLIDE_THEMES[themeKey]?themeKey:'classic';
+            deckMeta.accent=theme.accent;
+            deckMeta.majorFont=theme.font; deckMeta.minorFont=theme.font;
+            deckMeta.themeColors=Object.assign({},deckMeta.themeColors,
+                {dk1:theme.fg,lt1:theme.bg,accent1:theme.accent});
             slides.forEach(slide => {
-                slide.bgColor = theme.bg;
+                slide.bgColor = theme.bg; slide.bgGradient=null; slide.theme=deckMeta.themeName;
                 slide.elements.forEach(e => {
                     const transparentBg=!e.style.backgroundColor||e.style.backgroundColor==='transparent';
                     if (e.type === 'text' || (e.type==='shape' && transparentBg)) {
                         e.style.color = theme.fg;
+                        e.style.fontFamily = theme.font;
                         const tmp=document.createElement('div');
                         tmp.innerHTML=sanitizeHtml(e.content||'');
-                        tmp.querySelectorAll('*').forEach(n=>{ if(n.style) n.style.color=theme.fg; });
+                        tmp.querySelectorAll('*').forEach(n=>{ if(n.style){ n.style.color=theme.fg; n.style.fontFamily=theme.font; } });
                         e.content=sanitizeHtml(tmp.innerHTML);
                     }
                 });
@@ -2733,7 +3327,62 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             renderActiveSlide();
             renderThumbnails();
             saveHistoryState();
-            showToast(`Applied ${themeKey.toUpperCase()} theme across deck`, 'success');
+            showToast('Applied '+theme.label+' theme across deck', 'success');
+        }
+        const SLIDE_LAYOUTS={
+            'title':{title:[10,28,80,22],body:[10,54,80,16]},
+            'content':{title:[8,7,84,14],body:[8,25,84,64]},
+            'two-column':{title:[8,7,84,14],body:[8,25,40,64],body2:[52,25,40,64]},
+            'section':{title:[8,38,84,22],body:[8,62,70,14]},
+            'caption':{title:[8,8,84,58],caption:[0,82,100,18]},
+            'blank':{}
+        };
+        function layoutPlaceholder(role,box,themeKey){
+            const theme=SLIDE_THEMES[themeKey]||SLIDE_THEMES[deckMeta.themeName]||SLIDE_THEMES.classic;
+            const text=role==='title'?'Click to add Title':role==='caption'?'Click to add caption':'Click to add text';
+            const size=role==='title'?'40px':role==='caption'?'18px':'22px';
+            const el=createElementObj('text',box[0],box[1],box[2],box[3],
+                '<p style="font-size: '+size+';'+(role==='title'?' font-weight: bold;':'')+' color: '+theme.fg+';">'+text+'</p>',
+                'rect',{color:theme.fg,fontFamily:theme.font,
+                    backgroundColor:role==='caption'?theme.accent:'transparent',
+                    textAlign:role==='caption'?'center':'left'});
+            if(role==='caption'){ el.style.color='#ffffff';
+                el.content='<p style="font-size: 18px; color: #ffffff;">'+text+'</p>'; }
+            el.role=role;
+            return el;
+        }
+        function makeLayoutSlide(layout){
+            const spec=SLIDE_LAYOUTS[layout]||SLIDE_LAYOUTS.content;
+            const theme=SLIDE_THEMES[deckMeta.themeName]||SLIDE_THEMES.classic;
+            const slide=createSlideObj(theme.bg,
+                Object.entries(spec).map(([role,box])=>layoutPlaceholder(role,box)));
+            slide.layout=SLIDE_LAYOUTS[layout]?layout:'content';
+            slide.theme=deckMeta.themeName||'';
+            return slide;
+        }
+        function applyLayoutToCurrentSlide(layout){
+            const slide=slides[currentSlideIndex]; if(!slide) return;
+            const spec=SLIDE_LAYOUTS[layout];
+            if(!spec){ showToast('Unknown layout','warning'); return; }
+            if(layout==='blank'){
+                slide.elements=slide.elements.filter(el=>!el.role);
+            }else{
+                const texts=slide.elements.filter(el=>el.type==='text');
+                Object.entries(spec).forEach(([role,box],idx)=>{
+                    let el=slide.elements.find(e=>e.role===role);
+                    if(!el&&role==='title') el=texts.find(e=>!e.role);
+                    if(!el&&(role==='body'||role==='caption')) el=texts.find(e=>!e.role&&e!==slide.elements.find(x=>x.role==='title'));
+                    if(!el){ el=layoutPlaceholder(role,box); slide.elements.push(el); }
+                    el.role=role;
+                    el.x=box[0]; el.y=box[1]; el.width=box[2]; el.height=box[3];
+                });
+                // Placeholders from a previous layout that this layout does not use are removed.
+                slide.elements=slide.elements.filter(el=>!el.role||spec[el.role]);
+            }
+            slide.layout=layout;
+            clearSelection();
+            renderActiveSlide(); renderThumbnails(); saveHistoryState();
+            showToast('Layout applied: '+layout,'success');
         }
 
         function setSlideTransition(transClass) {
@@ -2747,21 +3396,144 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
 
         function applyElementAnimation(animClass) {
-            if (!selectedElementId) { showToast('Select an element first','warning'); return; }
-            const slide=slides[currentSlideIndex];
-            const elObj=slide?slide.elements.find(e=>e.id===selectedElementId):null;
-            if (!elObj) return;
-            elObj.animation=ANIM_CLASSES.includes(animClass)?animClass:'';
-            elObj.animations=elObj.animation?safeAnimations({animation:elObj.animation}):[];
-            const domEl = mainElementDom(selectedElementId);
-            if (domEl && elObj.animation) {
-                domEl.classList.remove(...ANIM_CLASSES);
-                void domEl.offsetWidth;
-                domEl.classList.add(elObj.animation);
-                setTimeout(() => domEl.classList.remove(elObj.animation), 900);
-            }
+            const els=getSelectedElements();
+            if (!els.length) { showToast('Select an element first','warning'); return; }
+            els.forEach(elObj=>{
+                elObj.animation=ANIM_CLASSES.includes(animClass)?animClass:'';
+                elObj.animations=elObj.animation?safeAnimations({animation:elObj.animation}):[];
+                const domEl = mainElementDom(elObj.id);
+                if (domEl && elObj.animation) {
+                    domEl.classList.remove(...ANIM_CLASSES);
+                    void domEl.offsetWidth;
+                    domEl.classList.add(elObj.animation);
+                    setTimeout(() => domEl.classList.remove(elObj.animation), 900);
+                }
+            });
             saveHistoryState();
-            showToast('Animation applied (plays in slide show)', 'info');
+            showToast('Animation applied to '+els.length+' element(s) (plays in slide show)', 'info');
+        }
+
+        // --- Presenter view (v3): separate window, current/next, notes, timer ---
+        function presenterSlideHtml(slide){
+            if(!slide) return '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#888;font-size:28px">End of presentation</div>';
+            return '<div class="pv-inner">'+renderElementsHTML(slide.elements)+inkSvg(slide)+'</div>';
+        }
+        function updatePresenterView(){
+            if(!presenterWindow||presenterWindow.closed) return;
+            try{
+                const doc=presenterWindow.document;
+                const cur=slides[currentSlideIndex];
+                const nextIdx=visibleSlideFrom(currentSlideIndex+1,1);
+                const next=nextIdx>=0?slides[nextIdx]:null;
+                const curBox=doc.getElementById('pv-current');
+                const nextBox=doc.getElementById('pv-next');
+                if(!curBox||!nextBox) return;
+                curBox.style.backgroundColor=cur?safeCssValue(cur.bgColor,'#ffffff'):'#111';
+                curBox.style.backgroundImage=cur?((cur.bgImage&&isSafeImageSrc(cur.bgImage))?'url("'+cur.bgImage+'")':(safeGradient(cur.bgGradient)?safeGradient(cur.bgGradient).css:'')):'';
+                curBox.style.backgroundSize='cover';
+                curBox.innerHTML=presenterSlideHtml(cur);
+                nextBox.style.backgroundColor=next?safeCssValue(next.bgColor,'#ffffff'):'#1a1a1a';
+                nextBox.style.backgroundImage=next?((next.bgImage&&isSafeImageSrc(next.bgImage))?'url("'+next.bgImage+'")':(safeGradient(next.bgGradient)?safeGradient(next.bgGradient).css:'')):'';
+                nextBox.style.backgroundSize='cover';
+                nextBox.innerHTML=presenterSlideHtml(next);
+                const notes=doc.getElementById('pv-notes');
+                if(notes&&doc.activeElement!==notes) notes.value=cur?(cur.notes||''):'';
+                const counter=doc.getElementById('pv-counter');
+                if(counter) counter.textContent='Slide '+(currentSlideIndex+1)+' / '+slides.length;
+                const title=doc.getElementById('pv-title');
+                if(title) title.textContent=document.getElementById('presentation-title').value;
+                if(presenterWindow.__pvFit) presenterWindow.__pvFit();
+            }catch(e){ /* presenter window closed mid-update */ }
+        }
+        function presenterNavigate(dir){
+            if(isSlideShowActive){ if(dir>0) nextSlideShow(); else prevSlideShow(); }
+            else{
+                const idx=visibleSlideFrom(currentSlideIndex+dir,dir);
+                if(idx>=0) selectSlide(idx);
+            }
+            updatePresenterView();
+        }
+        function presenterNotesChanged(value){
+            const slide=slides[currentSlideIndex]; if(!slide) return;
+            slide.notes=String(value||'').slice(0,20000);
+            const notesEl=document.getElementById('speaker-notes');
+            if(notesEl&&document.activeElement!==notesEl) notesEl.value=slide.notes;
+            schedulePersist();
+        }
+        function openPresenterView(){
+            if(presenterWindow&&!presenterWindow.closed){
+                presenterWindow.focus(); updatePresenterView(); return;
+            }
+            presenterWindow=window.open('','comfyoffice-presenter','width=1100,height=750');
+            if(!presenterWindow){
+                showToast('Presenter window was blocked by the browser. Allow pop-ups for this page and try again.','warning');
+                return;
+            }
+            const doc=presenterWindow.document;
+            doc.open();
+            doc.write('<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">'
+                +'<title>Presenter View - ComfyOffice Slides</title><style>'
+                +'*{box-sizing:border-box}body{margin:0;background:#111;color:#eee;font-family:"Segoe UI",Arial,sans-serif;height:100vh;display:flex;flex-direction:column}'
+                +'header{display:flex;align-items:center;gap:16px;padding:10px 16px;background:#1c1c1c;border-bottom:1px solid #333}'
+                +'header .spacer{flex:1}button{background:#2a2a2a;color:#eee;border:1px solid #444;border-radius:6px;padding:6px 14px;cursor:pointer;font-size:14px}'
+                +'button:hover{background:#c43e1c;border-color:#c43e1c}'
+                +'#pv-timer{font-size:26px;font-variant-numeric:tabular-nums;font-weight:700}'
+                +'#pv-clock{color:#aaa;font-variant-numeric:tabular-nums}'
+                +'main{flex:1;display:grid;grid-template-columns:2fr 1fr;gap:14px;padding:14px;min-height:0}'
+                +'.pv-label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#999;margin-bottom:6px}'
+                +'.pv-stage{position:relative;width:100%;aspect-ratio:16/9;background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.5)}'
+                +'.pv-inner{position:absolute;top:0;left:0;width:1000px;height:562.5px;transform-origin:top left;pointer-events:none}'
+                +'.slide-element{position:absolute;box-sizing:border-box;overflow:hidden}'
+                +'.element-content{width:100%;height:100%;overflow:hidden;word-break:break-word}'
+                +'.rich-svg,.rich-media{width:100%;height:100%;display:block}'
+                +'#pv-notes{width:100%;flex:1;min-height:120px;background:#1c1c1c;color:#eee;border:1px solid #444;border-radius:6px;padding:10px;font-size:16px;line-height:1.5;resize:none}'
+                +'.pv-col{display:flex;flex-direction:column;min-height:0}'
+                +'</style></head><body>'
+                +'<header><strong id="pv-title">Presenter View</strong><span id="pv-counter"></span><span class="spacer"></span>'
+                +'<span id="pv-clock"></span><span id="pv-timer">00:00</span>'
+                +'<button id="pv-timer-toggle" type="button">Pause</button>'
+                +'<button id="pv-timer-reset" type="button">Reset timer</button>'
+                +'<button id="pv-prev" type="button">&#9664; Prev</button>'
+                +'<button id="pv-next-btn" type="button">Next &#9654;</button></header>'
+                +'<main><section class="pv-col"><div class="pv-label">Current slide</div>'
+                +'<div class="pv-stage" id="pv-current"></div>'
+                +'<div class="pv-label" style="margin-top:12px">Speaker notes</div>'
+                +'<textarea id="pv-notes" placeholder="Speaker notes for this slide..."></textarea></section>'
+                +'<section class="pv-col"><div class="pv-label">Next slide</div>'
+                +'<div class="pv-stage" id="pv-next"></div>'
+                +'<p style="color:#888;font-size:13px">Arrow keys / Space advance the presentation. Notes edited here are saved back to the deck.</p>'
+                +'</section></main>'
+                +'<script>'
+                +'var startedAt=Date.now(),elapsedBefore=0,running=true;'
+                +'function fmt(ms){var s=Math.floor(ms/1000);var m=Math.floor(s/60);s=s%60;'
+                +'return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");}'
+                +'function tick(){var el=elapsedBefore+(running?Date.now()-startedAt:0);'
+                +'document.getElementById("pv-timer").textContent=fmt(el);'
+                +'document.getElementById("pv-clock").textContent=new Date().toLocaleTimeString();}'
+                +'setInterval(tick,250);tick();'
+                +'document.getElementById("pv-timer-toggle").onclick=function(){'
+                +'if(running){elapsedBefore+=Date.now()-startedAt;running=false;this.textContent="Resume";}'
+                +'else{startedAt=Date.now();running=true;this.textContent="Pause";}tick();};'
+                +'document.getElementById("pv-timer-reset").onclick=function(){'
+                +'elapsedBefore=0;startedAt=Date.now();tick();};'
+                +'document.getElementById("pv-prev").onclick=function(){window.opener&&window.opener.presenterNavigate(-1);};'
+                +'document.getElementById("pv-next-btn").onclick=function(){window.opener&&window.opener.presenterNavigate(1);};'
+                +'document.getElementById("pv-notes").addEventListener("input",function(){'
+                +'window.opener&&window.opener.presenterNotesChanged(this.value);});'
+                +'document.addEventListener("keydown",function(e){'
+                +'if(e.target.tagName==="TEXTAREA")return;'
+                +'if(e.key==="ArrowRight"||e.key===" "||e.key==="PageDown"){e.preventDefault();window.opener&&window.opener.presenterNavigate(1);}'
+                +'else if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();window.opener&&window.opener.presenterNavigate(-1);}});'
+                +'window.__pvFit=function(){document.querySelectorAll(".pv-stage").forEach(function(stage){'
+                +'var inner=stage.querySelector(".pv-inner");'
+                +'if(inner&&stage.clientWidth>0)inner.style.transform="scale("+(stage.clientWidth/1000)+")";});};'
+                +'window.addEventListener("resize",window.__pvFit);'
+                +'<\/script></body></html>');
+            doc.close();
+            if(!isSlideShowActive) startSlideShow(currentSlideIndex);
+            updatePresenterView();
+            presenterWindow.focus();
+            showToast('Presenter view opened in a separate window','success');
         }
 
         // FULLSCREEN SLIDE SHOW PRESENTATION ENGINE
@@ -2964,6 +3736,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
             document.getElementById('ss-current-page').innerText = currentSlideIndex + 1;
             document.getElementById('ss-total-page').innerText = slides.length;
+            updatePresenterView();
         }
         function nextSlideShow(fromTimer) {
             if(ssPlayed<ssSteps.length){
@@ -3019,6 +3792,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             if (isLaserActive) toggleLaserPointer();
             renderActiveSlide();
             renderThumbnails();
+            updatePresenterView();
         }
         function handleSlideShowKeys(e) {
             if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown' || e.key === 'Enter') {
@@ -3151,7 +3925,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     const moved=slides.splice(from,1)[0];
                     slides.splice(idx,0,moved);
                     currentSlideIndex=Math.max(0,slides.findIndex(sl=>sl.id===currentId));
-                    selectedElementId=null;
+                    clearSelection();
                     saveHistoryState(); renderThumbnails(); renderActiveSlide();
                     openSlideSorter();
                     showToast('Slide moved to position '+(idx+1),'success');
@@ -3207,8 +3981,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             return base||fallback;
         }
         function deckExportData(){
-            return { app:'ComfyOffice Slides', version:1,
-                     title: document.getElementById('presentation-title').value, slides, deckMeta };
+            return { app:'ComfyOffice Slides', version:3, exportedAt:new Date().toISOString(),
+                     title: document.getElementById('presentation-title').value,
+                     currentSlideIndex, slides, deckMeta };
         }
         function exportToJSON() {
             const base=safeFileBase(document.getElementById('presentation-title').value,'Presentation');
@@ -3247,7 +4022,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             if (!isSafeImageSrc(src)) { showToast('Unsupported image source','warning'); return; }
             const newEl = createElementObj('image', 20, 20, 40, 35, '<img src="'+escapeHtml(src)+'" alt="" style="width:100%; height:100%; object-fit:cover; border-radius:4px;">');
             slides[currentSlideIndex].elements.push(newEl);
-            selectedElementId = newEl.id;
+            setSelection([newEl.id]);
             renderActiveSlide();
             renderThumbnails();
             saveHistoryState();
@@ -3289,10 +4064,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function updateStatThemeName() {
             const slide = slides[currentSlideIndex];
             let name = 'Office Classic';
-            if (slide.bgColor === '#0f172a') name = 'Modern Slate';
-            else if (slide.bgColor === '#064e3b') name = 'Emerald Executive';
-            else if (slide.bgColor === '#090d16') name = 'Dark Cyber';
-            else if (slide.bgColor === '#c43e1c') name = 'Executive Crimson';
+            const key=(slide&&slide.theme)||deckMeta.themeName;
+            if(key&&SLIDE_THEMES[key]) name=SLIDE_THEMES[key].label;
+            else if (slide&&slide.bgColor === '#0f172a') name = 'Modern Slate';
+            else if (slide&&slide.bgColor === '#064e3b') name = 'Emerald Executive';
+            else if (slide&&slide.bgColor === '#090d16') name = 'Dark Cyber';
+            else if (slide&&slide.bgColor === '#c43e1c') name = 'Executive Crimson';
             document.getElementById('stat-theme-name').innerText = name;
         }
 
@@ -3322,7 +4099,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 [['table'],()=>addTable()],
                 [['callout'],()=>addCallout()],
                 [['shape','rectangle'],()=>addShape('rect')],
+                [['presenter'],()=>openPresenterView()],
                 [['present','slideshow','slide show','play'],()=>startSlideShow(0)],
+                [['history','snapshot','storage','version'],()=>openHistoryModal()],
+                [['group'],()=>groupSelected()],
+                [['ungroup'],()=>ungroupSelected()],
+                [['align'],()=>{ switchTab('home'); showToast('Use the Arrange align buttons (Home tab)','info'); }],
+                [['select all'],()=>selectAllElements()],
                 [['sorter'],()=>openSlideSorter()],
                 [['export pptx','pptx','powerpoint'],()=>exportToPPTX()],
                 [['export json','json'],()=>exportToJSON()],
@@ -3377,7 +4160,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 historyStep--;
                 slides = validateDeck(JSON.parse(historyStack[historyStep])) || slides;
                 currentSlideIndex = Math.min(Math.max(0,currentSlideIndex), slides.length - 1);
-                selectedElementId = null;
+                clearSelection();
                 renderThumbnails(); renderActiveSlide(); schedulePersist();
                 showToast('Undo performed', 'info');
             }
@@ -3388,7 +4171,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 historyStep++;
                 slides = validateDeck(JSON.parse(historyStack[historyStep])) || slides;
                 currentSlideIndex = Math.min(Math.max(0,currentSlideIndex), slides.length - 1);
-                selectedElementId = null;
+                clearSelection();
                 renderThumbnails(); renderActiveSlide(); schedulePersist();
                 showToast('Redo performed', 'info');
             }
@@ -3398,28 +4181,54 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function handleGlobalKeyboard(e) {
             if (isSlideShowActive) return;
             const activeEl = document.activeElement;
-            const isEditingText = e.target.isContentEditable || 
-                                  (e.target.closest && e.target.closest('[contenteditable="true"]')) || 
+            const isEditingText = e.target.isContentEditable ||
+                                  (e.target.closest && e.target.closest('[contenteditable="true"]')) ||
                                   (activeEl && (activeEl.isContentEditable || (activeEl.closest && activeEl.closest('[contenteditable="true"]')))) ||
-                                  e.target.tagName === 'INPUT' || 
-                                  e.target.tagName === 'TEXTAREA';
-
+                                  e.target.tagName === 'INPUT' ||
+                                  e.target.tagName === 'TEXTAREA' ||
+                                  e.target.tagName === 'SELECT';
             if (isEditingText) return;
-
+            const mod=e.ctrlKey||e.metaKey;
             if (e.key === 'F5') {
                 e.preventDefault();
                 startSlideShow(0);
-            } else if (e.key === 'ArrowDown') {
-                if (currentSlideIndex < slides.length - 1) selectSlide(currentSlideIndex + 1);
-            } else if (e.key === 'ArrowUp') {
-                if (currentSlideIndex > 0) selectSlide(currentSlideIndex - 1);
-            } else if (e.key === 'Delete' || e.key === 'Backspace') {
-                if (selectedElementId) deleteSelectedElement();
-            } else if (e.ctrlKey || e.metaKey) {
+            } else if (e.key === 'Escape') {
+                if(!document.getElementById('history-modal').classList.contains('hidden')) closeHistoryModal();
+                else deselectElement();
+            } else if (mod && e.key.toLowerCase() === 'a') {
+                e.preventDefault(); selectAllElements();
+            } else if (mod && e.shiftKey && e.key.toLowerCase() === 'g') {
+                e.preventDefault(); ungroupSelected();
+            } else if (mod && e.key.toLowerCase() === 'g') {
+                e.preventDefault(); groupSelected();
+            } else if (mod && e.key.toLowerCase() === 'd') {
+                e.preventDefault(); duplicateSelectedElements();
+            } else if (mod) {
                 if (e.key.toLowerCase() === 'z') { e.preventDefault(); undoAction(); }
                 else if (e.key.toLowerCase() === 'y') { e.preventDefault(); redoAction(); }
-                else if (e.key.toLowerCase() === 'c') { if (selectedElementId) { e.preventDefault(); copyElement(); } }
-                else if (e.key.toLowerCase() === 'v') { if (copiedElementData) { e.preventDefault(); pasteElement(); } }
+                else if (e.key.toLowerCase() === 'c') { if (selectedElementIds.size) { e.preventDefault(); copyElement(); } }
+                else if (e.key.toLowerCase() === 'v') { if (copiedElementsData.length||copiedElementData) { e.preventDefault(); pasteElement(); } }
+                else if (e.key.toLowerCase() === 's') { e.preventDefault(); flushPersist(); createVersionSnapshot(true); }
+            } else if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key) && selectedElementIds.size) {
+                // Nudge selection (Shift = larger step); slide navigation when nothing is selected.
+                e.preventDefault();
+                const step=e.shiftKey?2:0.5;
+                const dx=e.key==='ArrowLeft'?-step:e.key==='ArrowRight'?step:0;
+                const dy=e.key==='ArrowUp'?-step:e.key==='ArrowDown'?step:0;
+                getSelectedElements().forEach(el=>{
+                    el.x=clampNum(el.x+dx,0,Math.max(0,100-el.width),el.x);
+                    el.y=clampNum(el.y+dy,0,Math.max(0,100-el.height),el.y);
+                    const dom=mainElementDom(el.id);
+                    if(dom){ dom.style.left=el.x+'%'; dom.style.top=el.y+'%'; }
+                });
+                clearTimeout(handleGlobalKeyboard._nudgeTimer);
+                handleGlobalKeyboard._nudgeTimer=setTimeout(()=>{ renderThumbnails(); saveHistoryState(); },350);
+            } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+                if (currentSlideIndex < slides.length - 1) selectSlide(currentSlideIndex + 1);
+            } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+                if (currentSlideIndex > 0) selectSlide(currentSlideIndex - 1);
+            } else if (e.key === 'Delete' || e.key === 'Backspace') {
+                if (selectedElementIds.size) deleteSelectedElement();
             }
         }
 
@@ -3453,7 +4262,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     const valid=validateDeck(data);
                     if(!valid) throw new Error('schema');
                     resetDeckState();
-                    slides=valid; currentSlideIndex=0;
+                    slides=valid;
+                    currentSlideIndex=Math.min(Math.max(0,(data&&data.currentSlideIndex)|0),slides.length-1);
                     if(data && data.deckMeta && typeof data.deckMeta==='object') deckMeta=sanitizeDeckMeta(data.deckMeta);
                     if(data && typeof data.title==='string')
                         document.getElementById('presentation-title').value=data.title.slice(0,200);
@@ -5214,7 +6024,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "2.3";
+  var CURRENT_VERSION = "3.0";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
