@@ -9,7 +9,7 @@
 Documents, spreadsheets, and presentations: right in your browser.
 No install. No account. No server. Works offline.
 
-[![Version](https://img.shields.io/badge/version-2.2-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v2.2)
+[![Version](https://img.shields.io/badge/version-2.3-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v2.3)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyOffice/)
 [![Offline](https://img.shields.io/badge/works-offline-success)](#getting-started)
@@ -33,11 +33,11 @@ No install. No account. No server. Works offline.
 - **Real Office files**: Notes opens/saves `.docx`, Grids opens/saves `.xlsx`, and Slides opens/saves `.pptx`, with formatting preserved.
 - **Familiar interface**: a ribbon-style toolbar modeled after the office software most people already know, so there is very little to learn.
 
-## What is new in Version 2.2
+## What is new in v2.3
 
-- **Notes:** DOCX round trips now preserve shape geometry, comments and replies, multiple sections with separate headers and footers, endnotes, fields, bookmarks, watermarks, and page background color. Pasted HTML is sanitized before it enters the document.
-- **Grids:** XLSX support now includes data validation dropdowns, icon-set conditional formatting, tables, structured references, improved chart previews, and basic chart creation and editing. Inserting or deleting rows and columns also updates tables, filters, validation, and conditional formatting.
-- **Slides:** PPTX support now includes image cropping, shape effects and picture fills, richer table borders and cell layout, more transitions, morph data, and broader entrance, emphasis, exit, and motion-path animation handling. A deck metadata XSS issue and several slide show bugs were fixed.
+- **Notes:** Shapes now render and round-trip with gradient, pattern, and picture fills, shadows, glow, arrowheads, connectors, and grouped shapes. The table of contents updates automatically, change history (revisions) is fully supported with accept/reject all, and charts, SmartArt, and OLE objects are preserved on save.
+- **Grids:** The grid now goes up to 1,048,576 rows x 16,384 columns, with about 150 built-in functions including XLOOKUP and SUMIFS. Pivot tables, slicers, and external links are supported, and VBA in .xlsm files is preserved (not executed).
+- **Slides:** Charts (bar, line, area, pie, doughnut, scatter, radar, combo) and SmartArt diagrams are now drawn and round-trip through PPTX. Video and audio can be inserted and played, and click-step animations play back in order.
 
 ## The Apps
 
@@ -50,7 +50,10 @@ A document editor for writing and formatting text documents.
 - Rich text formatting: fonts, sizes, bold/italic/underline/strikethrough, superscript/subscript, and text color
 - Paragraph styles (normal, headings, quote), lists, and line spacing controls
 - Insert tables (with a hover dimension picker), pictures, dividers, page breaks, cover pages, dates, and alert boxes
-- Automatic table of contents generation from headings
+- Automatic table of contents generation from headings, with automatic updates as you edit
+- Shapes with gradient, pattern, and picture fills, shadows, glow, arrowheads, connectors, and grouping
+- Full change history: view revisions and accept or reject all
+- Charts, SmartArt, and OLE objects preserved when saving back to `.docx`
 - Footnotes with automatic numbering
 - Find and replace that works on the text itself without damaging document structure
 - Read-aloud using your browser's speech synthesis
@@ -66,9 +69,11 @@ A document editor for writing and formatting text documents.
 
 A spreadsheet application with a canvas-rendered grid and a real formula engine.
 
-- 1,000 rows × 100 columns with smooth scrolling and range selection
+- 1,048,576 rows × 16,384 columns with smooth scrolling and range selection
 - Formulas with arithmetic, comparison, and text concatenation operators
-- Built-in functions including `SUM`, `AVERAGE`, `COUNT`, `MAX`, `MIN`, `IF`, `CONCAT`, `ROUND`, `ABS`, and `SQRT`
+- About 150 built-in functions including `SUM`, `AVERAGE`, `XLOOKUP`, `SUMIFS`, `IF`, and `CONCAT`
+- Pivot tables with refresh and `GETPIVOTDATA`, plus slicers for click-to-filter
+- External links resolved from cached values; VBA in `.xlsm` files preserved on save (not executed)
 - Cell ranges, nested functions, multiple arguments, and absolute references (`$A$1`)
 - Correct recalculation order, with `#CIRCULAR!`, `#VALUE!`, and `#DIV/0!` error values where appropriate
 - Multiple sheets per workbook: add, rename, delete, and switch between sheets
@@ -92,7 +97,10 @@ A presentation editor for building slide decks in the browser.
 - Drag and resize elements directly with the mouse, with elements kept inside the slide bounds
 - Rich text formatting: fonts, sizes, bold/italic/underline, alignment, and colors
 - Five visual themes (Classic Light, Modern Slate, Emerald Executive, Dark Cyber, Sunset Warmth)
-- Slide transitions and entrance element animations (fade, bounce, slide-up)
+- Slide transitions and entrance element animations (fade, bounce, slide-up), with click-step playback
+- Charts (bar, line, area, pie, doughnut, scatter, radar, combo) with CSV editing
+- SmartArt diagrams (process, cycle, hierarchy, and more)
+- Insert and play video and audio, embedded in the PPTX on save
 - Freehand pen drawing, with ink stored per slide
 - Full-screen slide show mode with a laser pointer
 - Open and save PowerPoint (`.pptx`) with shapes, tables, themes, notes, transitions, and animations preserved
@@ -107,7 +115,7 @@ If this repository is published with GitHub Pages, just open the project page in
 
 ### Option 2: Download and run locally
 
-1. Download `ComfyOffice-Notes.html`, `ComfyOffice-Grids.html`, and/or `ComfyOffice-Slides.html`.
+1. From the [latest release](https://github.com/TheComfyProject/ComfyOffice/releases/latest), download the single HTML file for the app you want: `ComfyOffice-Notes.html`, `ComfyOffice-Grids.html`, or `ComfyOffice-Slides.html`. A zip with all three is also available.
 2. Open the file in any modern browser (Chrome, Edge, Firefox, Safari, and Chromium-based browsers should all work).
 3. That's it. No build step, no dependencies, no network connection required. Use **File > Open** in each app to open `.docx` (Notes), `.xlsx` (Grids), or `.pptx` (Slides) files.
 
@@ -132,9 +140,9 @@ On startup, the app checks `version.json` in this repository. If a newer version
 ComfyOffice is a personal project, not a full replacement for a commercial office suite. Please be aware of the following:
 
 - **File-format compatibility is extensive but not perfect.** `.docx`, `.xlsx`, and `.pptx` files open and save with formatting preserved, but some advanced features are approximated (see below).
-- **Notes:** shape gradients are approximated as solid colors, and shape shadows, patterns, and picture fills may be lost. EMF/WMF images show as placeholders (their data is kept when saving back to `.docx`).
-- **Grids:** the grid is limited to 1,000 rows × 100 columns. Chart editing is basic, and editing a chart may drop detailed chart formatting. Pivot tables, slicers, macros, and external links are not supported.
-- **Slides:** animation playback does not reproduce every click step from PowerPoint, and real PowerPoint rendering has not been verified. Charts become tables and SmartArt becomes text. Master-slide decorations are not imported.
+- **Notes:** chart and SmartArt rendering is approximate. EMF/WMF images show as placeholders unless an SVG fallback is present (their data is kept when saving back to `.docx`). OLE objects are preserved but not executed.
+- **Grids:** dynamic array spill display is not supported, and pivot tables use a single row field and single column field. VBA macros are preserved but never executed.
+- **Slides:** SmartArt is exported as grouped shapes, so its layout cannot be changed in PowerPoint. Real PowerPoint rendering has not been verified. Master-slide decorations are not imported.
 - **No real-time collaboration or cloud sync.** Documents live in one browser on one device unless you export and move them yourself.
 - **Mobile support is minimal.** The layouts adapt to small screens and basic touch input works, but the apps are designed primarily for desktop use with a mouse and keyboard.
 - **Very large documents** may become slow, since everything is rendered and stored locally in a single page.
