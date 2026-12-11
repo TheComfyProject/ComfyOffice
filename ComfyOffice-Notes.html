@@ -239,7 +239,7 @@
             .page-break{break-after:page;page-break-after:always;visibility:hidden}
         }
         @media print {
-            header, nav, footer, #backstage-overlay, #export-modal, #find-modal,
+            header, nav, footer, #backstage-overlay, #export-modal, #find-modal, #history-modal, .side-panel,
             #stats-modal, #image-modal, #revisions-modal, #toast-container, #horizontal-ruler { display:none !important; }
             #editor-container { position:static !important; overflow:visible !important; }
             .paper-page { width:100% !important; min-height:auto !important; box-shadow:none !important; background:#fff !important; color:#000 !important; }
@@ -301,6 +301,64 @@
         body.dark-mode .docx-chart,body.dark-mode .docx-smartart{background:#2d2d30;color:#e5e7eb}
         body.dark-mode .docx-smartart-node{background:#1e3a5f;color:#dbeafe}
         @media print{.docx-rpr-change{outline:none;background:transparent}.docx-ppr-change{border-left:none !important}}
+
+        /* v3.0 blocks */
+        #editor h1:not([class*="text-"]){font-size:1.9rem;font-weight:800;line-height:1.25;margin:.9em 0 .45em;color:#111827}
+        #editor h2:not([class*="text-"]){font-size:1.5rem;font-weight:700;line-height:1.3;margin:.9em 0 .4em;color:#1f2937}
+        #editor h3:not([class*="text-"]){font-size:1.25rem;font-weight:700;margin:.85em 0 .35em;color:#1f2937}
+        #editor h4:not([class*="text-"]){font-size:1.1rem;font-weight:700;margin:.8em 0 .3em}
+        #editor h5:not([class*="text-"]),#editor h6:not([class*="text-"]){font-size:1rem;font-weight:700;margin:.8em 0 .3em}
+        #editor ul:not(.todo-list):not([class*="list-"]){list-style:disc;padding-left:1.6rem;margin:.6em 0}
+        #editor ol:not([class*="list-"]){list-style:decimal;padding-left:1.6rem;margin:.6em 0}
+        #editor table{border-collapse:collapse;margin:1em 0}
+        #editor th,#editor td{border:1px solid #d1d5db;padding:.4rem .65rem;text-align:left}
+        #editor th{background:#f3f4f6;font-weight:700}
+
+        #editor pre.code-block{background:#1e1e2e;color:#e6e6f0;border-radius:8px;padding:1rem 1.1rem;margin:1rem 0;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem;line-height:1.55;white-space:pre}
+        #editor pre.code-block code{font-family:inherit;background:transparent;color:inherit;padding:0}
+        #editor .inline-code{background:#eef2ff;color:#3730a3;border-radius:4px;padding:.05em .35em;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em}
+        .tok-kw{color:#c792ea;font-weight:600}.tok-str{color:#a5e07f}.tok-num{color:#f78c6c}.tok-com{color:#7f849c;font-style:italic}.tok-fn{color:#82aaff}.tok-type{color:#ffcb6b}
+        #editor blockquote.quote-block,#editor blockquote{border-left:4px solid #0f6cbd;padding:.25rem 0 .25rem 1rem;margin:1rem 0;color:#4b5563;font-style:italic;background:#f8fafc}
+        #editor .callout{border-left:4px solid #2563eb;background:#eff6ff;border-radius:0 8px 8px 0;padding:.8rem 1rem;margin:1rem 0;color:#1f2937}
+        #editor .callout-title{font-weight:700;margin:0 0 .3rem}
+        #editor .callout-note{border-color:#2563eb;background:#eff6ff}#editor .callout-note .callout-title{color:#1e40af}
+        #editor .callout-tip{border-color:#059669;background:#ecfdf5}#editor .callout-tip .callout-title{color:#065f46}
+        #editor .callout-warning{border-color:#d97706;background:#fffbeb}#editor .callout-warning .callout-title{color:#92400e}
+        #editor .callout-danger{border-color:#dc2626;background:#fef2f2}#editor .callout-danger .callout-title{color:#991b1b}
+        #editor ul.todo-list{list-style:none;padding-left:.25rem}
+        #editor li.todo-item{margin:.3rem 0}
+        #editor .todo-check{cursor:pointer;user-select:none;font-size:1.05em;margin-right:.15rem}
+        #editor li.todo-done{color:#6b7280;text-decoration:line-through}
+        #editor ul ul,#editor ol ol,#editor ul ol,#editor ol ul{margin-left:1.4rem}
+        .word-highlight-current{background:#f59e0b!important;color:#111!important}
+        .side-panel{position:fixed;top:0;right:0;height:100%;width:min(320px,88vw);background:#fff;border-left:1px solid #d1d5db;box-shadow:-6px 0 18px rgba(0,0,0,.14);z-index:45;display:flex;flex-direction:column}
+        .side-panel.hidden{display:none}
+        .side-panel-head{display:flex;align-items:center;justify-content:space-between;padding:.7rem .9rem;border-bottom:1px solid #e5e7eb;font-weight:700;font-size:.85rem;color:#1f2937}
+        .side-panel-body{overflow-y:auto;padding:.5rem}
+        .outline-item{display:block;width:100%;text-align:left;padding:.35rem .5rem;border-radius:6px;font-size:.8rem;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .outline-item:hover{background:#eff6ff}.outline-item.outline-active{background:#dbeafe;color:#1e40af;font-weight:600}
+        .comment-card{border:1px solid #e5e7eb;border-left:3px solid #eab308;border-radius:8px;padding:.6rem .7rem;margin:.5rem 0;background:#fffbeb}
+        .comment-card.comment-resolved{border-left-color:#9ca3af;background:#f9fafb;opacity:.75}
+        .comment-card.comment-flash{outline:2px solid #f59e0b}
+        .comment-quote{display:block;text-align:left;font-size:.78rem;font-weight:600;color:#92400e;margin-bottom:.3rem}
+        .comment-meta{font-size:.68rem;color:#6b7280;margin-bottom:.25rem}
+        .comment-text,.comment-reply-text{font-size:.8rem;color:#374151;margin:.2rem 0;white-space:pre-wrap}
+        .comment-reply-text{border-left:2px solid #d1d5db;padding-left:.5rem;color:#4b5563}
+        .comment-actions{display:flex;gap:.4rem;margin-top:.45rem}
+        .comment-actions button{font-size:.7rem;padding:.2rem .55rem;border:1px solid #d1d5db;border-radius:999px;background:#fff;color:#374151}
+        .comment-actions button:hover{background:#eff6ff}
+        .snapshot-row{display:flex;align-items:center;gap:.5rem;border:1px solid #e5e7eb;border-radius:8px;padding:.55rem .7rem;margin:.45rem 0}
+        .snapshot-info{flex:1;min-width:0}.snapshot-name{font-size:.8rem;font-weight:600;color:#1f2937;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .snapshot-meta{font-size:.68rem;color:#6b7280}
+        .snapshot-btn{font-size:.72rem;padding:.3rem .65rem;border-radius:6px;background:#2563eb;color:#fff}
+        .snapshot-btn-danger{background:#fff;color:#b91c1c;border:1px solid #fecaca}
+        .compare-head{font-size:.75rem;font-weight:700;color:#374151;margin-bottom:.4rem}
+        .compare-row{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.72rem;padding:.15rem .45rem;border-radius:4px;margin:.15rem 0;white-space:pre-wrap;word-break:break-word}
+        .compare-add{background:#dcfce7;color:#166534}.compare-del{background:#fee2e2;color:#991b1b}
+        body.dark-mode .side-panel{background:#252526;color:#e5e7eb;border-color:#3f3f46}
+        body.dark-mode .side-panel-head{color:#e5e7eb;border-color:#3f3f46}
+        body.dark-mode .outline-item{color:#d4d4d4}
+        @media print{.side-panel,#history-modal{display:none!important}}
 </style>
 <link rel="icon" type="image/png" href="data:image/png;base64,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"></head>
 <body class="bg-gray-100 text-gray-800 antialiased flex flex-col h-screen">
@@ -592,6 +650,31 @@
                 </div>
                 <span class="text-[9px] text-gray-400 uppercase tracking-wider font-semibold">Elements</span>
             </div>
+
+            <!-- Blocks (v3.0) -->
+            <div class="flex flex-col items-center border-r border-gray-200 pr-3">
+                <div class="flex items-center space-x-1 mb-1">
+                    <button onclick="insertCodeBlock()" class="p-1.5 hover:bg-gray-100 rounded text-gray-700 text-xs flex flex-col items-center" title="Insert code block with syntax highlighting (or type ``` then Enter)">
+                        <i class="fa-solid fa-code text-indigo-600 text-base"></i><span class="text-[10px]">Code</span>
+                    </button>
+                    <button onclick="insertQuoteBlock()" class="p-1.5 hover:bg-gray-100 rounded text-gray-700 text-xs flex flex-col items-center" title="Insert quote block (or type &gt; then Space)">
+                        <i class="fa-solid fa-quote-left text-blue-600 text-base"></i><span class="text-[10px]">Quote</span>
+                    </button>
+                    <button onclick="insertTodoBlock()" class="p-1.5 hover:bg-gray-100 rounded text-gray-700 text-xs flex flex-col items-center" title="Insert to-do list (or type - [ ] then Space)">
+                        <i class="fa-solid fa-list-check text-green-600 text-base"></i><span class="text-[10px]">To-do</span>
+                    </button>
+                </div>
+                <span class="text-[9px] text-gray-400 uppercase tracking-wider font-semibold">Blocks</span>
+            </div>
+            <div class="flex flex-col items-center">
+                <div class="flex items-center space-x-1 mb-1">
+                    <button onclick="insertCallout('note')" class="p-1.5 hover:bg-gray-100 rounded text-blue-700 text-[10px] font-semibold" title="Note callout">Note</button>
+                    <button onclick="insertCallout('tip')" class="p-1.5 hover:bg-gray-100 rounded text-green-700 text-[10px] font-semibold" title="Tip callout">Tip</button>
+                    <button onclick="insertCallout('warning')" class="p-1.5 hover:bg-gray-100 rounded text-amber-700 text-[10px] font-semibold" title="Warning callout">Warning</button>
+                    <button onclick="insertCallout('danger')" class="p-1.5 hover:bg-gray-100 rounded text-red-700 text-[10px] font-semibold" title="Danger callout">Danger</button>
+                </div>
+                <span class="text-[9px] text-gray-400 uppercase tracking-wider font-semibold">Callouts</span>
+            </div>
         </div>
 
         <!-- LAYOUT TAB RIBBON -->
@@ -686,6 +769,14 @@
                     <i class="fa-solid fa-list text-blue-600"></i>
                     <span class="text-xs font-medium">Revisions</span>
                 </button>
+                <button onclick="toggleCommentsPanel()" class="p-2 border border-gray-200 rounded hover:bg-gray-100 flex items-center space-x-2" title="List comments: reply, resolve, delete">
+                    <i class="fa-solid fa-comments text-amber-600"></i>
+                    <span class="text-xs font-medium">Comments</span>
+                </button>
+                <button onclick="openHistoryModal()" class="p-2 border border-gray-200 rounded hover:bg-gray-100 flex items-center space-x-2" title="Named snapshots, version restore and compare (Ctrl+Shift+H)">
+                    <i class="fa-solid fa-clock-rotate-left text-indigo-600"></i>
+                    <span class="text-xs font-medium">History</span>
+                </button>
             </div>
         </div>
 
@@ -723,6 +814,22 @@
                     </label>
                 </div>
                 <span class="text-[9px] text-gray-400 uppercase tracking-wider font-semibold">Show / Hide</span>
+            </div>
+
+            <!-- Panels (v3.0) -->
+            <div class="flex flex-col items-center border-r border-gray-200 pr-3">
+                <div class="flex items-center space-x-1 mb-1">
+                    <button onclick="toggleOutlinePanel()" class="p-1.5 hover:bg-gray-100 rounded text-xs flex flex-col items-center text-gray-700" title="Document outline from headings">
+                        <i class="fa-solid fa-list-tree text-blue-600 text-sm"></i><span class="text-[10px]">Outline</span>
+                    </button>
+                    <button onclick="toggleCommentsPanel()" class="p-1.5 hover:bg-gray-100 rounded text-xs flex flex-col items-center text-gray-700" title="Comments panel">
+                        <i class="fa-solid fa-comments text-amber-600 text-sm"></i><span class="text-[10px]">Comments</span>
+                    </button>
+                    <button onclick="openHistoryModal()" class="p-1.5 hover:bg-gray-100 rounded text-xs flex flex-col items-center text-gray-700" title="Snapshots, backup, storage (Ctrl+Shift+H)">
+                        <i class="fa-solid fa-clock-rotate-left text-indigo-600 text-sm"></i><span class="text-[10px]">History</span>
+                    </button>
+                </div>
+                <span class="text-[9px] text-gray-400 uppercase tracking-wider font-semibold">Panels</span>
             </div>
 
             <!-- Theme Mode -->
@@ -816,6 +923,8 @@
                 <span id="stat-words">169</span> words
             </button>
             <span class="hidden sm:inline border-l border-gray-300 pl-4"><i class="fa-solid fa-language mr-1"></i><span id="doc-language">English</span></span>
+            <span class="hidden md:inline border-l border-gray-300 pl-4">ComfyOffice Notes v3.0</span>
+            <button onclick="openHistoryModal()" class="hidden md:inline border-l border-gray-300 pl-4 hover:text-blue-600" title="Storage usage, snapshots and backup"><span id="storage-usage">Storage: …</span></button>
             
         </div>
 
@@ -865,12 +974,15 @@
                     <button onclick="openStatsModal(); toggleBackstage(false);" class="w-full text-left px-3 py-2 rounded hover:bg-white/10 text-blue-100 flex items-center space-x-3">
                         <i class="fa-solid fa-chart-bar w-5"></i><span>Statistics</span>
                     </button>
+                    <button onclick="toggleBackstage(false); openHistoryModal();" class="w-full text-left px-3 py-2 rounded hover:bg-white/10 text-blue-100 flex items-center space-x-3">
+                        <i class="fa-solid fa-clock-rotate-left w-5"></i><span>History, Backup &amp; Storage</span>
+                    </button>
                 </nav>
             </div>
 
             <div class="text-xs text-blue-300">
                 <p class="font-semibold">ComfyOffice Notes</p>
-                <p>Version 2.3</p>
+                <p>Version 3.0</p>
             </div>
         </div>
 
@@ -934,8 +1046,8 @@
             <div id="bs-content-open" class="hidden max-w-2xl">
                 <h2 class="text-2xl font-light mb-6 border-b border-gray-700 pb-2">Open Document</h2>
                 <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
-                    <p class="text-sm text-gray-300 mb-4">Select a DOCX, HTML, DOC (HTML-based), or TXT file from your local disk to edit.</p>
-                    <input type="file" id="file-input" accept=".docx,.html,.htm,.txt,.doc" onchange="openLocalFile(event)" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer">
+                    <p class="text-sm text-gray-300 mb-4">Select a DOCX, Markdown (.md), HTML, DOC (HTML-based), TXT, or workspace JSON file from your local disk to edit.</p>
+                    <input type="file" id="file-input" accept=".docx,.md,.markdown,.html,.htm,.txt,.doc,.json" onchange="openLocalFile(event)" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer">
                 </div>
             </div>
         </div>
@@ -989,6 +1101,27 @@
                     <i class="fa-solid fa-download text-gray-400 group-hover:text-blue-600 text-xs"></i>
                 </button>
 
+                <button onclick="exportDocument('md')" class="w-full p-3 border border-gray-200 hover:border-blue-500 hover:bg-blue-50 rounded-lg flex items-center justify-between text-left transition group">
+                    <div class="flex items-center space-x-3">
+                        <i class="fa-brands fa-markdown text-gray-800 text-2xl"></i>
+                        <div>
+                            <span class="block text-xs font-bold text-gray-800 group-hover:text-blue-700">Markdown (.md)</span>
+                            <span class="block text-[10px] text-gray-500">Headings, lists, to-dos, code, callouts, tables</span>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-download text-gray-400 group-hover:text-blue-600 text-xs"></i>
+                </button>
+                <button onclick="exportDocument('json')" class="w-full p-3 border border-gray-200 hover:border-blue-500 hover:bg-blue-50 rounded-lg flex items-center justify-between text-left transition group">
+                    <div class="flex items-center space-x-3">
+                        <i class="fa-solid fa-box-archive text-indigo-600 text-2xl"></i>
+                        <div>
+                            <span class="block text-xs font-bold text-gray-800 group-hover:text-blue-700">Workspace (.json)</span>
+                            <span class="block text-[10px] text-gray-500">Document, settings and snapshots for backup / transfer</span>
+                        </div>
+                    </div>
+                    <i class="fa-solid fa-download text-gray-400 group-hover:text-blue-600 text-xs"></i>
+                </button>
+
                 <!-- TXT Export Option -->
                 <button onclick="exportDocument('txt')" class="w-full p-3 border border-gray-200 hover:border-blue-500 hover:bg-blue-50 rounded-lg flex items-center justify-between text-left transition group">
                     <div class="flex items-center space-x-3">
@@ -1030,8 +1163,16 @@
                 </div>
             </div>
 
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-xs text-gray-700">
+                <label class="flex items-center space-x-1 cursor-pointer"><input type="checkbox" id="find-case" class="rounded"> <span>Match case</span></label>
+                <label class="flex items-center space-x-1 cursor-pointer"><input type="checkbox" id="find-word" class="rounded"> <span>Whole word</span></label>
+                <label class="flex items-center space-x-1 cursor-pointer"><input type="checkbox" id="find-regex" class="rounded"> <span>Regular expression ($1 in replace)</span></label>
+                <span id="find-count" class="text-gray-500" role="status"></span>
+            </div>
+
             <div class="mt-5 flex items-center justify-end space-x-2">
-                <button onclick="findText()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded text-xs font-medium">Find</button>
+                <button onclick="findPrev()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded text-xs font-medium" title="Previous match">Prev</button>
+                <button onclick="findText()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded text-xs font-medium" title="Next match (Enter)">Find Next</button>
                 <button onclick="replaceText()" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-xs font-medium">Replace</button>
                 <button onclick="replaceAllText()" class="bg-blue-800 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-xs font-medium">Replace All</button>
             </div>
@@ -1122,6 +1263,60 @@
         </div>
     </div>
 
+
+    <!-- OUTLINE PANEL (v3.0) -->
+    <aside id="outline-panel" class="side-panel hidden no-print" aria-label="Document outline">
+        <div class="side-panel-head"><span>Outline</span>
+            <button onclick="toggleOutlinePanel(false)" class="text-gray-400 hover:text-gray-600" aria-label="Close outline"><i class="fa-solid fa-xmark"></i></button></div>
+        <div id="outline-list" class="side-panel-body"></div>
+    </aside>
+
+    <!-- COMMENTS PANEL (v3.0) -->
+    <aside id="comments-panel" class="side-panel hidden no-print" aria-label="Comments">
+        <div class="side-panel-head"><span>Comments</span>
+            <button onclick="toggleCommentsPanel(false)" class="text-gray-400 hover:text-gray-600" aria-label="Close comments"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="px-3 pt-2"><button onclick="insertComment(); setTimeout(refreshCommentsPanel, 50);" class="text-xs bg-amber-500 hover:bg-amber-400 text-white px-3 py-1.5 rounded font-medium">Add comment to selection</button></div>
+        <div id="comments-list" class="side-panel-body"></div>
+    </aside>
+
+    <!-- HISTORY / SNAPSHOTS MODAL (v3.0) -->
+    <div id="history-modal" role="dialog" aria-modal="true" aria-label="History, snapshots and storage" class="fixed inset-0 bg-black/40 z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 border border-gray-200">
+            <div class="flex items-center justify-between border-b pb-2 mb-3">
+                <h3 class="font-bold text-gray-800 text-sm flex items-center space-x-2">
+                    <i class="fa-solid fa-clock-rotate-left text-indigo-600"></i><span>History, Snapshots &amp; Storage</span>
+                </h3>
+                <button onclick="closeHistoryModal()" class="text-gray-400 hover:text-gray-600" aria-label="Close history"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="flex items-center space-x-2 mb-2">
+                <input type="text" id="snapshot-name" placeholder="Snapshot name (e.g. Before rewrite)" class="flex-1 border border-gray-300 rounded px-2.5 py-1.5 text-xs outline-none focus:border-blue-500">
+                <button onclick="createSnapshot(document.getElementById('snapshot-name').value).then(()=>{document.getElementById('snapshot-name').value='';refreshHistoryModal();})" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded text-xs font-medium">Save snapshot</button>
+            </div>
+            <div id="snapshot-list"></div>
+            <h4 class="font-bold text-gray-700 text-xs mt-4 mb-1">Compare versions</h4>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <select id="compare-a" class="border border-gray-300 rounded px-2 py-1.5 max-w-[220px]"></select>
+                <span class="text-gray-400">→</span>
+                <select id="compare-b" class="border border-gray-300 rounded px-2 py-1.5 max-w-[220px]"></select>
+                <button onclick="compareVersions()" class="bg-gray-800 hover:bg-gray-700 text-white px-3 py-1.5 rounded font-medium">Compare</button>
+            </div>
+            <div id="compare-output" class="mt-2 max-h-56 overflow-y-auto"></div>
+            <h4 class="font-bold text-gray-700 text-xs mt-4 mb-1">Backup &amp; workspace</h4>
+            <p id="backup-status" class="text-xs text-gray-600 mb-2"></p>
+            <div class="flex flex-wrap gap-2 text-xs">
+                <button onclick="restoreBackup()" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded font-medium">Restore automatic backup</button>
+                <button onclick="exportDocument('json')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded font-medium">Export workspace JSON</button>
+                <label class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1.5 rounded font-medium cursor-pointer">Import workspace JSON
+                    <input type="file" accept=".json" class="hidden" onchange="openLocalFile(event); closeHistoryModal();"></label>
+            </div>
+            <h4 class="font-bold text-gray-700 text-xs mt-4 mb-1">Storage usage (Notes)</h4>
+            <p id="storage-usage-detail" class="text-xs text-gray-600">Calculating…</p>
+            <div class="mt-4 text-right">
+                <button onclick="closeHistoryModal()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-1.5 rounded text-xs font-medium">Close</button>
+            </div>
+        </div>
+    </div>
+
     <div id="toast-container" class="fixed bottom-10 right-5 z-50 space-y-2 pointer-events-none no-print"></div>
 
     <!-- MAIN JAVASCRIPT LOGIC -->
@@ -1151,6 +1346,7 @@
         let syncChannel = null;
         try { syncChannel = new BroadcastChannel('comfyoffice-notes-sync'); } catch (e) {}
         const AUTOSAVE_KEY = 'comfyoffice-notes-v1';
+        const BACKUP_KEY = 'comfyoffice-notes-backup-v1';
         // Storage: IndexedDB primary, localStorage fallback
         let storageMode = 'pending'; // 'idb' | 'local' | 'none'
         let restoreComplete = false;
@@ -1184,6 +1380,7 @@
             });
             document.getElementById('find-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); findText(); } });
             document.getElementById('replace-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); replaceText(); } });
+            ['find-case','find-word','find-regex'].forEach(id => document.getElementById(id).addEventListener('change', () => { findState.index = -1; runFind(0); }));
             document.addEventListener('click', e => {
                 const menu = document.getElementById('table-picker-menu');
                 if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target) && !e.target.closest('[onclick*="toggleTablePicker"]')) menu.classList.add('hidden');
@@ -1225,7 +1422,7 @@
             const doc = new DOMParser().parseFromString(String(html), 'text/html');
             doc.querySelectorAll('script,style,iframe,object,embed,link,meta,form,base,title,video,audio,source,track,input,button,select,textarea,canvas,svg,math,details,summary,dialog,template,noscript,frame,frameset,applet,map,area,isindex,keygen,search,portal').forEach(el => el.remove());
             const safeStyle = /^(color|background|background-color|background-image|background-size|background-position|background-repeat|box-shadow|text-shadow|border-radius|border-image|clip-path|object-fit|opacity|outline|outline-offset|flex-direction|justify-content|align-items|gap|overflow|overflow-x|overflow-y|font-family|font-size|font-weight|font-style|text-align|text-decoration|text-transform|text-indent|font-variant|transform|display|line-height|letter-spacing|vertical-align|float|clear|border|border-.+|margin|margin-.+|padding|padding-.+|width|max-width|min-width|height|max-height|list-style|list-style-type|border-collapse|white-space|word-break|overflow-wrap)$/;
-            const safeClass = /^(text-|bg-|border|p[xytrbl]?-|m[xytrbl]?-|font-|italic|underline|line-through|list-|space-|rounded|shadow|w-full|max-w-full|h-auto|float-|uppercase|tracking-|leading-|page-break|footnote|toc-|docx-|no-print|min-w-|pl-|pr-|pt-|pb-|mt-|mb-|ml-|mr-|mx-|my-|-mx-16|-mt-16)/;
+            const safeClass = /^(text-|bg-|border|p[xytrbl]?-|m[xytrbl]?-|font-|italic|underline|line-through|list-|space-|rounded|shadow|w-full|max-w-full|h-auto|float-|uppercase|tracking-|leading-|page-break|footnote|toc-|docx-|no-print|min-w-|pl-|pr-|pt-|pb-|mt-|mb-|ml-|mr-|mx-|my-|-mx-16|-mt-16|code-block|inline-code|language-|tok-|callout|quote-block|todo-|comment-reply|fa-solid|fa-regular|fa-brands|fa-)/;
             doc.body.querySelectorAll('*').forEach(el => {
                 [...el.attributes].forEach(attr => {
                     const name = attr.name.toLowerCase(), val = attr.value.trim();
@@ -1267,7 +1464,7 @@
         function cleanEditorHtml() {
             const clone = document.getElementById('editor').cloneNode(true);
             clone.querySelectorAll('.word-highlight').forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
-            return sanitizeHtml(clone.innerHTML);
+            return sanitizeHtml(clone.innerHTML).replace(/\u200b/g, '');
         }
         function setSaveStatus(text) { const el = document.getElementById('save-status'); if (el) el.textContent = text; }
         function openDb() {
@@ -1327,8 +1524,10 @@
             try {
                 if (storageMode === 'idb') {
                     await idbPut(AUTOSAVE_KEY, data);
+                    try { await idbPut(BACKUP_KEY, data); } catch (e) { /* backup is best-effort */ }
                 } else if (storageMode === 'local') {
                     localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(data));
+                    try { localStorage.setItem(BACKUP_KEY, JSON.stringify(data)); } catch (e) { /* best-effort */ }
                 } else {
                     throw new Error('No storage available');
                 }
@@ -1412,6 +1611,17 @@
                     if (raw) data = JSON.parse(raw);
                 } catch (e2) { data = null; }
                 setSaveStatus('IndexedDB unavailable — using localStorage fallback');
+            }
+            if (!data || typeof data.html !== 'string') {
+                // Primary autosave missing/corrupt: recover from the automatic backup.
+                try {
+                    const backup = storageMode === 'idb' ? await idbGet(BACKUP_KEY)
+                        : JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null');
+                    if (backup && typeof backup.html === 'string') {
+                        data = backup;
+                        setTimeout(() => showToast('Recovered document from automatic backup', 'warning'), 600);
+                    }
+                } catch (e) { /* no usable backup */ }
             }
             restoreComplete = true;
             if (isDirty) {
@@ -2224,18 +2434,18 @@
             setZoom(newZoom);
         }
 
-        // Find & Replace System
+        // Find & Replace System (v3.0: case / whole word / regex / next-prev / $1)
+        let findState = { matches: [], map: [], index: -1, query: '' };
         function openFindModal() {
             document.getElementById('find-modal').classList.remove('hidden');
-            document.getElementById('find-input').focus();
+            const input = document.getElementById('find-input');
+            input.focus(); input.select();
         }
-
         function closeFindModal() {
             document.getElementById('find-modal').classList.add('hidden');
             clearHighlights();
         }
-
-function collectTextNodes() {
+        function collectTextNodes() {
             const editor = document.getElementById('editor');
             const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, {
                 acceptNode: n => n.parentElement && n.parentElement.closest('.word-highlight') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
@@ -2249,43 +2459,98 @@ function collectTextNodes() {
             nodes.forEach(node => { map.push({ node, start: text.length, end: text.length + node.nodeValue.length }); text += node.nodeValue; });
             return { text, map };
         }
+        function buildFindRegex(query) {
+            const useRegex = document.getElementById('find-regex').checked;
+            const matchCase = document.getElementById('find-case').checked;
+            const wholeWord = document.getElementById('find-word').checked;
+            let pattern = useRegex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            if (wholeWord) pattern = '(?<![\\p{L}\\p{N}_])(?:' + pattern + ')(?![\\p{L}\\p{N}_])';
+            return new RegExp(pattern, 'gu' + (matchCase ? '' : 'i'));
+        }
         function findMatches(query) {
-            const { text, map } = textMap(); const q = query.toLowerCase(); const out = []; let idx = 0;
-            while ((idx = text.toLowerCase().indexOf(q, idx)) !== -1) { out.push({ start: idx, end: idx + query.length }); idx += Math.max(1, query.length); }
+            const { text, map } = textMap();
+            let re;
+            try { re = buildFindRegex(query); }
+            catch (e) { showToast('Invalid regular expression: ' + e.message, 'warning'); return { matches: [], map, invalid: true }; }
+            const out = []; let m;
+            while ((m = re.exec(text)) !== null) {
+                out.push({ start: m.index, end: m.index + m[0].length, groups: m.slice(1), whole: m[0] });
+                if (m[0].length === 0) re.lastIndex++;
+                if (out.length > 5000) break;
+            }
             return { matches: out, map };
         }
-        function findText() {
-            clearHighlights();
-            const query = document.getElementById('find-input').value;
-            if (!query) return;
-            const { matches, map } = findMatches(query);
-            [...matches].reverse().forEach(m => {
+        function setFindCount() {
+            const el = document.getElementById('find-count');
+            if (!el) return;
+            el.textContent = findState.matches.length
+                ? (findState.index >= 0 ? (findState.index + 1) + ' of ' : '') + findState.matches.length + ' match(es)'
+                : (findState.query ? 'No matches' : '');
+        }
+        function highlightMatches() {
+            const { matches, map } = findState;
+            [...matches].reverse().forEach((m, revIdx) => {
+                const matchIdx = matches.length - 1 - revIdx;
                 map.filter(e => e.end > m.start && e.start < m.end).reverse().forEach(e => {
                     const from = Math.max(0, m.start - e.start), to = Math.min(e.node.nodeValue.length, m.end - e.start);
                     let node = e.node;
                     if (to < node.nodeValue.length) node.splitText(to);
                     const mid = from > 0 ? node.splitText(from) : node;
-                    const mark = document.createElement('mark'); mark.className = 'word-highlight';
+                    const mark = document.createElement('mark');
+                    mark.className = 'word-highlight' + (matchIdx === findState.index ? ' word-highlight-current' : '');
+                    mark.dataset.matchIndex = String(matchIdx);
                     mark.textContent = mid.nodeValue; mid.replaceWith(mark);
                 });
             });
-            showToast(matches.length ? `Found ${matches.length} match(es)` : 'No matches found', matches.length ? 'info' : 'warning');
+            const current = document.querySelector('#editor .word-highlight-current');
+            if (current) current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+        function runFind(direction) {
+            clearHighlights();
+            const query = document.getElementById('find-input').value;
+            findState.query = query;
+            if (!query) { findState.matches = []; findState.index = -1; setFindCount(); return; }
+            const prevIndex = findState.index;
+            const { matches, map, invalid } = findMatches(query);
+            findState.matches = matches; findState.map = map;
+            if (invalid) { findState.index = -1; setFindCount(); return; }
+            if (!matches.length) { findState.index = -1; setFindCount(); showToast('No matches found', 'warning'); return; }
+            findState.index = direction === 0 ? 0
+                : ((prevIndex + direction) % matches.length + matches.length) % matches.length;
+            highlightMatches();
+            setFindCount();
+        }
+        function findText() { runFind(1); }
+        function findPrev() { runFind(-1); }
+        function expandReplacement(template, match) {
+            if (!document.getElementById('find-regex').checked) return template;
+            return template.replace(/\$(\$|&|\d{1,2})/g, (whole, g) => {
+                if (g === '$') return '$';
+                if (g === '&') return match.whole;
+                const v = match.groups[Number(g) - 1];
+                return v === undefined ? '' : v;
+            });
         }
         function doReplace(limit) {
             const findVal = document.getElementById('find-input').value;
             const replaceVal = document.getElementById('replace-input').value;
             if (!findVal) return 0;
+            const wantedIndex = limit === 1 && findState.matches.length && findState.query === findVal ? findState.index : 0;
             clearHighlights();
-            const { matches, map } = findMatches(findVal);
-            const chosen = limit ? matches.slice(0, limit) : matches;
+            const { matches, map, invalid } = findMatches(findVal);
+            if (invalid || !matches.length) return 0;
+            const chosen = limit ? [matches[Math.min(Math.max(wantedIndex, 0), matches.length - 1)]] : matches;
             [...chosen].reverse().forEach(m => {
+                const replacement = expandReplacement(replaceVal, m);
                 const segs = map.filter(e => e.end > m.start && e.start < m.end);
                 segs.forEach((e, i) => {
                     const from = Math.max(0, m.start - e.start), to = Math.min(e.node.nodeValue.length, m.end - e.start);
-                    e.node.nodeValue = e.node.nodeValue.slice(0, from) + (i === 0 ? replaceVal : '') + e.node.nodeValue.slice(to);
+                    e.node.nodeValue = e.node.nodeValue.slice(0, from) + (i === 0 ? replacement : '') + e.node.nodeValue.slice(to);
                 });
             });
-            if (chosen.length) { userEdited = true; markDirty(); updateStatistics(); }
+            userEdited = true; markDirty(); updateStatistics();
+            findState.index = -1;
+            runFind(0);
             return chosen.length;
         }
         function replaceText() {
@@ -2378,6 +2643,16 @@ function collectTextNodes() {
                 ['resume template', () => loadTemplate('resume')], ['report template', () => loadTemplate('report')],
                 ['minutes template', () => loadTemplate('minutes')],
                 ['line spacing double', () => setLineSpacing('2.0')],
+                ['outline headings navigation', () => toggleOutlinePanel(true)],
+                ['comments panel reply resolve', () => toggleCommentsPanel(true)],
+                ['history snapshots versions restore compare backup storage', openHistoryModal],
+                ['snapshot save version', () => { openHistoryModal(); }],
+                ['code block syntax highlight insert', () => insertCodeBlock()],
+                ['quote blockquote insert', insertQuoteBlock],
+                ['todo to-do checklist insert', insertTodoBlock],
+                ['callout tip warning danger insert', () => { switchTab('insert'); }],
+                ['markdown export md', () => exportDocument('md')],
+                ['workspace json export backup', () => exportDocument('json')],
             ];
             let best = null, bestScore = 0;
             cmds.forEach(([keys, fn]) => {
@@ -2423,7 +2698,7 @@ function collectTextNodes() {
             srcEls.forEach((src, i) => {
                 const dst = dstEls[i]; if (!dst) return;
                 const cs = getComputedStyle(src);
-                const keptClasses = [...src.classList].filter(c => /^(docx-|footnote|toc-box|page-break)/.test(c));
+                const keptClasses = [...src.classList].filter(c => /^(docx-|footnote|toc-box|page-break|code-block|inline-code|language-|tok-|callout|quote-block|todo-|comment-reply)/.test(c));
                 if (keptClasses.length) dst.className = keptClasses.join(' ');
                 else dst.removeAttribute('class');
                 dst.style.cssText = props.map(p => p + ':' + cs.getPropertyValue(p)).join(';');
@@ -2433,7 +2708,7 @@ function collectTextNodes() {
         }
         async function exportDocument(format) {
             let rawTitle = document.getElementById('doc-title').value.trim() || 'Document';
-            const baseTitle = rawTitle.replace(/\.(docx|html|htm|txt|doc)$/i, '').replace(/[\\/:*?"<>|]/g, '_') || 'Document';
+            const baseTitle = rawTitle.replace(/\.(docx|html|htm|txt|doc|md|markdown|json)$/i, '').replace(/[\\/:*?"<>|]/g, '_') || 'Document';
             const content = exportHtmlContent();
             const [pw, ph] = pageDimensions();
             const wm = watermarkText !== 'NONE' ? `<div style="position:fixed;top:45%;left:50%;transform:translate(-50%,-50%) rotate(-45deg);font-size:5rem;font-weight:900;color:rgba(200,200,200,0.35);pointer-events:none;white-space:nowrap">${escapeHtml(watermarkText)}</div>` : '';
@@ -2447,7 +2722,9 @@ function collectTextNodes() {
                 ".docx-comment-body{border:1px solid #e5e7eb;border-left:3px solid #eab308;padding:.5rem .75rem;margin:.5rem 0}" +
                 ".docx-textbox,.docx-shape{display:block;box-sizing:border-box;max-width:100%}.docx-section-break{text-align:center;color:#9ca3af;font-size:.75rem;border-top:1px dashed #9ca3af;margin:1rem 0}" +
                 ".docx-final-section{display:none}.docx-header,.docx-footer{color:#4b5563;font-size:.85rem}" +
-                ".toc-box ul{list-style:none;padding-left:0}.toc-box li{display:flex;align-items:baseline;gap:.35rem}.toc-leader{flex:1;border-bottom:1px dotted #9ca3af}.docx-smartart{display:block;border:1px solid #d1d5db;border-radius:6px;padding:.6rem;background:#f8fafc}.docx-smartart-node{display:block;background:#dbeafe;border:1px solid #93c5fd;border-radius:6px;padding:.35rem .6rem;margin:.3rem 0}.docx-chart{display:block;border:1px solid #d1d5db;border-radius:6px;padding:.6rem}.docx-chart-table{display:table;border-collapse:collapse}.docx-chart-row{display:table-row}.docx-chart-cell{display:table-cell;border:1px solid #d1d5db;padding:.2rem .5rem}.docx-chart-head{font-weight:700;background:#eff6ff}.docx-chart-bar{display:inline-block;height:.7rem;background:#4472c4}ins.docx-ins{color:#15803d;text-decoration:underline}del.docx-del{color:#b91c1c;text-decoration:line-through}";
+                ".toc-box ul{list-style:none;padding-left:0}.toc-box li{display:flex;align-items:baseline;gap:.35rem}.toc-leader{flex:1;border-bottom:1px dotted #9ca3af}.docx-smartart{display:block;border:1px solid #d1d5db;border-radius:6px;padding:.6rem;background:#f8fafc}.docx-smartart-node{display:block;background:#dbeafe;border:1px solid #93c5fd;border-radius:6px;padding:.35rem .6rem;margin:.3rem 0}.docx-chart{display:block;border:1px solid #d1d5db;border-radius:6px;padding:.6rem}.docx-chart-table{display:table;border-collapse:collapse}.docx-chart-row{display:table-row}.docx-chart-cell{display:table-cell;border:1px solid #d1d5db;padding:.2rem .5rem}.docx-chart-head{font-weight:700;background:#eff6ff}.docx-chart-bar{display:inline-block;height:.7rem;background:#4472c4}ins.docx-ins{color:#15803d;text-decoration:underline}del.docx-del{color:#b91c1c;text-decoration:line-through}" +
+                "pre.code-block{background:#1e1e2e;color:#e6e6f0;border-radius:8px;padding:1rem;overflow-x:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;white-space:pre}.inline-code{background:#eef2ff;color:#3730a3;border-radius:4px;padding:.05em .35em;font-family:ui-monospace,Menlo,Consolas,monospace}.tok-kw{color:#c792ea;font-weight:600}.tok-str{color:#a5e07f}.tok-num{color:#f78c6c}.tok-com{color:#7f849c;font-style:italic}.tok-fn{color:#82aaff}.tok-type{color:#ffcb6b}" +
+                ".callout{border-left:4px solid #2563eb;background:#eff6ff;border-radius:0 8px 8px 0;padding:.8rem 1rem;margin:1rem 0}.callout-title{font-weight:700}.callout-tip{border-color:#059669;background:#ecfdf5}.callout-warning{border-color:#d97706;background:#fffbeb}.callout-danger{border-color:#dc2626;background:#fef2f2}ul.todo-list{list-style:none;padding-left:.25rem}li.todo-done{color:#6b7280;text-decoration:line-through}ul ul,ol ol,ul ol,ol ul{margin-left:1.4rem}";
             let blob, filename;
             if (format === 'docx') {
                 try { blob = await window.__notesDocx.exportDocxBlob(baseTitle); }
@@ -2463,17 +2740,21 @@ function collectTextNodes() {
                 blob = new Blob(['\ufeff' + wordHtml], { type: 'application/msword' });
                 filename = `${baseTitle}.doc`;
             } else if (format === 'txt') {
-                const clone = document.getElementById('editor').cloneNode(true);
-                clone.querySelectorAll('.page-break').forEach(el => el.remove());
-                blob = new Blob([clone.innerText || clone.textContent || ''], { type: 'text/plain;charset=utf-8' });
+                blob = new Blob([structuredTextFromEditor()], { type: 'text/plain;charset=utf-8' });
                 filename = `${baseTitle}.txt`;
+            } else if (format === 'md') {
+                blob = new Blob([markdownFromEditor()], { type: 'text/markdown;charset=utf-8' });
+                filename = `${baseTitle}.md`;
+            } else if (format === 'json') {
+                blob = new Blob([await workspaceJson()], { type: 'application/json;charset=utf-8' });
+                filename = `${baseTitle}.workspace.json`;
             }
             if (blob) {
                 const a = document.createElement('a');
                 a.href = URL.createObjectURL(blob);
                 a.download = filename;
                 a.click();
-                setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+                setTimeout(() => URL.revokeObjectURL(a.href), 30000);
                 showToast(`Exported successfully as ${filename}`, 'success');
                 closeExportModal();
                 toggleBackstage(false);
@@ -2491,7 +2772,7 @@ function collectTextNodes() {
         function handleImportFile(file) {
             if (!file) return Promise.resolve();
             const ext = (file.name.split('.').pop() || '').toLowerCase();
-            if (!['docx','html','htm','txt','doc'].includes(ext)) { showToast('Unsupported file type', 'warning'); return Promise.resolve(); }
+            if (!['docx','html','htm','txt','doc','md','markdown','json'].includes(ext)) { showToast('Unsupported file type', 'warning'); return Promise.resolve(); }
             if (file.size > 25 * 1024 * 1024) { showToast('File is too large (max 25 MB)', 'warning'); return Promise.resolve(); }
             if (!confirmOverwrite()) return Promise.resolve();
             if (ext === 'docx') {
@@ -2512,16 +2793,30 @@ function collectTextNodes() {
             reader.onload = function(e) {
                 const raw = String(e.target.result);
                 if (raw.includes('\u0000')) { showToast('That file looks like a binary document and cannot be imported', 'warning'); return; }
-                snapshotForUndo();
                 const editor = document.getElementById('editor');
-                if (ext === 'txt') {
-                    editor.innerHTML = raw.split(/\r?\n/).map(line => '<p>' + (escapeHtml(line) || '<br>') + '</p>').join('');
-                } else {
-                    editor.innerHTML = sanitizeHtml(raw);
+                if (ext === 'json') {
+                    importWorkspaceJson(raw).then(() => {
+                        renumberFootnotes(); toggleBackstage(false);
+                        showToast(`Opened workspace ${file.name} (Ctrl+Z to undo)`, 'success');
+                    }).catch(e => showToast('Could not open workspace JSON: ' + (e && e.message ? e.message : e), 'warning'));
+                    return;
                 }
-                document.getElementById('doc-title').value = file.name.replace(/\.docx$/i, '.doc');
+                snapshotForUndo();
+                if (ext === 'txt') {
+                    editor.innerHTML = txtToHtml(raw);
+                } else if (ext === 'md' || ext === 'markdown') {
+                    editor.innerHTML = sanitizeHtml(markdownToHtml(raw));
+                } else {
+                    const parsed = new DOMParser().parseFromString(raw, 'text/html');
+                    editor.innerHTML = sanitizeHtml(parsed.body ? parsed.body.innerHTML : raw);
+                    if (parsed.title && parsed.title.trim()) document.getElementById('doc-title').value = parsed.title.trim();
+                }
+                if (!(ext !== 'txt' && ext !== 'md' && ext !== 'markdown' && document.getElementById('doc-title').value &&
+                      !/\.(html|htm|doc)$/i.test(document.getElementById('doc-title').value))) {
+                    document.getElementById('doc-title').value = file.name;
+                }
                 userEdited = true; markDirty(); replaceUndoSeq = editSeq;
-                renumberFootnotes(); updateStatistics();
+                renumberFootnotes(); updateStatistics(); highlightAllCodeBlocks();
                 toggleBackstage(false);
                 showToast(`Opened ${file.name} (Ctrl+Z to undo)`, 'success');
             };
@@ -2639,6 +2934,1165 @@ function collectTextNodes() {
                 case 'p': e.preventDefault(); window.print(); break;
             }
         }
+    </script>
+    <!-- ComfyOffice Notes v3.0: blocks, markdown, outline, comments, history -->
+    <script>
+        // ---------- Code blocks + syntax highlighting ----------
+        const CODE_KEYWORDS = 'const let var function return if else for while do switch case break continue new class extends super this typeof instanceof in of try catch finally throw async await yield import export from default delete void null undefined true false None True False def lambda pass with as raise global nonlocal print int float double char bool struct enum public private protected static final abstract interface package func go defer chan map range fn mut impl trait match pub use mod echo then fi done esac local readonly declare set unset';
+        function highlightCodeText(code, lang) {
+            const kw = new Set(CODE_KEYWORDS.split(' '));
+            const isHashLang = /^(python|py|bash|sh|shell|yaml|yml|ruby|rb|perl|toml|ini)$/i.test(lang || '');
+            const isHtml = /^(html|xml|svg)$/i.test(lang || '');
+            let out = '', i = 0;
+            const push = (cls, text) => { out += cls ? '<span class="tok-' + cls + '">' + escapeHtml(text) + '</span>' : escapeHtml(text); };
+            while (i < code.length) {
+                const rest = code.slice(i);
+                let m;
+                if (isHtml && (m = /^<!--[\s\S]*?-->/.exec(rest))) { push('com', m[0]); i += m[0].length; continue; }
+                if (isHtml && (m = /^<\/?[A-Za-z][\w-]*/.exec(rest))) { push('kw', m[0]); i += m[0].length; continue; }
+                if (!isHashLang && (m = /^\/\/[^\n]*/.exec(rest))) { push('com', m[0]); i += m[0].length; continue; }
+                if ((m = /^\/\*[\s\S]*?\*\//.exec(rest))) { push('com', m[0]); i += m[0].length; continue; }
+                if (isHashLang && (m = /^#[^\n]*/.exec(rest))) { push('com', m[0]); i += m[0].length; continue; }
+                if ((m = /^("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)/.exec(rest))) { push('str', m[0]); i += m[0].length; continue; }
+                if ((m = /^\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?\b/.exec(rest))) { push('num', m[0]); i += m[0].length; continue; }
+                if ((m = /^[A-Za-z_$][\w$]*/.exec(rest))) {
+                    const word = m[0];
+                    const after = rest.slice(word.length);
+                    if (kw.has(word)) push('kw', word);
+                    else if (/^\s*\(/.test(after)) push('fn', word);
+                    else if (/^[A-Z]/.test(word)) push('type', word);
+                    else push('', word);
+                    i += word.length; continue;
+                }
+                push('', code[i]); i++;
+            }
+            return out;
+        }
+        function codeTextOf(pre) {
+            const code = pre.querySelector('code') || pre;
+            return code.textContent.replace(/\u200b/g, '').replace(/\n$/, '');
+        }
+        function highlightCodeBlock(pre, restoreCaret) {
+            const code = pre.querySelector('code') || pre;
+            const text = codeTextOf(pre);
+            const lang = pre.dataset.lang || ((code.className.match(/language-([\w-]+)/) || [])[1]) || 'text';
+            const sig = lang + ':' + text.length + ':' + text.slice(0, 64) + ':' + text.slice(-64);
+            if (pre.dataset.hlSig === sig && code.querySelector('.tok-kw,.tok-str,.tok-com,.tok-num')) return false;
+            let caret = -1;
+            const sel = window.getSelection();
+            if (restoreCaret && sel.rangeCount && code.contains(sel.anchorNode)) {
+                const r = document.createRange(); r.selectNodeContents(code);
+                r.setEnd(sel.anchorNode, sel.anchorOffset); caret = r.toString().length;
+            }
+            code.innerHTML = highlightCodeText(text, lang) + '\n';
+            pre.dataset.hlSig = sig;
+            if (caret >= 0) {
+                const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+                let node, remaining = caret, placed = false;
+                while ((node = walker.nextNode())) {
+                    if (remaining <= node.nodeValue.length) {
+                        const range = document.createRange();
+                        range.setStart(node, remaining); range.collapse(true);
+                        sel.removeAllRanges(); sel.addRange(range); placed = true; break;
+                    }
+                    remaining -= node.nodeValue.length;
+                }
+                if (!placed) { const range = document.createRange(); range.selectNodeContents(code); range.collapse(false); sel.removeAllRanges(); sel.addRange(range); }
+            }
+            return true;
+        }
+        function highlightAllCodeBlocks() {
+            document.querySelectorAll('#editor pre').forEach(pre => {
+                if (!pre.classList.contains('code-block')) pre.classList.add('code-block');
+                highlightCodeBlock(pre, true);
+            });
+        }
+        function insertBlockHtml(html, focusSelector) {
+            ensureEditorSelection();
+            const editor = document.getElementById('editor');
+            const tpl = document.createElement('template');
+            tpl.innerHTML = html;
+            const nodes = [...tpl.content.childNodes];
+            const sel = window.getSelection();
+            let block = null;
+            if (sel.rangeCount && sel.anchorNode) {
+                let node = sel.anchorNode;
+                if (node.nodeType !== 1) node = node.parentElement;
+                if (node && node.closest) block = node.closest('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,div');
+                if (block && !editor.contains(block)) block = null;
+            }
+            if (!block) {
+                nodes.forEach(n => editor.appendChild(n));
+            } else if (block.tagName === 'PRE' || block.tagName === 'LI' || block.closest('.callout, blockquote')) {
+                const host = block.tagName === 'LI' ? (block.closest('ul,ol') || block)
+                    : (block.closest('.callout, blockquote') || block);
+                let ref = host;
+                nodes.forEach(n => { ref.after(n); ref = n; });
+            } else if (!block.textContent.trim() && block.tagName === 'P') {
+                block.replaceWith(...nodes);
+            } else {
+                // Split the current block at the caret, insert between the halves.
+                const range = sel.getRangeAt(0);
+                const tailRange = document.createRange();
+                tailRange.setStart(range.endContainer, range.endOffset);
+                tailRange.setEnd(block, block.childNodes.length);
+                const tail = tailRange.extractContents();
+                let ref = block;
+                nodes.forEach(n => { ref.after(n); ref = n; });
+                if (tail.textContent.trim()) {
+                    const p = document.createElement('p');
+                    p.appendChild(tail);
+                    ref.after(p);
+                }
+            }
+            userEdited = true; markDirty(); updateStatistics();
+            if (focusSelector) {
+                const el = [...document.querySelectorAll('#editor ' + focusSelector)].pop();
+                if (el) {
+                    const range = document.createRange(); range.selectNodeContents(el);
+                    const s2 = window.getSelection(); s2.removeAllRanges(); s2.addRange(range);
+                    editor.focus();
+                }
+            }
+        }
+        function insertCodeBlock(lang) {
+            if (!lang) {
+                lang = prompt('Code language (javascript, typescript, python, html, css, json, bash, text):', 'javascript');
+                if (lang === null) return;
+                lang = (lang.trim().toLowerCase().replace(/[^\w-]/g, '') || 'text');
+            }
+            const sample = lang === 'python' ? 'print("hello")' : lang === 'html' ? '<p>hello</p>' : 'console.log("hello");';
+            insertBlockHtml('<pre class="code-block" data-lang="' + escapeHtml(lang) + '"><code class="language-' + escapeHtml(lang) + '">' +
+                escapeHtml(sample) + '</code></pre><p><br></p>', 'pre.code-block code');
+            highlightAllCodeBlocks();
+            showToast('Code block inserted (Ctrl+Enter to exit the block)', 'info');
+        }
+        function insertQuoteBlock() {
+            ensureEditorSelection();
+            const sel = window.getSelection();
+            let node = sel.rangeCount ? sel.anchorNode : null;
+            if (node && node.nodeType !== 1) node = node.parentElement;
+            const block = node && node.closest ? node.closest('p,h1,h2,h3,h4,h5,h6,li') : null;
+            if (block && block.tagName !== 'LI' && !block.closest('.callout, blockquote, pre') &&
+                document.getElementById('editor').contains(block) && block.textContent.trim()) {
+                convertBlock(block, 'blockquote', 'quote-block');
+                userEdited = true; markDirty(); updateStatistics();
+            } else {
+                insertBlockHtml('<blockquote class="quote-block"><p>Quote text</p></blockquote><p><br></p>', 'blockquote.quote-block p');
+            }
+        }
+        function todoItemHtml(text, checked) {
+            return '<li class="todo-item' + (checked ? ' todo-done' : '') + '" data-checked="' + (checked ? '1' : '0') + '">' +
+                '<span class="todo-check" contenteditable="false" title="Toggle to-do">' + (checked ? '\u2611' : '\u2610') + '</span> ' +
+                escapeHtml(text || 'To-do') + '</li>';
+        }
+        function insertTodoBlock() {
+            insertBlockHtml('<ul class="todo-list">' + todoItemHtml('To-do', false) + '</ul><p><br></p>', 'li.todo-item');
+        }
+        function toggleTodoItem(li) {
+            const done = li.dataset.checked !== '1';
+            li.dataset.checked = done ? '1' : '0';
+            li.classList.toggle('todo-done', done);
+            const box = li.querySelector('.todo-check');
+            if (box) box.textContent = done ? '\u2611' : '\u2610';
+            userEdited = true; markDirty(); updateStatistics();
+        }
+        const CALLOUT_TYPES = {
+            note: { label: 'Note', icon: 'fa-info-circle' },
+            tip: { label: 'Tip', icon: 'fa-lightbulb' },
+            warning: { label: 'Warning', icon: 'fa-triangle-exclamation' },
+            danger: { label: 'Danger', icon: 'fa-circle-exclamation' }
+        };
+        function calloutHtml(type, bodyHtml) {
+            const t = CALLOUT_TYPES[type] ? type : 'note';
+            return '<div class="callout callout-' + t + '" data-callout="' + t + '">' +
+                '<p class="callout-title"><i class="fa-solid ' + CALLOUT_TYPES[t].icon + '"></i> ' + CALLOUT_TYPES[t].label + '</p>' +
+                (bodyHtml || '<p>Enter your notice text here...</p>') + '</div>';
+        }
+        // Overrides the earlier note/alert-only version.
+        function insertCallout(type) {
+            if (type === 'alert') type = 'warning';
+            insertBlockHtml(calloutHtml(type) + '<p><br></p>', 'div.callout p:last-child');
+        }
+
+        // ---------- Markdown shortcuts + nested-list keys ----------
+        function currentBlock() {
+            const sel = window.getSelection();
+            if (!sel.rangeCount) return null;
+            let node = sel.anchorNode;
+            if (node && node.nodeType !== 1) node = node.parentElement;
+            if (!node || !node.closest) return null;
+            const block = node.closest('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,div');
+            const editor = document.getElementById('editor');
+            return block && editor.contains(block) && block !== editor ? block : null;
+        }
+        function textBeforeCaret(block) {
+            const sel = window.getSelection();
+            if (!sel.rangeCount || !sel.isCollapsed) return null;
+            const range = document.createRange();
+            range.selectNodeContents(block);
+            range.setEnd(sel.anchorNode, sel.anchorOffset);
+            return range.toString();
+        }
+        function deleteBlockPrefix(block, length) {
+            const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+            let node, remaining = length;
+            while ((node = walker.nextNode()) && remaining > 0) {
+                const take = Math.min(remaining, node.nodeValue.length);
+                node.nodeValue = node.nodeValue.slice(take);
+                remaining -= take;
+            }
+            const range = document.createRange(); range.setStart(block, 0); range.collapse(true);
+            const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+        }
+        function replaceBlockWith(block, html, focusSelector) {
+            const tpl = document.createElement('template');
+            tpl.innerHTML = html;
+            const nodes = [...tpl.content.childNodes];
+            block.replaceWith(...nodes);
+            const target = focusSelector ? document.querySelector('#editor ' + focusSelector) : null;
+            const el = target || nodes[0];
+            if (el) {
+                const range = document.createRange();
+                const textNode = [...el.querySelectorAll('*')].map(e => e.firstChild).find(n => n && n.nodeType === 3);
+                if (textNode) { range.setStart(textNode, textNode.nodeValue.length); }
+                else { range.selectNodeContents(el); range.collapse(false); }
+                range.collapse(true);
+                const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+            }
+            userEdited = true; markDirty(); updateStatistics();
+        }
+        function convertBlock(block, tagName, className) {
+            const el = document.createElement(tagName);
+            if (className) el.className = className;
+            const inner = tagName === 'BLOCKQUOTE' ? document.createElement('p') : el;
+            while (block.firstChild) inner.appendChild(block.firstChild);
+            if (inner !== el) el.appendChild(inner);
+            if (!inner.textContent.trim()) inner.innerHTML = '<br>';
+            block.replaceWith(el);
+            const range = document.createRange();
+            if (inner.firstChild && inner.firstChild.tagName === 'BR') range.setStartBefore(inner.firstChild);
+            else range.setStart(inner, 0);
+            range.collapse(true);
+            const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+            return el;
+        }
+        function convertBlockToList(block, ordered) {
+            const list = document.createElement(ordered ? 'ol' : 'ul');
+            const li = document.createElement('li');
+            while (block.firstChild) li.appendChild(block.firstChild);
+            if (!li.textContent.trim()) li.innerHTML = '<br>';
+            list.appendChild(li);
+            block.replaceWith(list);
+            const range = document.createRange(); range.setStart(li, 0); range.collapse(true);
+            const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+        }
+        function handleMarkdownShortcut(e) {
+            const editor = document.getElementById('editor');
+            if (!editor.contains(e.target)) return;
+            const block = currentBlock();
+            if (e.key === 'Tab' && block) {
+                if (block.closest('pre')) {
+                    e.preventDefault(); document.execCommand('insertText', false, '  '); return;
+                }
+                if (block.tagName === 'LI') {
+                    e.preventDefault();
+                    document.execCommand(e.shiftKey ? 'outdent' : 'indent', false, null);
+                    userEdited = true; markDirty(); updateStatistics(); return;
+                }
+                return;
+            }
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && block && block.closest('pre')) {
+                e.preventDefault();
+                const pre = block.closest('pre');
+                const p = document.createElement('p'); p.innerHTML = '<br>';
+                pre.after(p);
+                const range = document.createRange(); range.setStart(p, 0); range.collapse(true);
+                const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+                return;
+            }
+            if (!block) return;
+            if (block.closest('pre') && e.key !== 'Enter' && e.key !== 'Tab') return;
+            if (block.tagName === 'LI' && e.key === ' ' && !block.classList.contains('todo-item')) {
+                const beforeLi = textBeforeCaret(block);
+                const tm = beforeLi && /^(?:[-*+] )?\[([ xX])\]$/.exec(beforeLi);
+                if (tm) {
+                    e.preventDefault();
+                    deleteBlockPrefix(block, beforeLi.length);
+                    const done = tm[1].toLowerCase() === 'x';
+                    block.classList.add('todo-item'); block.classList.toggle('todo-done', done);
+                    block.dataset.checked = done ? '1' : '0';
+                    if (block.parentElement) block.parentElement.classList.add('todo-list');
+                    const box = document.createElement('span');
+                    box.className = 'todo-check'; box.contentEditable = 'false'; box.title = 'Toggle to-do';
+                    box.textContent = done ? '\u2611' : '\u2610';
+                    block.insertBefore(document.createTextNode(' '), block.firstChild);
+                    block.insertBefore(box, block.firstChild);
+                    const range = document.createRange(); range.setStart(block, 2); range.collapse(true);
+                    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+                    userEdited = true; markDirty(); updateStatistics();
+                }
+                return;
+            }
+            if (e.key === 'Enter' && block.closest('pre')) {
+                e.preventDefault();
+                document.execCommand('insertText', false, '\n');
+                return;
+            }
+            if (e.key === 'Enter' && block.closest('blockquote, .callout')) {
+                e.preventDefault();
+                const container = block.closest('blockquote, .callout');
+                const para = block.tagName === 'P' ? block : container.querySelector('p');
+                if (!para || !para.textContent.trim()) {
+                    if (para && container.querySelectorAll('p').length > 1) para.remove();
+                    const p = document.createElement('p'); p.innerHTML = '<br>';
+                    container.after(p);
+                    if (!container.textContent.trim()) container.remove();
+                    const range = document.createRange(); range.setStart(p, 0); range.collapse(true);
+                    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+                } else {
+                    const sel = window.getSelection();
+                    const range = sel.getRangeAt(0);
+                    const tail = document.createRange();
+                    tail.setStart(range.endContainer, range.endOffset);
+                    tail.setEnd(para, para.childNodes.length);
+                    const frag = tail.extractContents();
+                    const p = document.createElement('p');
+                    p.appendChild(frag);
+                    if (!p.firstChild) p.innerHTML = '<br>';
+                    para.after(p);
+                    const r2 = document.createRange(); r2.setStart(p, 0); r2.collapse(true);
+                    sel.removeAllRanges(); sel.addRange(r2);
+                }
+                userEdited = true; markDirty(); updateStatistics();
+                return;
+            }
+            if (e.key === 'Enter' && block.classList.contains('todo-item')) {
+                e.preventDefault();
+                const text = block.textContent.replace(/^[\u2610\u2611]\s*/, '').trim();
+                if (!text) {
+                    const p = document.createElement('p'); p.innerHTML = '<br>';
+                    const list = block.parentElement;
+                    list.after(p); block.remove();
+                    if (!list.querySelector('li')) list.remove();
+                    const range = document.createRange(); range.setStart(p, 0); range.collapse(true);
+                    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+                } else {
+                    const tpl = document.createElement('template');
+                    tpl.innerHTML = todoItemHtml('', false).replace('> To-do<', '> <');
+                    const li = tpl.content.firstElementChild;
+                    block.after(li);
+                    const range = document.createRange(); range.setStart(li, li.childNodes.length); range.collapse(true);
+                    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+                }
+                userEdited = true; markDirty(); updateStatistics();
+                return;
+            }
+            if (block.tagName === 'LI' || block.tagName === 'BLOCKQUOTE') return;
+            const before = textBeforeCaret(block);
+            if (before === null) return;
+            if (e.key === ' ') {
+                let m;
+                if ((m = /^(#{1,6})$/.exec(before))) {
+                    e.preventDefault(); deleteBlockPrefix(block, before.length);
+                    convertBlock(block, 'h' + m[1].length);
+                } else if (/^[-*+]$/.test(before)) {
+                    e.preventDefault(); deleteBlockPrefix(block, 1);
+                    convertBlockToList(block, false);
+                } else if (/^\d{1,3}[.)]$/.test(before)) {
+                    e.preventDefault(); deleteBlockPrefix(block, before.length);
+                    convertBlockToList(block, true);
+                } else if (before === '>') {
+                    e.preventDefault(); deleteBlockPrefix(block, 1);
+                    convertBlock(block, 'blockquote', 'quote-block');
+                } else if ((m = /^[-*+] \[([ xX])\]$/.exec(before))) {
+                    e.preventDefault();
+                    replaceBlockWith(block, '<ul class="todo-list">' + todoItemHtml('', m[1].toLowerCase() === 'x').replace('> To-do<', '> <') + '</ul>');
+                    return;
+                } else return;
+                userEdited = true; markDirty(); updateStatistics();
+            } else if (e.key === 'Enter') {
+                let m;
+                if ((m = /^```([\w-]*)$/.exec(before)) && before === block.textContent.trim()) {
+                    e.preventDefault();
+                    const lang = (m[1] || 'text').toLowerCase();
+                    replaceBlockWith(block, '<pre class="code-block" data-lang="' + escapeHtml(lang) + '"><code class="language-' + escapeHtml(lang) + '">\u200b</code></pre><p><br></p>');
+                    const pre = document.querySelector('#editor pre.code-block:last-of-type');
+                    if (pre) { const range = document.createRange(); range.selectNodeContents(pre.querySelector('code')); range.collapse(false);
+                        const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range); }
+                } else if (/^(-{3,}|\*{3,}|_{3,})$/.test(before) && before === block.textContent.trim()) {
+                    e.preventDefault();
+                    replaceBlockWith(block, '<hr><p><br></p>');
+                }
+            }
+        }
+        function handleInlineMarkdown(e) {
+            if (!['*', '`', '~'].includes(e.data)) return;
+            const sel = window.getSelection();
+            if (!sel.rangeCount || !sel.isCollapsed) return;
+            const node = sel.anchorNode;
+            if (!node || node.nodeType !== 3 || node.parentElement.closest('pre,code')) return;
+            const text = node.nodeValue.slice(0, sel.anchorOffset);
+            const patterns = [
+                { re: /\*\*([^*\n]+)\*\*$/, tag: 'strong' },
+                { re: /~~([^~\n]+)~~$/, tag: 's' },
+                { re: /`([^`\n]+)`$/, tag: 'code' },
+                { re: /(^|[\s(])\*([^*\n]+)\*$/, tag: 'em', prefixGroup: 1 }
+            ];
+            for (const p of patterns) {
+                const m = p.re.exec(text);
+                if (!m) continue;
+                const content = p.prefixGroup ? m[2] : m[1];
+                if (!content.trim()) continue;
+                const start = text.length - m[0].length + (p.prefixGroup ? m[1].length : 0);
+                const range = document.createRange();
+                range.setStart(node, start); range.setEnd(node, sel.anchorOffset);
+                range.deleteContents();
+                const el = document.createElement(p.tag);
+                if (p.tag === 'code') el.className = 'inline-code';
+                el.textContent = content;
+                range.insertNode(el);
+                const zwsp = document.createTextNode('\u200b');
+                el.after(zwsp);
+                const after = document.createRange(); after.setStartAfter(zwsp); after.collapse(true);
+                sel.removeAllRanges(); sel.addRange(after);
+                userEdited = true; markDirty(); updateStatistics();
+                return;
+            }
+        }
+
+        // ---------- Markdown import / export ----------
+        function mdInline(text) {
+            const stash = [];
+            let s = escapeHtml(text);
+            s = s.replace(/`([^`]+)`/g, (m, c) => { stash.push('<code class="inline-code">' + c + '</code>'); return '\u0000' + (stash.length - 1) + '\u0000'; });
+            s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, (m, alt, src) =>
+                /^(https?:|data:image\/)/i.test(src) ? '<img alt="' + alt + '" src="' + src + '">' : alt);
+            s = s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, (m, label, href) =>
+                /^(https?:|mailto:|#)/i.test(href) ? '<a href="' + href + '" rel="noopener noreferrer">' + label + '</a>' : label);
+            s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/__([^_]+)__/g, '<strong>$1</strong>');
+            s = s.replace(/~~([^~]+)~~/g, '<s>$1</s>');
+            s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>').replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>');
+            s = s.replace(/\u0000(\d+)\u0000/g, (m, i) => stash[Number(i)] || '');
+            return s;
+        }
+        function mdListHtml(items, start, baseIndent) {
+            let i = start;
+            const ordered = items[i].ordered;
+            const startNum = items[i].num;
+            let html = ordered ? '<ol' + (startNum && startNum !== 1 ? ' start="' + startNum + '"' : '') + '>' :
+                (items.filter(it => it.indent === baseIndent).every(it => it.todo !== null) ? '<ul class="todo-list">' : '<ul>');
+            while (i < items.length && items[i].indent === baseIndent && items[i].ordered === ordered) {
+                const it = items[i]; i++;
+                let inner = '';
+                if (it.todo !== null) {
+                    inner = '<span class="todo-check" contenteditable="false" title="Toggle to-do">' + (it.todo ? '\u2611' : '\u2610') + '</span> ' + mdInline(it.text);
+                    html += '<li class="todo-item' + (it.todo ? ' todo-done' : '') + '" data-checked="' + (it.todo ? '1' : '0') + '">' + inner;
+                } else {
+                    html += '<li>' + mdInline(it.text);
+                }
+                while (i < items.length && items[i].indent > baseIndent) {
+                    const sub = mdListHtml(items, i, items[i].indent);
+                    html += sub.html; i = sub.next;
+                }
+                html += '</li>';
+            }
+            html += ordered ? '</ol>' : '</ul>';
+            return { html, next: i };
+        }
+        function markdownToHtml(md) {
+            const lines = String(md).replace(/\r\n?/g, '\n').split('\n');
+            let html = '', i = 0;
+            const isBlockStart = line =>
+                /^#{1,6}\s/.test(line) || /^```/.test(line) || /^>\s?/.test(line) ||
+                /^\s*([-*+]|\d+[.)])\s+/.test(line) || /^(-{3,}|\*{3,}|_{3,})\s*$/.test(line);
+            while (i < lines.length) {
+                const line = lines[i];
+                if (!line.trim()) { i++; continue; }
+                let m;
+                if ((m = /^```([\w-]*)\s*$/.exec(line))) {
+                    const lang = (m[1] || 'text').toLowerCase(); const buf = []; i++;
+                    while (i < lines.length && !/^```\s*$/.test(lines[i])) buf.push(lines[i++]);
+                    i++;
+                    html += '<pre class="code-block" data-lang="' + escapeHtml(lang) + '"><code class="language-' + escapeHtml(lang) + '">' +
+                        escapeHtml(buf.join('\n')) + '</code></pre>';
+                    continue;
+                }
+                if ((m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line))) {
+                    html += '<h' + m[1].length + '>' + mdInline(m[2]) + '</h' + m[1].length + '>'; i++; continue;
+                }
+                if (/^(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { html += '<hr>'; i++; continue; }
+                if (/^\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\|?[\s:|-]+\|?\s*$/.test(lines[i + 1]) && lines[i + 1].includes('-')) {
+                    const cells = row => row.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+                    const head = cells(line); i += 2; const rows = [];
+                    while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) rows.push(cells(lines[i++]));
+                    html += '<table><thead><tr>' + head.map(c => '<th>' + mdInline(c) + '</th>').join('') + '</tr></thead><tbody>' +
+                        rows.map(r => '<tr>' + head.map((_, ci) => '<td>' + mdInline(r[ci] || '') + '</td>').join('') + '</tr>').join('') +
+                        '</tbody></table>';
+                    continue;
+                }
+                if (/^>\s?/.test(line)) {
+                    const buf = [];
+                    while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ''));
+                    const cm = /^\[!(NOTE|TIP|WARNING|DANGER|IMPORTANT|CAUTION)\]\s*(.*)$/i.exec(buf[0] || '');
+                    if (cm) {
+                        const typeMap = { note: 'note', tip: 'tip', warning: 'warning', danger: 'danger', important: 'warning', caution: 'danger' };
+                        const rest = buf.slice(1);
+                        if (cm[2]) rest.unshift(cm[2]);
+                        html += calloutHtml(typeMap[cm[1].toLowerCase()], markdownToHtml(rest.join('\n')) || '<p></p>');
+                    } else {
+                        html += '<blockquote class="quote-block">' + markdownToHtml(buf.join('\n')) + '</blockquote>';
+                    }
+                    continue;
+                }
+                if (/^\s*([-*+]|\d+[.)])\s+/.test(line)) {
+                    const items = [];
+                    while (i < lines.length) {
+                        const lm = /^(\s*)([-*+]|(\d+)[.)])\s+(.*)$/.exec(lines[i]);
+                        if (!lm) break;
+                        let text = lm[4], todo = null;
+                        const tm = /^\[([ xX])\]\s+(.*)$/.exec(text);
+                        if (tm && !lm[3]) { todo = tm[1].toLowerCase() === 'x'; text = tm[2]; }
+                        items.push({ indent: lm[1].replace(/\t/g, '  ').length, ordered: !!lm[3], num: lm[3] ? Number(lm[3]) : null, text, todo });
+                        i++;
+                    }
+                    let idx = 0;
+                    while (idx < items.length) { const r = mdListHtml(items, idx, items[idx].indent); html += r.html; idx = r.next; }
+                    continue;
+                }
+                const buf = [line]; i++;
+                while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) buf.push(lines[i++]);
+                html += '<p>' + buf.map(l => mdInline(l.replace(/\\$/, ''))).join('<br>') + '</p>';
+            }
+            return html || '<p><br></p>';
+        }
+        function mdEscapeText(text) {
+            return text.replace(/\\/g, '\\\\').replace(/([`*_[\]])/g, '\\$1');
+        }
+        function inlineToMd(node) {
+            let out = '';
+            node.childNodes.forEach(child => {
+                if (child.nodeType === 3) { out += mdEscapeText(child.nodeValue.replace(/\u200b/g, '')); return; }
+                if (child.nodeType !== 1) return;
+                const tag = child.tagName;
+                if (child.classList.contains('todo-check') || child.classList.contains('footnote-ref')) return;
+                if (tag === 'BR') { out += '  \n'; return; }
+                if (tag === 'STRONG' || tag === 'B') { const t = inlineToMd(child); out += t.trim() ? '**' + t + '**' : t; return; }
+                if (tag === 'EM' || tag === 'I') { const t = inlineToMd(child); out += t.trim() ? '*' + t + '*' : t; return; }
+                if (tag === 'S' || tag === 'DEL' || tag === 'STRIKE') { out += '~~' + inlineToMd(child) + '~~'; return; }
+                if (tag === 'CODE') { const t = child.textContent; out += t.includes('`') ? '`` ' + t + ' ``' : '`' + t + '`'; return; }
+                if (tag === 'A') { const href = child.getAttribute('href') || ''; out += href ? '[' + inlineToMd(child) + '](' + href + ')' : inlineToMd(child); return; }
+                if (tag === 'IMG') { out += '![' + (child.getAttribute('alt') || '') + '](' + (child.getAttribute('src') || '') + ')'; return; }
+                out += inlineToMd(child);
+            });
+            return out;
+        }
+        function listToMd(list, depth) {
+            const ordered = list.tagName === 'OL';
+            let num = ordered ? (parseInt(list.getAttribute('start') || '1', 10) || 1) : 0;
+            const lines = [];
+            [...list.children].forEach(li => {
+                if (li.tagName === 'UL' || li.tagName === 'OL') { lines.push(listToMd(li, depth + 1)); return; }
+                if (li.tagName !== 'LI') return;
+                const clone = li.cloneNode(true);
+                clone.querySelectorAll(':scope > ul, :scope > ol').forEach(el => el.remove());
+                const text = inlineToMd(clone).trim();
+                const indent = '  '.repeat(depth);
+                if (li.classList.contains('todo-item')) {
+                    lines.push(indent + '- [' + (li.dataset.checked === '1' ? 'x' : ' ') + '] ' + text);
+                } else {
+                    lines.push(indent + (ordered ? (num++) + '. ' : '- ') + text);
+                }
+                [...li.children].filter(el => el.tagName === 'UL' || el.tagName === 'OL')
+                    .forEach(sub => lines.push(listToMd(sub, depth + 1)));
+            });
+            return lines.join('\n');
+        }
+        function blocksToMd(container) {
+            const parts = [];
+            [...container.childNodes].forEach(node => {
+                if (node.nodeType === 3) { if (node.textContent.trim()) parts.push(mdEscapeText(node.textContent.trim())); return; }
+                if (node.nodeType !== 1) return;
+                const tag = node.tagName, cls = node.classList;
+                if (cls.contains('docx-comments') || cls.contains('footnotes') || cls.contains('toc-box') ||
+                    cls.contains('docx-header') || cls.contains('docx-footer') || cls.contains('docx-section-break') ||
+                    cls.contains('docx-final-section')) return;
+                if (cls.contains('page-break')) { parts.push('---'); return; }
+                if (cls.contains('callout') || node.dataset.callout) {
+                    const type = (node.dataset.callout || 'note').toUpperCase();
+                    const body = [...node.children].filter(el => !el.classList.contains('callout-title'))
+                        .map(el => blocksToMd(el.parentElement === node ? wrapNode(el) : el)).join('\n\n');
+                    const bodyText = body || inlineToMd(node).trim();
+                    parts.push('> [!' + type + ']\n' + bodyText.split('\n').map(l => '> ' + l).join('\n'));
+                    return;
+                }
+                if (/^H[1-6]$/.test(tag)) { parts.push('#'.repeat(Number(tag[1])) + ' ' + inlineToMd(node).trim()); return; }
+                if (tag === 'P') { const t = inlineToMd(node).trim(); if (t) parts.push(t); return; }
+                if (tag === 'BLOCKQUOTE') {
+                    const inner = blocksToMd(node) || inlineToMd(node).trim();
+                    parts.push(inner.split('\n').map(l => '> ' + l).join('\n')); return;
+                }
+                if (tag === 'PRE') {
+                    const lang = node.dataset.lang || ((node.querySelector('code') || {}).className || '').replace(/.*language-([\w-]+).*/, '$1');
+                    parts.push('```' + (lang && lang !== 'text' ? lang : '') + '\n' + codeTextOf(node) + '\n```'); return;
+                }
+                if (tag === 'UL' || tag === 'OL') { parts.push(listToMd(node, 0)); return; }
+                if (tag === 'HR') { parts.push('---'); return; }
+                if (tag === 'TABLE') {
+                    const rows = [...node.querySelectorAll('tr')].map(tr =>
+                        [...tr.querySelectorAll('th,td')].map(c => inlineToMd(c).trim().replace(/\|/g, '\\|').replace(/\n/g, ' ')));
+                    if (rows.length) {
+                        const width = Math.max(...rows.map(r => r.length));
+                        const norm = rows.map(r => { while (r.length < width) r.push(''); return r; });
+                        parts.push('| ' + norm[0].join(' | ') + ' |\n| ' + norm[0].map(() => '---').join(' | ') + ' |' +
+                            (norm.length > 1 ? '\n' + norm.slice(1).map(r => '| ' + r.join(' | ') + ' |').join('\n') : ''));
+                    }
+                    return;
+                }
+                if (tag === 'IMG') { parts.push('![' + (node.getAttribute('alt') || '') + '](' + (node.getAttribute('src') || '') + ')'); return; }
+                // Legacy callout divs (pre-v3.0) and generic containers
+                if (tag === 'DIV' && cls.contains('border-l-4')) {
+                    const warn = /warning|amber/i.test(node.className) || /warning/i.test(node.textContent.slice(0, 40));
+                    const body = [...node.children].slice(1).map(el => inlineToMd(el).trim()).filter(Boolean).join('\n\n') || inlineToMd(node).trim();
+                    parts.push('> [!' + (warn ? 'WARNING' : 'NOTE') + ']\n' + body.split('\n').map(l => '> ' + l).join('\n'));
+                    return;
+                }
+                const inner = blocksToMd(node);
+                if (inner) parts.push(inner);
+                else { const t = inlineToMd(node).trim(); if (t) parts.push(t); }
+            });
+            return parts.filter(p => p && p.trim()).join('\n\n');
+        }
+        function wrapNode(el) { const d = document.createElement('div'); d.appendChild(el.cloneNode(true)); return d; }
+        function markdownFromEditor() {
+            return blocksToMd(document.getElementById('editor')) + '\n';
+        }
+
+        // ---------- Structured TXT ----------
+        function inlineToTxt(node) {
+            let out = '';
+            node.childNodes.forEach(child => {
+                if (child.nodeType === 3) { out += child.nodeValue.replace(/\u200b/g, ''); return; }
+                if (child.nodeType !== 1) return;
+                if (child.classList.contains('todo-check')) return;
+                if (child.tagName === 'BR') { out += '\n'; return; }
+                if (child.tagName === 'A') {
+                    const href = child.getAttribute('href') || '';
+                    const label = inlineToTxt(child);
+                    out += href && href !== label ? label + ' (' + href + ')' : label; return;
+                }
+                if (child.tagName === 'IMG') { out += '[Image: ' + (child.getAttribute('alt') || 'image') + ']'; return; }
+                out += inlineToTxt(child);
+            });
+            return out;
+        }
+        function listToTxt(list, depth) {
+            const ordered = list.tagName === 'OL';
+            let num = ordered ? (parseInt(list.getAttribute('start') || '1', 10) || 1) : 0;
+            const lines = [];
+            [...list.children].forEach(li => {
+                if (li.tagName === 'UL' || li.tagName === 'OL') { lines.push(listToTxt(li, depth + 1)); return; }
+                if (li.tagName !== 'LI') return;
+                const clone = li.cloneNode(true);
+                clone.querySelectorAll(':scope > ul, :scope > ol').forEach(el => el.remove());
+                const text = inlineToTxt(clone).trim();
+                const indent = '  '.repeat(depth);
+                if (li.classList.contains('todo-item')) lines.push(indent + '[' + (li.dataset.checked === '1' ? 'x' : ' ') + '] ' + text);
+                else lines.push(indent + (ordered ? (num++) + '. ' : '- ') + text);
+                [...li.children].filter(el => el.tagName === 'UL' || el.tagName === 'OL')
+                    .forEach(sub => lines.push(listToTxt(sub, depth + 1)));
+            });
+            return lines.join('\n');
+        }
+        function blocksToTxt(container) {
+            const parts = [];
+            [...container.childNodes].forEach(node => {
+                if (node.nodeType === 3) { if (node.textContent.trim()) parts.push(node.textContent.trim()); return; }
+                if (node.nodeType !== 1) return;
+                const tag = node.tagName, cls = node.classList;
+                if (cls.contains('docx-comments') || cls.contains('toc-box') || cls.contains('page-break') ||
+                    cls.contains('docx-section-break') || cls.contains('docx-final-section')) return;
+                if (/^H[1-6]$/.test(tag)) {
+                    const t = inlineToTxt(node).trim();
+                    parts.push(tag === 'H1' ? t + '\n' + '='.repeat(Math.max(3, t.length)) :
+                               tag === 'H2' ? t + '\n' + '-'.repeat(Math.max(3, t.length)) : t);
+                    return;
+                }
+                if (tag === 'P') { const t = inlineToTxt(node).trim(); if (t) parts.push(t); return; }
+                if (tag === 'BLOCKQUOTE' || cls.contains('callout')) {
+                    const inner = blocksToTxt(node) || inlineToTxt(node).trim();
+                    const label = cls.contains('callout') ? '[' + (node.dataset.callout || 'note').toUpperCase() + '] ' : '';
+                    parts.push((label + inner).split('\n').map(l => '> ' + l).join('\n')); return;
+                }
+                if (tag === 'PRE') { parts.push(codeTextOf(node).split('\n').map(l => '    ' + l).join('\n')); return; }
+                if (tag === 'UL' || tag === 'OL') { parts.push(listToTxt(node, 0)); return; }
+                if (tag === 'HR') { parts.push('-'.repeat(40)); return; }
+                if (tag === 'TABLE') {
+                    parts.push([...node.querySelectorAll('tr')].map(tr =>
+                        [...tr.querySelectorAll('th,td')].map(c => inlineToTxt(c).trim()).join('\t')).join('\n'));
+                    return;
+                }
+                const inner = blocksToTxt(node);
+                if (inner) parts.push(inner);
+                else { const t = inlineToTxt(node).trim(); if (t) parts.push(t); }
+            });
+            return parts.filter(p => p && p.trim()).join('\n\n');
+        }
+        function structuredTextFromEditor() {
+            return blocksToTxt(document.getElementById('editor')) + '\n';
+        }
+        function txtLineToHtml(line) {
+            return escapeHtml(line).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" rel="noopener noreferrer">$1</a>');
+        }
+        function txtToHtml(raw) {
+            const lines = String(raw).replace(/\r\n?/g, '\n').split('\n');
+            let html = '', i = 0;
+            while (i < lines.length) {
+                if (!lines[i].trim()) { i++; continue; }
+                if (/^\s*[-*+]\s+/.test(lines[i])) {
+                    const items = [];
+                    while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+                        const m = /^(\s*)[-*+]\s+(.*)$/.exec(lines[i]);
+                        const tm = /^\[([ xX])\]\s+(.*)$/.exec(m[2]);
+                        items.push({ indent: m[1].length, ordered: false, num: null, todo: tm ? tm[1].toLowerCase() === 'x' : null, text: tm ? tm[2] : m[2] });
+                        i++;
+                    }
+                    let idx = 0;
+                    while (idx < items.length) { const r = mdListHtml(items.map(it => ({ ...it, text: it.text })), idx, items[idx].indent); html += r.html; idx = r.next; }
+                    continue;
+                }
+                if (/^\s*\d+[.)]\s+/.test(lines[i])) {
+                    const items = [];
+                    while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
+                        const m = /^(\s*)(\d+)[.)]\s+(.*)$/.exec(lines[i]);
+                        items.push({ indent: m[1].length, ordered: true, num: Number(m[2]), todo: null, text: m[3] });
+                        i++;
+                    }
+                    let idx = 0;
+                    while (idx < items.length) { const r = mdListHtml(items, idx, items[idx].indent); html += r.html; idx = r.next; }
+                    continue;
+                }
+                if (/^>\s?/.test(lines[i])) {
+                    const buf = [];
+                    while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ''));
+                    html += '<blockquote class="quote-block"><p>' + buf.map(txtLineToHtml).join('<br>') + '</p></blockquote>';
+                    continue;
+                }
+                const buf = [];
+                while (i < lines.length && lines[i].trim() && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[i]) && !/^>\s?/.test(lines[i])) buf.push(lines[i++]);
+                html += '<p>' + buf.map(txtLineToHtml).join('<br>') + '</p>';
+            }
+            return html || '<p><br></p>';
+        }
+
+        // ---------- Outline panel ----------
+        function toggleOutlinePanel(force) {
+            const panel = document.getElementById('outline-panel');
+            const show = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !show);
+            if (show) refreshOutline();
+        }
+        function refreshOutline() {
+            const list = document.getElementById('outline-list');
+            if (!list) return;
+            const headings = tocHeadings(document.getElementById('editor'), 6);
+            list.innerHTML = '';
+            if (!headings.length) {
+                const p = document.createElement('p');
+                p.className = 'text-xs text-gray-500 px-2 py-1';
+                p.textContent = 'No headings yet. Type "# " at the start of a line.';
+                list.appendChild(p); return;
+            }
+            headings.forEach(h => {
+                const level = Number(h.tagName[1]);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'outline-item';
+                btn.style.paddingLeft = (0.5 + (level - 1) * 0.9) + 'rem';
+                btn.textContent = h.textContent.trim();
+                btn.title = 'H' + level + ': ' + h.textContent.trim();
+                btn.addEventListener('click', () => {
+                    h.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                    const range = document.createRange(); range.selectNodeContents(h); range.collapse(true);
+                    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+                    document.getElementById('editor').focus();
+                    list.querySelectorAll('.outline-item').forEach(el => el.classList.remove('outline-active'));
+                    btn.classList.add('outline-active');
+                });
+                list.appendChild(btn);
+            });
+        }
+
+        // ---------- Comments panel ----------
+        function toggleCommentsPanel(force) {
+            const panel = document.getElementById('comments-panel');
+            const show = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !show);
+            if (show) refreshCommentsPanel();
+        }
+        function commentBodies() {
+            return [...document.querySelectorAll('#editor .docx-comment-body')];
+        }
+        function refreshCommentsPanel() {
+            const list = document.getElementById('comments-list');
+            if (!list) return;
+            const bodies = commentBodies();
+            list.innerHTML = '';
+            if (!bodies.length) {
+                const p = document.createElement('p');
+                p.className = 'text-xs text-gray-500 px-2 py-1';
+                p.textContent = 'No comments. Select text and use Review > Insert Comment (Ctrl+Alt+M).';
+                list.appendChild(p); return;
+            }
+            bodies.forEach(body => {
+                const id = body.dataset.commentId || '';
+                const resolved = body.dataset.resolved === '1';
+                const card = document.createElement('div');
+                card.className = 'comment-card' + (resolved ? ' comment-resolved' : '');
+                card.dataset.commentId = id;
+                const anchor = document.querySelector('#editor .docx-comment[data-comment-id="' + CSS.escape(id) + '"]');
+                const quote = document.createElement('button');
+                quote.type = 'button'; quote.className = 'comment-quote';
+                quote.textContent = anchor && anchor.textContent.trim() ? '\u201C' + anchor.textContent.trim().slice(0, 80) + '\u201D' : '(anchored text)';
+                quote.title = 'Jump to commented text';
+                quote.addEventListener('click', () => {
+                    if (!anchor) { showToast('Anchored text no longer exists', 'warning'); return; }
+                    anchor.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    const range = document.createRange(); range.selectNodeContents(anchor);
+                    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+                });
+                card.appendChild(quote);
+                const meta = body.querySelector('.docx-comment-meta');
+                if (meta) { const m = document.createElement('div'); m.className = 'comment-meta'; m.textContent = meta.textContent; card.appendChild(m); }
+                [...body.children].filter(el => !el.classList.contains('docx-comment-meta')).forEach(el => {
+                    const p = document.createElement('p');
+                    p.className = el.classList.contains('comment-reply') ? 'comment-reply-text' : 'comment-text';
+                    p.textContent = el.textContent;
+                    card.appendChild(p);
+                });
+                const actions = document.createElement('div');
+                actions.className = 'comment-actions';
+                const mk = (label, fn) => {
+                    const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+                    b.addEventListener('click', fn); actions.appendChild(b);
+                };
+                mk('Reply', () => {
+                    const text = prompt('Reply:');
+                    if (!text || !text.trim()) return;
+                    const p = document.createElement('p');
+                    p.className = 'comment-reply';
+                    p.textContent = 'ComfyOffice Notes: ' + text.trim();
+                    body.appendChild(p);
+                    userEdited = true; markDirty(); refreshCommentsPanel();
+                });
+                mk(resolved ? 'Reopen' : 'Resolve', () => {
+                    const next = resolved ? '0' : '1';
+                    body.dataset.resolved = next;
+                    if (anchor) anchor.dataset.resolved = next;
+                    userEdited = true; markDirty(); refreshCommentsPanel();
+                });
+                mk('Delete', () => {
+                    if (!confirm('Delete this comment? The commented text stays.')) return;
+                    if (anchor) anchor.replaceWith(...anchor.childNodes);
+                    body.remove();
+                    const box = document.querySelector('#editor .docx-comments');
+                    if (box && !box.querySelector('.docx-comment-body')) box.remove();
+                    userEdited = true; markDirty(); updateStatistics(); refreshCommentsPanel();
+                });
+                card.appendChild(actions);
+                list.appendChild(card);
+            });
+        }
+
+        // ---------- Snapshots / history / backup / workspace / storage ----------
+        const SNAPSHOT_KEY = 'comfyoffice-notes-snapshots-v1';
+        let snapshotsCache = null;
+        function currentSettings() {
+            return { marginKey, pageOrientation, pageSizeKey, pageColor, watermarkText, isDarkMode, viewMode, rulersOn, gridlinesOn, zoom: currentZoom };
+        }
+        async function storageGet(key) {
+            if (storageMode === 'local') {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : null;
+            }
+            try { return await idbGet(key); }
+            catch (e) { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; }
+        }
+        async function storagePut(key, value) {
+            if (storageMode === 'local') { localStorage.setItem(key, JSON.stringify(value)); return; }
+            try { await idbPut(key, value); }
+            catch (e) { localStorage.setItem(key, JSON.stringify(value)); }
+        }
+        async function loadSnapshots() {
+            if (snapshotsCache) return snapshotsCache;
+            const data = await storageGet(SNAPSHOT_KEY);
+            snapshotsCache = Array.isArray(data) ? data.filter(s => s && typeof s.html === 'string') : [];
+            return snapshotsCache;
+        }
+        async function saveSnapshots() {
+            await storagePut(SNAPSHOT_KEY, snapshotsCache || []);
+        }
+        async function createSnapshot(name, silent) {
+            const snaps = await loadSnapshots();
+            const snap = {
+                id: 'snap-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                name: (name || '').trim() || ('Snapshot ' + new Date().toLocaleString()),
+                createdAt: Date.now(),
+                title: document.getElementById('doc-title').value,
+                html: cleanEditorHtml(),
+                settings: currentSettings()
+            };
+            snaps.unshift(snap);
+            if (snaps.length > 50) snaps.length = 50;
+            await saveSnapshots();
+            if (!silent) showToast('Snapshot saved: ' + snap.name, 'success');
+            return snap;
+        }
+        async function restoreSnapshot(id) {
+            const snaps = await loadSnapshots();
+            const snap = snaps.find(s => s.id === id);
+            if (!snap) return;
+            if (!confirm('Restore "' + snap.name + '"? The current document is snapshotted first.')) return;
+            await createSnapshot('Before restore: ' + snap.name, true);
+            snapshotForUndo();
+            document.getElementById('editor').innerHTML = sanitizeHtml(snap.html);
+            if (snap.title) document.getElementById('doc-title').value = snap.title;
+            if (snap.settings) applySettings(snap.settings);
+            userEdited = true; markDirty(); replaceUndoSeq = editSeq;
+            updateStatistics(); highlightAllCodeBlocks(); refreshOutline(); refreshCommentsPanel();
+            await refreshHistoryModal();
+            showToast('Restored snapshot: ' + snap.name, 'success');
+        }
+        async function deleteSnapshot(id) {
+            const snaps = await loadSnapshots();
+            const snap = snaps.find(s => s.id === id);
+            if (!snap || !confirm('Delete snapshot "' + snap.name + '"?')) return;
+            snapshotsCache = snaps.filter(s => s.id !== id);
+            await saveSnapshots();
+            await refreshHistoryModal();
+        }
+        function htmlToPlainLines(html) {
+            const div = document.createElement('div');
+            div.innerHTML = sanitizeHtml(html);
+            div.querySelectorAll('br').forEach(br => br.replaceWith(document.createTextNode('\n')));
+            div.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,tr,div').forEach(el => el.appendChild(document.createTextNode('\n')));
+            return div.textContent.split('\n').map(l => l.trim()).filter(Boolean);
+        }
+        function diffLines(a, b) {
+            if (a.length > 1500 || b.length > 1500) {
+                const setA = new Set(a), setB = new Set(b);
+                return [...a.filter(l => !setB.has(l)).map(l => ({ type: '-', text: l })),
+                        ...b.filter(l => !setA.has(l)).map(l => ({ type: '+', text: l }))];
+            }
+            const dp = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
+            for (let i = a.length - 1; i >= 0; i--)
+                for (let j = b.length - 1; j >= 0; j--)
+                    dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+            const out = []; let i = 0, j = 0;
+            while (i < a.length && j < b.length) {
+                if (a[i] === b[j]) { out.push({ type: ' ', text: a[i] }); i++; j++; }
+                else if (dp[i + 1][j] >= dp[i][j + 1]) { out.push({ type: '-', text: a[i] }); i++; }
+                else { out.push({ type: '+', text: b[j] }); j++; }
+            }
+            while (i < a.length) out.push({ type: '-', text: a[i++] });
+            while (j < b.length) out.push({ type: '+', text: b[j++] });
+            return out;
+        }
+        async function compareVersions() {
+            const snaps = await loadSnapshots();
+            const pick = id => id === 'current'
+                ? { name: 'Current document', html: cleanEditorHtml() }
+                : snaps.find(s => s.id === id);
+            const a = pick(document.getElementById('compare-a').value);
+            const b = pick(document.getElementById('compare-b').value);
+            const out = document.getElementById('compare-output');
+            if (!a || !b) { out.textContent = 'Choose two versions to compare.'; return; }
+            const diff = diffLines(htmlToPlainLines(a.html), htmlToPlainLines(b.html));
+            const added = diff.filter(d => d.type === '+').length;
+            const removed = diff.filter(d => d.type === '-').length;
+            out.innerHTML = '';
+            const head = document.createElement('div');
+            head.className = 'compare-head';
+            head.textContent = a.name + '  \u2192  ' + b.name + '   (+' + added + ' / -' + removed + ' lines)';
+            out.appendChild(head);
+            if (!added && !removed) {
+                const p = document.createElement('p'); p.textContent = 'No text differences.'; out.appendChild(p); return;
+            }
+            diff.forEach(d => {
+                if (d.type === ' ') return;
+                const row = document.createElement('div');
+                row.className = 'compare-row ' + (d.type === '+' ? 'compare-add' : 'compare-del');
+                row.textContent = d.type + ' ' + d.text;
+                out.appendChild(row);
+            });
+        }
+        function formatBytes(n) {
+            if (!Number.isFinite(n)) return '?';
+            if (n < 1024) return n + ' B';
+            if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+            return (n / 1024 / 1024).toFixed(2) + ' MB';
+        }
+        async function updateStorageUsage() {
+            const el = document.getElementById('storage-usage-detail');
+            const foot = document.getElementById('storage-usage');
+            try {
+                const doc = await storageGet(AUTOSAVE_KEY);
+                const backup = await storageGet(BACKUP_KEY);
+                const snaps = await loadSnapshots();
+                const size = v => v ? new Blob([JSON.stringify(v)]).size : 0;
+                let estimateText = '';
+                if (navigator.storage && navigator.storage.estimate) {
+                    const est = await navigator.storage.estimate();
+                    if (est && Number.isFinite(est.usage)) {
+                        estimateText = 'Browser storage for this origin: ' + formatBytes(est.usage) +
+                            (Number.isFinite(est.quota) ? ' of ' + formatBytes(est.quota) : '') + '. ';
+                    }
+                }
+                const text = estimateText +
+                    'Notes document: ' + formatBytes(size(doc)) + ' · Backup: ' + formatBytes(size(backup)) +
+                    ' · Snapshots: ' + snaps.length + ' (' + formatBytes(size(snaps)) + ') · Backend: ' +
+                    (storageMode === 'idb' ? 'IndexedDB' : storageMode === 'local' ? 'localStorage fallback' : 'pending');
+                if (el) el.textContent = text;
+                if (foot) foot.textContent = 'Storage: ' + formatBytes(size(doc) + size(backup) + size(snaps));
+                return text;
+            } catch (e) {
+                if (el) el.textContent = 'Storage usage unavailable: ' + (e && e.message ? e.message : e);
+                return '';
+            }
+        }
+        async function refreshHistoryModal() {
+            const list = document.getElementById('snapshot-list');
+            const snaps = await loadSnapshots();
+            list.innerHTML = '';
+            if (!snaps.length) {
+                const p = document.createElement('p');
+                p.className = 'text-xs text-gray-500';
+                p.textContent = 'No snapshots yet. Name one above and save it.';
+                list.appendChild(p);
+            }
+            snaps.forEach(snap => {
+                const row = document.createElement('div');
+                row.className = 'snapshot-row';
+                const info = document.createElement('div');
+                info.className = 'snapshot-info';
+                const name = document.createElement('div'); name.className = 'snapshot-name'; name.textContent = snap.name;
+                const meta = document.createElement('div'); meta.className = 'snapshot-meta';
+                meta.textContent = new Date(snap.createdAt).toLocaleString() + ' · ' + (snap.title || '') + ' · ' +
+                    formatBytes(new Blob([snap.html]).size);
+                info.append(name, meta);
+                const restore = document.createElement('button'); restore.type = 'button'; restore.textContent = 'Restore';
+                restore.className = 'snapshot-btn'; restore.addEventListener('click', () => restoreSnapshot(snap.id));
+                const del = document.createElement('button'); del.type = 'button'; del.textContent = 'Delete';
+                del.className = 'snapshot-btn snapshot-btn-danger'; del.addEventListener('click', () => deleteSnapshot(snap.id));
+                row.append(info, restore, del);
+                list.appendChild(row);
+            });
+            ['compare-a', 'compare-b'].forEach((id, idx) => {
+                const sel = document.getElementById(id);
+                const prev = sel.value;
+                sel.innerHTML = '';
+                const cur = document.createElement('option'); cur.value = 'current'; cur.textContent = 'Current document';
+                sel.appendChild(cur);
+                snaps.forEach(snap => {
+                    const opt = document.createElement('option');
+                    opt.value = snap.id; opt.textContent = snap.name + ' (' + new Date(snap.createdAt).toLocaleString() + ')';
+                    sel.appendChild(opt);
+                });
+                sel.value = (idx === 0 && snaps.length && (prev === 'current' || ![...sel.options].some(o => o.value === prev))) ? snaps[0].id : ([...sel.options].some(o => o.value === prev) ? prev : 'current');
+            });
+            const backup = await storageGet(BACKUP_KEY);
+            const backupEl = document.getElementById('backup-status');
+            if (backupEl) backupEl.textContent = backup && backup.savedAt
+                ? 'Automatic backup from ' + new Date(backup.savedAt).toLocaleString() + ' is available.'
+                : 'No automatic backup yet (one is written on every autosave).';
+            await updateStorageUsage();
+        }
+        async function openHistoryModal() {
+            document.getElementById('history-modal').classList.remove('hidden');
+            await refreshHistoryModal();
+            document.getElementById('snapshot-name').focus();
+        }
+        function closeHistoryModal() {
+            document.getElementById('history-modal').classList.add('hidden');
+        }
+        async function restoreBackup() {
+            const backup = await storageGet(BACKUP_KEY);
+            if (!backup || typeof backup.html !== 'string') { showToast('No backup available', 'warning'); return; }
+            if (!confirm('Restore the automatic backup from ' + new Date(backup.savedAt).toLocaleString() +
+                '? The current document is snapshotted first.')) return;
+            await createSnapshot('Before backup restore', true);
+            snapshotForUndo();
+            document.getElementById('editor').innerHTML = sanitizeHtml(backup.html);
+            if (backup.title) document.getElementById('doc-title').value = backup.title;
+            if (backup.settings) applySettings(backup.settings);
+            userEdited = true; markDirty(); replaceUndoSeq = editSeq;
+            updateStatistics(); highlightAllCodeBlocks();
+            closeHistoryModal();
+            showToast('Backup restored', 'success');
+        }
+        async function workspaceJson() {
+            return JSON.stringify({
+                app: 'ComfyOffice Notes', format: 'comfyoffice-notes-workspace', version: '3.0',
+                exportedAt: new Date().toISOString(),
+                document: {
+                    title: document.getElementById('doc-title').value,
+                    html: cleanEditorHtml(),
+                    settings: currentSettings()
+                },
+                snapshots: await loadSnapshots()
+            }, null, 2);
+        }
+        async function importWorkspaceJson(raw) {
+            const data = JSON.parse(raw);
+            if (!data || data.format !== 'comfyoffice-notes-workspace' || !data.document || typeof data.document.html !== 'string') {
+                throw new Error('Not a ComfyOffice Notes workspace JSON');
+            }
+            snapshotForUndo();
+            document.getElementById('editor').innerHTML = sanitizeHtml(data.document.html);
+            if (data.document.title) document.getElementById('doc-title').value = data.document.title;
+            if (data.document.settings) applySettings(data.document.settings);
+            if (Array.isArray(data.snapshots)) {
+                snapshotsCache = data.snapshots.filter(s => s && typeof s.html === 'string').slice(0, 50);
+                await saveSnapshots();
+            }
+            userEdited = true; markDirty(); replaceUndoSeq = editSeq;
+            updateStatistics(); highlightAllCodeBlocks(); refreshOutline(); refreshCommentsPanel();
+            return data;
+        }
+
+        // ---------- v3.0 init ----------
+        window.addEventListener('DOMContentLoaded', () => {
+            const editor = document.getElementById('editor');
+            try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (err) {}
+            editor.addEventListener('keydown', handleMarkdownShortcut);
+            editor.addEventListener('input', handleInlineMarkdown);
+            editor.addEventListener('click', e => {
+                const box = e.target.closest && e.target.closest('.todo-check');
+                if (box) { const li = box.closest('li.todo-item'); if (li) toggleTodoItem(li); return; }
+                const anchor = e.target.closest && e.target.closest('.docx-comment');
+                if (anchor) {
+                    toggleCommentsPanel(true);
+                    const card = document.querySelector('#comments-list .comment-card[data-comment-id="' + CSS.escape(anchor.dataset.commentId || '') + '"]');
+                    if (card) { card.scrollIntoView({ block: 'center' }); card.classList.add('comment-flash'); setTimeout(() => card.classList.remove('comment-flash'), 1200); }
+                }
+            });
+            let refreshTimer = null;
+            const scheduleRefresh = () => {
+                clearTimeout(refreshTimer);
+                refreshTimer = setTimeout(() => {
+                    highlightAllCodeBlocks();
+                    if (!document.getElementById('outline-panel').classList.contains('hidden')) refreshOutline();
+                    if (!document.getElementById('comments-panel').classList.contains('hidden')) refreshCommentsPanel();
+                }, 600);
+            };
+            editor.addEventListener('input', scheduleRefresh);
+            new MutationObserver(scheduleRefresh).observe(editor, { childList: true, subtree: true });
+            document.addEventListener('keydown', e => {
+                if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'h') { e.preventDefault(); openHistoryModal(); }
+                if (e.key === 'Escape') closeHistoryModal();
+            });
+            setTimeout(() => { highlightAllCodeBlocks(); updateStorageUsage(); }, 900);
+        });
     </script>
 <script>/* JSZip 3.10.1 (MIT) - embedded for offline DOCX support */
 /*!
@@ -5072,7 +6526,7 @@ window.__notesDocx={importDocx,exportDocxBlob};
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "2.3";
+  var CURRENT_VERSION = "3.0";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
@@ -5115,7 +6569,8 @@ window.__notesDocx={importDocx,exportDocxBlob};
       .then(function (data) {
         if (timer) clearTimeout(timer);
         if (!data || typeof data.version !== "string" || !data.version) throw new Error("invalid version.json");
-        if (data.version !== CURRENT_VERSION) {
+        var newer = (function(a,b){var x=a.split(".").map(Number),y=b.split(".").map(Number);for(var i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;})(data.version, CURRENT_VERSION);
+        if (newer) {
           var url = (typeof data.url === "string" && data.url.indexOf("https://github.com/TheComfyProject/") === 0) ? data.url : FALLBACK_URL;
           var label = /^[0-9]/.test(data.version) ? "v" + data.version : data.version;
           showBanner("Update available (" + label + ")", url, false);
