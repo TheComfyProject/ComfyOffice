@@ -33,111 +33,16 @@ No install. No account. No server. Works offline.
 - **Automatic saving**: work is saved automatically to your browser's IndexedDB storage and restored the next time you open the app.
 - **Real Office and PDF files**: Notes opens/saves `.docx`, Grids opens/saves `.xlsx`, Slides opens/saves `.pptx`, and PDF opens/saves `.pdf`, with formatting preserved where the format allows it.
 - **Familiar interface**: a ribbon-style toolbar modeled after the office software most people already know, so there is very little to learn.
-- **P2P co-editing (new in v3.1):** all four apps can co-edit peer-to-peer over WebRTC with manual code exchange (no signaling server) and AES-GCM encryption. It is implemented but **not yet verified between real devices** — see the v3.1 notes and Known Limitations.
+- **P2P co-editing:** all four apps can co-edit peer-to-peer over WebRTC with manual code exchange (no signaling server) and AES-GCM encryption. It is implemented but **not yet verified between real devices** — see Known Limitations.
 - **No AI features:** ComfyOffice does not include AI writing, AI generation, or AI analysis features, and it does not send your documents to an AI service.
 
 ## What is new in v3.3
 
-- **PDF menu screen:** ComfyOffice PDF now opens with the same backstage menu as Notes, Grids and Slides, with a red sidebar, dark workspace, template-style cards and a drag and drop area. Press File or Esc to open and close it.
-- **Unified design:** the PDF start screen now matches the rest of the suite.
-
-## What was new in v3.1
-
-### Notes
-
-- **Multiple documents:** keep several documents side by side and switch between them, instead of a single open document.
-- **Print preview:** check the paginated result before printing.
-- **Heading styles H1-H6:** all six heading levels are available, not just the first few.
-- **Table cell editing:** edit table cells in place with dedicated cell tools.
-- **Image resizing:** resize inserted images directly in the document.
-- **Reading time:** an estimated reading time is shown for the document.
-
-### Grids
-
-- **244 built-in functions:** the function catalog is completed and expanded to 244 functions, up from about 150.
-- **Circular-reference detection:** formulas that refer back to themselves are detected and reported instead of looping or silently producing wrong values.
-- **Chart editing:** edit existing charts (data, type, and options) after creating them, rather than deleting and recreating them.
-- **Pivot "show as" display formats:** pivot values can be shown as percentages, differences, running totals, and other display formats, not only as raw totals.
-
-### Slides
-
-- **Rulers:** rulers around the slide canvas for positioning elements.
-- **Zoom:** zoom the editing canvas in and out.
-- **Icons:** insert icons onto slides.
-- **Background images:** set an image as a slide background.
-- **Animation timeline:** arrange element animations on a timeline instead of only picking an effect per element.
-- **Laser pointer:** a laser pointer for presenting (also available in the slide show).
-- **PDF export:** export the deck as a PDF file, in addition to `.pptx` and JSON.
-
-### PDF
-
-- **Bookmarks:** view and use the document outline / bookmarks to navigate.
-- **Text and image extraction:** extract text and images out of a PDF.
-- **Form-field editing:** edit form fields themselves (not only fill them in).
-- **Annotation editing:** edit existing annotations, in addition to adding new ones.
-
-### All four apps: P2P co-editing
-
-- **Peer-to-peer co-editing in Notes, Grids, Slides, and PDF,** with no account and no ComfyOffice server. There is no signaling server either: the two sides exchange WebRTC connection codes by hand (copy and paste through chat, email, or any other channel), then connect directly.
-- **Encrypted:** every co-editing message is encrypted with AES-GCM using a shared room password / passphrase that both sides enter, on top of WebRTC's own transport encryption. Connection codes contain network candidates, so only share them with the person you are connecting to.
-- **Conflict handling:** edits sync with CRDT-style last-writer-wins registers and presence (who is connected), so simultaneous edits merge instead of one side overwriting the whole document. Last-writer-wins still means that if both sides change the exact same spot at the same time, one of the two changes wins.
-- **STUN is optional:** on the same LAN/VPN, peers can connect with no external server at all. For peers on different networks, a public STUN server can optionally be enabled to help find a connection path; even then it is only used for connection setup, and document data stays peer-to-peer. In Grids, Slides, and PDF, STUN is off unless you explicitly enable it; in Notes the STUN checkbox is on by default and can be unchecked for same-network / LAN-only use. There is no TURN relay, so some strict NAT/firewall combinations may not connect at all.
-- **Honest status: not yet verified on real devices.** P2P co-editing is implemented in all four apps, but it has **not** been tested end-to-end between two real devices on real networks yet. Treat it as experimental: try it, but do not rely on it for important work until it has been verified, and keep exporting file backups as usual.
-
-## What was new in v3.0
-
-### PDF (new in v3.0)
-
-- **A fourth app, ComfyOffice PDF,** joins Notes, Grids, and Slides as a single self-contained HTML file: `ComfyOffice-PDF.html`.
-- **Viewing:** open and read PDF files in the browser, with page navigation and zoom.
-- **Annotations:** add and edit 10 kinds of annotations, and save them back into the PDF file.
-- **Page management:** reorder, rotate, delete, and otherwise manage pages in a document.
-- **Merge and split:** combine multiple PDF files into one document, or split a document into separate files.
-- **Forms:** fill in PDF form fields and save the completed form.
-- **Encryption:** protect a PDF with password encryption using AES, so the saved file requires the password to open.
-- **Metadata:** view and edit document metadata such as title and author information stored in the file.
-- **Compression:** reduce file size with structural compression of the PDF file structure. See Known Limitations for what this does and does not do.
-
-### Notes
-
-- **Markdown shortcuts** while typing, so common Markdown syntax turns into formatted content as you write.
-- **Code blocks with syntax highlighting** for source code in documents.
-- **Callout boxes** for notes, warnings, and other highlighted asides.
-- **To-do lists** with checkable items inside a document.
-- **Outline view** based on headings, for jumping around longer documents.
-- **Improved comments,** with clearer handling of comment threads in the document.
-- **Snapshot comparison:** compare a saved snapshot against the current document to see what changed.
-- **Markdown import and export:** open `.md` files and save documents back out as Markdown, in addition to `.docx`, HTML, and plain text.
-
-### Grids
-
-- **Formula autocomplete** while typing formulas, with suggestions for function names.
-- **Series autofill:** drag to extend number, date, and other recognizable series across cells.
-- **TSV support:** paste and work with tab-separated values, alongside CSV.
-- **Multi-column sort:** sort a range by several columns at once, in priority order.
-- **Filter views:** save named filter configurations and switch between them without changing the underlying data.
-- **Named ranges:** define names for cell ranges and use those names in formulas.
-- **Trendlines** on charts, to show the direction of a data series.
-- **Pivot tables with multiple fields:** pivot tables now support multiple row and column fields, beyond a single field on each axis.
-
-### Slides
-
-- **Multi-select and marquee selection:** select several elements at once by clicking or by dragging a selection rectangle.
-- **Grouping:** group selected elements so they move and resize together, and ungroup them when needed.
-- **Align and distribute:** line elements up against each other and spread them out evenly.
-- **Snapping and smart guides:** elements snap to positions while dragging, with guides shown when they line up with other elements.
-- **Rotation:** rotate elements on a slide.
-- **Z-order controls:** bring elements forward or send them backward to control what overlaps what.
-- **Presenter view:** a dedicated view for the presenter while the audience sees the slides.
-- **Nine themes** to choose from, up from the previous set.
-- **Six slide layouts** for arranging titles, text, and other content on a slide.
-
-### Common to all four apps
-
-- **IndexedDB storage:** each app saves its work automatically in the browser's IndexedDB and restores it on the next visit.
-- **Snapshots and version history:** save snapshots of your work and look back at earlier versions.
-- **JSON import and export:** back up or move app data as JSON files.
-- **Storage usage display:** see how much browser storage the app is using, so saved work does not grow without you noticing.
+- PDF icons unified to SVG, inline text annotation editing, Japanese FreeText and CJK form appearance, XFA dataset editing, image recompression.
+- Notes icon skew fixed, chart and SmartArt rendering, EMF/WMF rendering, code/callout/to-do DOCX styling.
+- Grids dynamic array spill display and filter views saved into XLSX.
+- Slides SmartArt and group preservation in PPTX, master slide decoration import.
+- Save message unified as Save locally (time) in all apps.
 
 ## The Apps
 
@@ -296,11 +201,3 @@ Embedded third-party libraries remain under their own licenses; see [THIRD-PARTY
 ComfyOffice is an independent personal project. It is **not affiliated with, endorsed by, or connected to Microsoft** in any way. Microsoft, Office, PowerPoint, Excel, and Word are trademarks of the Microsoft group of companies. The interface is inspired by common office-software conventions purely for familiarity.
 
 The software is provided "as is", without warranty of any kind. Keep backups of important documents by exporting them to files.
-
-## What is new in v3.3
-
-- PDF icons unified to SVG, inline text annotation editing, Japanese FreeText and CJK form appearance, XFA dataset editing, image recompression.
-- Notes icon skew fixed, chart and SmartArt rendering, EMF/WMF rendering, code/callout/to-do DOCX styling.
-- Grids dynamic array spill display and filter views saved into XLSX.
-- Slides SmartArt and group preservation in PPTX, master slide decoration import.
-- Save message unified as Save locally (time) in all apps.
