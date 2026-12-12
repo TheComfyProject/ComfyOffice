@@ -769,7 +769,7 @@
 
             <div class="text-xs text-red-200">
                 <p class="font-semibold">ComfyOffice Slides</p>
-                <p>Version 3.1</p>
+                <p>Version 3.2</p>
             </div>
         </div>
 
@@ -958,7 +958,7 @@
     <script>/* JSZip 3.10.1 (MIT) - embedded for offline PPTX support */
 /*!
 
-JSZip v3.10.1 - A JavaScript class for generating and reading zip files
+JSZip v3.20.1 - A JavaScript class for generating and reading zip files
 <http://stuartk.com/jszip>
 
 (c) 2009-2016 Stuart Knightley <stuart [at] stuartk.com>
@@ -6029,7 +6029,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     </script>
 
 <!-- comfy-update-check -->
-<!-- ComfyOffice Slides v3.1: rulers, zoom, context menu, icons, slide background,
+<!-- ComfyOffice Slides v3.2: rulers, zoom, context menu, icons, slide background,
      animation timeline, laser pointer, PDF export, P2P collaboration.
      Single-file / offline: no external requests are added by this module
      (optional STUN only if the user explicitly enables it for P2P). -->
@@ -7687,7 +7687,7 @@ function injectUi(){
     laserBtn.parentElement.appendChild(holder);
   }
 }
-/* wrap core functions so v3.1 surfaces stay in sync */
+/* wrap core functions so v3.2 surfaces stay in sync */
 var origRenderActive=renderActiveSlide;
 renderActiveSlide=function(){
   origRenderActive();
@@ -7725,7 +7725,7 @@ window.ComfySlidesV31={
 
 <script>
 (function () {
-  var CURRENT_VERSION = "3.1";
+  var CURRENT_VERSION = "3.2";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
