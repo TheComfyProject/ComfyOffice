@@ -607,7 +607,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 
             <div class="text-xs text-emerald-300">
                 <p class="font-semibold">ComfyOffice Grids</p>
-                <p>Version 3.0</p>
+                <p>Version 3.1</p>
             </div>
         </div>
 
@@ -1333,7 +1333,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             return rg ? { sheetName: sheet, ...rg } : null;
         }
         // Defined name -> { sheetName, minR.. } range, or { value } constant.
-        function resolveDefinedName(name, sheetName) {
+        function resolveDefinedName(name, sheetName, visited) {
             const dns = (typeof workbookMeta !== 'undefined' && workbookMeta.definedNames) || [];
             const sheetIdx = Object.keys(sheets).indexOf(sheetName);
             const want = String(name).toLowerCase();
@@ -1347,7 +1347,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const st = f.match(/^([A-Za-z_\\][A-Za-z0-9_.]*)\[((?:[^\[\]]|\[[^\]]*\])*)\]$/);
             if (st) return resolveStructuredRef(st[1], st[2], sheetName,
                         activeFormulaContext && activeFormulaContext.currentKey);
-            return { value: evaluateFormula('=' + f, '', new Set(), sheetName) };
+            const guard = visited || new Set();
+            const guardId = 'defined-name:' + want;
+            if (guard.has(guardId)) throw formulaError('#CIRCULAR!');
+            guard.add(guardId);
+            try { return { value: evaluateFormula('=' + f, '', guard, sheetName) }; }
+            finally { guard.delete(guardId); }
         }
         function rangeValues(rg, visited) {
             if (!Object.prototype.hasOwnProperty.call(sheets, rg.sheetName)) throw formulaError('#REF!');
@@ -1457,7 +1462,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     return vals[0];
                 }
                 case 'name': {
-                    const rg = resolveDefinedName(node.v, sheetName);
+                    const rg = resolveDefinedName(node.v, sheetName, visited);
                     if (!rg) throw formulaError('#NAME?');
                     if ('value' in rg) {
                         if (isErrorValue(rg.value)) throw formulaError(rg.value);
@@ -1546,7 +1551,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 const rg = node.kind === 'struct'
                     ? resolveStructuredRef(node.table, node.spec, sheetName,
                           activeFormulaContext && activeFormulaContext.currentKey)
-                    : resolveDefinedName(node.v, sheetName);
+                    : resolveDefinedName(node.v, sheetName, visited);
                 if (!rg) throw formulaError('#NAME?');
                 if ('value' in rg) return [[rg.value]];
                 return rangeMatrix(rg, visited);
@@ -1562,7 +1567,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             return [[evalNode(node, sheetName, visited)]];
         }
         const ARRAY_FUNCTIONS = new Set(['SEQUENCE','RANDARRAY','UNIQUE','SORT','SORTBY','FILTER',
-            'TRANSPOSE','TAKE','DROP','HSTACK','VSTACK','TOCOL','TOROW','OFFSET','INDIRECT']);
+            'TRANSPOSE','TAKE','DROP','HSTACK','VSTACK','TOCOL','TOROW','OFFSET','INDIRECT',
+            'TEXTSPLIT','MMULT','MINVERSE']);
         function flattenArgs(args, sheetName, visited) {
             const out = [];
             for (const arg of args) for (const row of argMatrix(arg, sheetName, visited)) out.push(...row);
@@ -2258,7 +2264,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     const m = rangeMatrix(rg, visited);
                     return m.length === 1 && m[0].length === 1 ? m[0][0] : m;
                 }
-                const dn = resolveDefinedName(ref, sheetName);
+                const dn = resolveDefinedName(ref, sheetName, visited);
                 if (dn && 'value' in dn) return dn.value;
                 if (dn) { const m = rangeMatrix(dn, visited);
                     return m.length === 1 && m[0].length === 1 ? m[0][0] : m; }
@@ -2493,6 +2499,410 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
                 throw formulaError('#NUM!');
             }
+            // --- v3.1 functions ---
+            if (name === 'TEXTSPLIT') {
+                need(2, 3);
+                const text = toText(ev(0));
+                const colD = toText(ev(1));
+                const rowD = args.length > 2 ? toText(ev(2)) : null;
+                if (!colD && !rowD) throw formulaError('#VALUE!');
+                const rows = rowD ? text.split(rowD) : [text];
+                const grid = rows.map(r => colD ? r.split(colD) : [r]);
+                const w = Math.max(...grid.map(r => r.length));
+                return grid.map(r => { while (r.length < w) r.push('#N/A'); return r; });
+            }
+            if (name === 'TEXTBEFORE' || name === 'TEXTAFTER') {
+                need(2, 3);
+                const text = toText(ev(0)), delim = toText(ev(1));
+                const inst = args.length > 2 ? Math.trunc(num(2)) : 1;
+                if (!delim || inst === 0) throw formulaError('#VALUE!');
+                let idx = -1;
+                if (inst > 0) {
+                    let from = 0;
+                    for (let i = 0; i < inst; i++) {
+                        idx = text.indexOf(delim, from);
+                        if (idx < 0) throw formulaError('#N/A');
+                        from = idx + delim.length;
+                    }
+                } else {
+                    let from = text.length;
+                    for (let i = 0; i < -inst; i++) {
+                        idx = text.lastIndexOf(delim, from - delim.length);
+                        if (idx < 0) throw formulaError('#N/A');
+                        from = idx;
+                    }
+                }
+                return name === 'TEXTBEFORE' ? text.slice(0, idx)
+                    : text.slice(idx + delim.length);
+            }
+            if (name === 'ARRAYTOTEXT' || name === 'VALUETOTEXT') {
+                need(1, 2);
+                const strict = args.length > 1 && Math.trunc(num(1)) === 1;
+                const fmt = v => typeof v === 'string'
+                    ? (strict ? '"' + v.replace(/"/g, '""') + '"' : v)
+                    : toText(v);
+                if (name === 'VALUETOTEXT') return fmt(ev(0));
+                const m = mat(0);
+                return '{' + m.map(r => r.map(fmt).join(',')).join(';') + '}';
+            }
+            if (name === 'ISFORMULA' || name === 'FORMULATEXT') {
+                need(1);
+                const a = args[0];
+                let raw = null;
+                if (a.kind === 'cell') {
+                    const sn = a.sheet !== undefined ? a.sheet : sheetName;
+                    const c = sheets[sn] && sheets[sn].cells[a.v.toUpperCase()];
+                    raw = c ? c.raw : null;
+                } else if (a.kind === 'range') {
+                    const sn = a.sheet !== undefined ? a.sheet : sheetName;
+                    const rg = parseRangeRef(a.v);
+                    const c = rg && sheets[sn] &&
+                        sheets[sn].cells[coordsToCellKey(rg.minR, rg.minC)];
+                    raw = c ? c.raw : null;
+                }
+                const isF = typeof raw === 'string' && raw.startsWith('=');
+                if (name === 'ISFORMULA') return isF;
+                if (!isF) throw formulaError('#N/A');
+                return raw;
+            }
+            if (name === 'SHEETS') {
+                if (!args.length) return Object.keys(sheets).length;
+                const a = args[0];
+                if (a.kind === 'range3d') {
+                    const all = Object.keys(sheets);
+                    const i1 = all.findIndex(n => n.toLowerCase() === String(a.sheetFrom).toLowerCase());
+                    const i2 = all.findIndex(n => n.toLowerCase() === String(a.sheetTo).toLowerCase());
+                    if (i1 < 0 || i2 < 0) throw formulaError('#REF!');
+                    return Math.abs(i2 - i1) + 1;
+                }
+                return 1;
+            }
+            if (name === 'SHEET') {
+                if (!args.length) return Object.keys(sheets).indexOf(sheetName) + 1;
+                const a = args[0];
+                if (a.kind === 'cell' || a.kind === 'range') {
+                    const sn = a.sheet !== undefined ? a.sheet : sheetName;
+                    const idx = Object.keys(sheets).findIndex(
+                        n => n.toLowerCase() === String(sn).toLowerCase());
+                    if (idx < 0) throw formulaError('#REF!');
+                    return idx + 1;
+                }
+                const v = toText(ev(0));
+                const idx = Object.keys(sheets).findIndex(
+                    n => n.toLowerCase() === v.toLowerCase());
+                if (idx < 0) throw formulaError('#REF!');
+                return idx + 1;
+            }
+            if (name === 'CELL') {
+                need(1, 2);
+                const info = toText(ev(0)).toLowerCase();
+                const a = args[1];
+                let sn = sheetName, key = (activeFormulaContext && activeFormulaContext.currentKey) || 'A1';
+                if (a && a.kind === 'cell') { sn = a.sheet !== undefined ? a.sheet : sheetName; key = a.v.toUpperCase(); }
+                else if (a && a.kind === 'range') {
+                    sn = a.sheet !== undefined ? a.sheet : sheetName;
+                    const rg = parseRangeRef(a.v);
+                    if (rg) key = coordsToCellKey(rg.minR, rg.minC);
+                }
+                if (info === 'address') return "'" + sn.replace(/'/g, "''") + "'!$" +
+                    key.replace(/^([A-Z]+)(\d+)$/, '$1$$$2');
+                if (info === 'filename') return sn;
+                if (info === 'row') return cellKeyToCoords(key).r + 1;
+                if (info === 'col') return cellKeyToCoords(key).c + 1;
+                if (info === 'contents') return resolveCellValue(sn, key, visited);
+                if (info === 'type') {
+                    const v = resolveCellValue(sn, key, visited);
+                    return v === '' || v === null || v === undefined ? 'b'
+                        : typeof v === 'number' ? 'v' : 'l';
+                }
+                if (info === 'format') {
+                    const c = sheets[sn] && sheets[sn].cells[key];
+                    return (c && c.numFmt) || 'General';
+                }
+                if (info === 'protect') return sheets[sn] && sheets[sn].protected ? 1 : 0;
+                throw formulaError('#VALUE!');
+            }
+            if (name === 'UNICHAR') {
+                need(1);
+                const n = Math.trunc(num(0));
+                if (n < 1 || n > 0x10FFFF) throw formulaError('#VALUE!');
+                return String.fromCodePoint(n);
+            }
+            if (name === 'UNICODE') {
+                need(1);
+                const s = toText(ev(0));
+                if (!s) throw formulaError('#VALUE!');
+                return s.codePointAt(0);
+            }
+            if (name === 'BASE') {
+                need(2, 3);
+                const n = Math.trunc(num(0)), radix = Math.trunc(num(1));
+                if (n < 0 || radix < 2 || radix > 36) throw formulaError('#NUM!');
+                let out = n.toString(radix).toUpperCase();
+                const minLen = args.length > 2 ? Math.trunc(num(2)) : 0;
+                while (out.length < minLen) out = '0' + out;
+                return out;
+            }
+            if (name === 'DECIMAL') {
+                need(2);
+                const radix = Math.trunc(num(1));
+                if (radix < 2 || radix > 36) throw formulaError('#NUM!');
+                const n = parseInt(toText(ev(0)).trim(), radix);
+                if (isNaN(n)) throw formulaError('#NUM!');
+                return n;
+            }
+            if (['BITAND','BITOR','BITXOR','BITLSHIFT','BITRSHIFT'].includes(name)) {
+                need(2);
+                const a = Math.trunc(num(0)), b = Math.trunc(num(1));
+                if (a < 0 || (name.startsWith('BIT') && !name.includes('SHIFT') && b < 0))
+                    throw formulaError('#NUM!');
+                if (name === 'BITAND') return a & b;
+                if (name === 'BITOR') return a | b;
+                if (name === 'BITXOR') return a ^ b;
+                if (name === 'BITLSHIFT') return b >= 0 ? a << b : a >> -b;
+                return b >= 0 ? a >> b : a << -b;
+            }
+            if (name === 'ISOWEEKNUM') {
+                need(1);
+                const d = serialToDate(num(0));
+                const date = new Date(Date.UTC(d.y, d.mo - 1, d.d));
+                const day = (date.getUTCDay() + 6) % 7;
+                date.setUTCDate(date.getUTCDate() - day + 3);
+                const firstThu = new Date(Date.UTC(date.getUTCFullYear(), 0, 4));
+                const fDay = (firstThu.getUTCDay() + 6) % 7;
+                firstThu.setUTCDate(firstThu.getUTCDate() - fDay + 3);
+                return 1 + Math.round((date - firstThu) / (7 * 86400000));
+            }
+            if (name === 'NETWORKDAYS.INTL' || name === 'WORKDAY.INTL') {
+                need(2, 4);
+                // weekend: 1=Sat/Sun (default), 2=Sun/Mon, ..., 7=Fri/Sat,
+                // 11..17 = single day off (Sun..Sat), or a 7-char mask
+                // Mon..Sun with '1' = weekend.
+                let weekendDays = new Set([0, 6]);
+                if (args.length > 2) {
+                    const w = ev(2);
+                    if (typeof w === 'string' && /^[01]{7}$/.test(w.trim())) {
+                        weekendDays = new Set();
+                        w.trim().split('').forEach((ch, i) => {
+                            if (ch === '1') weekendDays.add((i + 1) % 7);
+                        });
+                    } else {
+                        const code = Math.trunc(toNumber(w));
+                        const pairs = { 1:[6,0], 2:[0,1], 3:[1,2], 4:[2,3], 5:[3,4], 6:[4,5], 7:[5,6] };
+                        if (pairs[code]) weekendDays = new Set(pairs[code]);
+                        else if (code >= 11 && code <= 17) weekendDays = new Set([code - 11]);
+                        else throw formulaError('#VALUE!');
+                    }
+                }
+                const holidays = new Set(args.length > 3
+                    ? numericList(flat([args[3]])).map(v => Math.floor(v)) : []);
+                const isWork = serial => {
+                    const d = serialToDate(serial);
+                    const dow = new Date(Date.UTC(d.y, d.mo - 1, d.d)).getUTCDay();
+                    return !weekendDays.has(dow) && !holidays.has(Math.floor(serial));
+                };
+                if (name === 'NETWORKDAYS.INTL') {
+                    let a = Math.floor(num(0)), b = Math.floor(num(1)), sign = 1;
+                    if (b < a) { [a, b] = [b, a]; sign = -1; }
+                    let count = 0;
+                    for (let s = a; s <= b; s++) if (isWork(s)) count++;
+                    return sign * count;
+                }
+                let serial = Math.floor(num(0));
+                let days = Math.trunc(num(1));
+                const step = days >= 0 ? 1 : -1;
+                days = Math.abs(days);
+                while (days > 0) {
+                    serial += step;
+                    if (isWork(serial)) days--;
+                }
+                return serial;
+            }
+            if (name === 'XNPV' || name === 'XIRR') {
+                const vals = numericList(flat([args[name === 'XNPV' ? 1 : 0]]));
+                const dates = numericList(flat([args[name === 'XNPV' ? 2 : 1]]));
+                if (!vals.length || vals.length !== dates.length)
+                    throw formulaError('#VALUE!');
+                const d0 = dates[0];
+                const npvAt = rate => vals.reduce((acc, v, i) =>
+                    acc + v / Math.pow(1 + rate, (dates[i] - d0) / 365), 0);
+                if (name === 'XNPV') { need(3); return npvAt(num(0)); }
+                need(2, 3);
+                if (!vals.some(v => v > 0) || !vals.some(v => v < 0))
+                    throw formulaError('#NUM!');
+                let rate = args.length > 2 ? num(2) : 0.1;
+                for (let iter = 0; iter < 100; iter++) {
+                    const f = npvAt(rate);
+                    if (Math.abs(f) < 1e-10) return rate;
+                    const d = (npvAt(rate + 1e-7) - f) / 1e-7;
+                    if (!d || !isFinite(d)) break;
+                    rate -= f / d;
+                    if (rate <= -1) rate = -0.999999;
+                }
+                throw formulaError('#NUM!');
+            }
+            if (name === 'EFFECT' || name === 'NOMINAL') {
+                need(2);
+                const rate = num(0), npery = Math.trunc(num(1));
+                if (rate <= 0 || npery < 1) throw formulaError('#NUM!');
+                return name === 'EFFECT'
+                    ? Math.pow(1 + rate / npery, npery) - 1
+                    : npery * (Math.pow(1 + rate, 1 / npery) - 1);
+            }
+            if (name === 'DDB') {
+                need(4, 5);
+                const cost = num(0), salvage = num(1), life = num(2);
+                const period = Math.trunc(num(3));
+                const factor = args.length > 4 ? num(4) : 2;
+                if (cost < 0 || salvage < 0 || life <= 0 || period < 1 || period > life)
+                    throw formulaError('#NUM!');
+                let book = cost, dep = 0;
+                for (let p = 1; p <= period; p++) {
+                    dep = Math.min(book * factor / life, Math.max(0, book - salvage));
+                    book -= dep;
+                }
+                return dep;
+            }
+            if (name === 'SYD') {
+                need(4);
+                const cost = num(0), salvage = num(1), life = num(2), period = num(3);
+                if (life <= 0 || period < 1 || period > life) throw formulaError('#NUM!');
+                return (cost - salvage) * (life - period + 1) * 2 / (life * (life + 1));
+            }
+            if (name === 'MDETERM' || name === 'MINVERSE' || name === 'MMULT') {
+                const toNums = m => m.map(r => r.map(v => {
+                    if (!isNumericRaw(v)) throw formulaError('#VALUE!');
+                    return Number(v);
+                }));
+                if (name === 'MMULT') {
+                    need(2);
+                    const a = toNums(mat(0)), b = toNums(mat(1));
+                    if (!a.length || !b.length || a[0].length !== b.length)
+                        throw formulaError('#VALUE!');
+                    return a.map(row => b[0].map((_, j) =>
+                        row.reduce((acc, v, k) => acc + v * b[k][j], 0)));
+                }
+                need(1);
+                const a = toNums(mat(0));
+                const n = a.length;
+                if (!n || a.some(r => r.length !== n)) throw formulaError('#VALUE!');
+                // Gauss-Jordan on [a | I]
+                const aug = a.map((r, i) => [...r,
+                    ...Array.from({ length: n }, (_, j) => i === j ? 1 : 0)]);
+                let det = 1;
+                for (let col = 0; col < n; col++) {
+                    let pivot = col;
+                    for (let r = col + 1; r < n; r++)
+                        if (Math.abs(aug[r][col]) > Math.abs(aug[pivot][col])) pivot = r;
+                    if (Math.abs(aug[pivot][col]) < 1e-12) {
+                        if (name === 'MDETERM') return 0;
+                        throw formulaError('#NUM!');
+                    }
+                    if (pivot !== col) {
+                        [aug[col], aug[pivot]] = [aug[pivot], aug[col]];
+                        det = -det;
+                    }
+                    det *= aug[col][col];
+                    const div = aug[col][col];
+                    for (let j = 0; j < 2 * n; j++) aug[col][j] /= div;
+                    for (let r = 0; r < n; r++) {
+                        if (r === col) continue;
+                        const f = aug[r][col];
+                        if (f) for (let j = 0; j < 2 * n; j++) aug[r][j] -= f * aug[col][j];
+                    }
+                }
+                return name === 'MDETERM' ? det : aug.map(r => r.slice(n));
+            }
+            if (['AVEDEV','DEVSQ','SKEW','KURT','TRIMMEAN','PERCENTRANK.INC'].includes(name)) {
+                if (name === 'TRIMMEAN') {
+                    need(2);
+                    const vals = numericList(flat([args[0]])).sort((a, b) => a - b);
+                    const pct = num(1);
+                    if (!vals.length || pct < 0 || pct >= 1) throw formulaError('#NUM!');
+                    const drop = Math.floor(vals.length * pct / 2);
+                    const kept = vals.slice(drop, vals.length - drop);
+                    if (!kept.length) throw formulaError('#NUM!');
+                    return kept.reduce((a, b) => a + b, 0) / kept.length;
+                }
+                if (name === 'PERCENTRANK.INC') {
+                    need(2, 3);
+                    const vals = numericList(flat([args[0]])).sort((a, b) => a - b);
+                    const x = num(1);
+                    if (vals.length < 2 || x < vals[0] || x > vals[vals.length - 1])
+                        throw formulaError('#N/A');
+                    let rank;
+                    const exact = vals.indexOf(x);
+                    if (exact >= 0) rank = exact / (vals.length - 1);
+                    else {
+                        let i = 0;
+                        while (vals[i + 1] < x) i++;
+                        const frac = (x - vals[i]) / (vals[i + 1] - vals[i]);
+                        rank = (i + frac) / (vals.length - 1);
+                    }
+                    const sig = args.length > 2 ? Math.trunc(num(2)) : 3;
+                    const f = Math.pow(10, sig);
+                    return Math.trunc(rank * f) / f;
+                }
+                const vals = numericList(flat());
+                if (!vals.length) throw formulaError('#NUM!');
+                const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+                if (name === 'AVEDEV')
+                    return vals.reduce((a, v) => a + Math.abs(v - mean), 0) / vals.length;
+                if (name === 'DEVSQ')
+                    return vals.reduce((a, v) => a + (v - mean) ** 2, 0);
+                const n = vals.length;
+                const m2 = vals.reduce((a, v) => a + (v - mean) ** 2, 0) / n;
+                if (m2 === 0) throw formulaError('#DIV/0!');
+                if (name === 'SKEW') {
+                    if (n < 3) throw formulaError('#DIV/0!');
+                    const m3 = vals.reduce((a, v) => a + (v - mean) ** 3, 0) / n;
+                    return Math.sqrt(n * (n - 1)) / (n - 2) * m3 / Math.pow(m2, 1.5);
+                }
+                if (n < 4) throw formulaError('#DIV/0!');
+                const m4 = vals.reduce((a, v) => a + (v - mean) ** 4, 0) / n;
+                return (n * (n + 1)) / ((n - 1) * (n - 2) * (n - 3)) * m4 / (m2 * m2)
+                    - 3 * (n - 1) ** 2 / ((n - 2) * (n - 3));
+            }
+            if (['NORM.S.DIST','NORM.S.INV','NORM.DIST','NORM.INV'].includes(name)) {
+                const erf = x => {
+                    const s = x < 0 ? -1 : 1;
+                    x = Math.abs(x);
+                    const t = 1 / (1 + 0.3275911 * x);
+                    const y = 1 - (((((1.061405429 * t - 1.453152027) * t) +
+                        1.421413741) * t - 0.284496736) * t + 0.254829592) * t *
+                        Math.exp(-x * x);
+                    return s * y;
+                };
+                const cdf = z => 0.5 * (1 + erf(z / Math.SQRT2));
+                const invCdf = p => {
+                    if (p <= 0 || p >= 1) throw formulaError('#NUM!');
+                    let lo = -10, hi = 10;
+                    for (let i = 0; i < 200; i++) {
+                        const mid = (lo + hi) / 2;
+                        if (cdf(mid) < p) lo = mid; else hi = mid;
+                    }
+                    return (lo + hi) / 2;
+                };
+                if (name === 'NORM.S.DIST') {
+                    need(2);
+                    const z = num(0);
+                    return toBool(ev(1)) ? cdf(z)
+                        : Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+                }
+                if (name === 'NORM.S.INV') { need(1); return invCdf(num(0)); }
+                if (name === 'NORM.DIST') {
+                    need(4);
+                    const x = num(0), mean = num(1), sd = num(2);
+                    if (sd <= 0) throw formulaError('#NUM!');
+                    const z = (x - mean) / sd;
+                    return toBool(ev(3)) ? cdf(z)
+                        : Math.exp(-z * z / 2) / (sd * Math.sqrt(2 * Math.PI));
+                }
+                need(3);
+                const mean = num(1), sd = num(2);
+                if (sd <= 0) throw formulaError('#NUM!');
+                return mean + sd * invCdf(num(0));
+            }
             throw formulaError('#NAME?');
         }
 
@@ -2548,7 +2958,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         let val;
                         if (typeof raw === 'string' && raw.startsWith('=')) {
                             val = evaluateFormula(raw, key, new Set(), sheetName);
-                            if (isErrorValue(val) && cell.cachedFor === raw && cell.cachedVal !== undefined)
+                            if (isErrorValue(val) && val !== '#CIRCULAR!' && cell.cachedFor === raw && cell.cachedVal !== undefined)
                                 val = cell.cachedVal;
                         } else if (typeof raw === 'boolean') {
                             val = raw;
@@ -3044,12 +3454,25 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 if (chart.valAxisMin !== null && chart.valAxisMin !== undefined) vMin = chart.valAxisMin;
                 if (chart.valAxisMax !== null && chart.valAxisMax !== undefined) vMax = chart.valAxisMax;
                 if (vMax <= vMin) vMax = vMin + 1;
-                const yFor = v => plot.y + plot.h - (v - vMin) / (vMax - vMin) * plot.h;
-                const xForVal = v => plot.x + (v - vMin) / (vMax - vMin) * plot.w;
+                const logAxis = !!chart.valAxisLog && vMin > 0;
+                const axisFrac = v => {
+                    let f;
+                    if (logAxis) {
+                        const lo = Math.log10(vMin), hi = Math.log10(vMax);
+                        f = v > 0 ? (Math.log10(v) - lo) / (hi - lo) : 0;
+                    } else f = (v - vMin) / (vMax - vMin);
+                    return chart.valAxisReverse ? 1 - f : f;
+                };
+                const yFor = v => plot.y + plot.h - axisFrac(v) * plot.h;
+                const xForVal = v => plot.x + axisFrac(v) * plot.w;
                 // gridlines + value labels
                 ctx.font = `${10 * scale}px Segoe UI, sans-serif`;
                 const tickVals = [];
-                if (chart.majorUnit) {
+                if (logAxis) {
+                    for (let e = Math.ceil(Math.log10(vMin)); Math.pow(10, e) <= vMax && tickVals.length < 50; e++)
+                        tickVals.push(Math.pow(10, e));
+                    if (!tickVals.length) tickVals.push(vMin, vMax);
+                } else if (chart.majorUnit) {
                     for (let v = Math.ceil(vMin / chart.majorUnit) * chart.majorUnit;
                          v <= vMax + 1e-9 && tickVals.length < 50; v += chart.majorUnit) tickVals.push(v);
                 } else for (let i = 0; i <= 4; i++) tickVals.push(vMin + (vMax - vMin) * i / 4);
@@ -3503,6 +3926,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 };
                 patchAxis('catAx', chart.catAxisTitle);
                 patchAxis('valAx', chart.valAxisTitle, chart.valAxisMin, chart.valAxisMax);
+                {
+                    const ax = xEls(doc, 'valAx')[0];
+                    const scaling = ax && xKid(ax, 'scaling');
+                    if (scaling) {
+                        mk(scaling, 'orientation', chart.valAxisReverse ? 'maxMin' : 'minMax');
+                        const lb = xKid(scaling, 'logBase');
+                        if (chart.valAxisLog) mk(scaling, 'logBase', '10');
+                        else if (lb) lb.remove();
+                    }
+                }
                 const valAxEl = xEls(doc, 'valAx')[0];
                 if (valAxEl) {
                     const mu = xKid(valAxEl, 'majorUnit');
@@ -3567,116 +4000,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
         }
 
-        function editSelectedChart() {
-            const sheet = sheets[currentSheetName];
-            if (!selectedChart || !sheet || !sheet.charts || !sheet.charts[selectedChart.index]) return;
-            if (guardProtected()) return;
-            const chart = sheet.charts[selectedChart.index];
-            const title = prompt('Chart title (blank for none):', chartTitleText(chart, currentSheetName));
-            if (title === null) return;
-            const typeIn = prompt('Chart type (bar, line, area, pie, doughnut, scatter, radar):',
-                                  chart.chartType || 'bar');
-            if (typeIn === null) return;
-            const type = typeIn.trim().toLowerCase();
-            if (!['bar','line','area','pie','doughnut','scatter','radar'].includes(type)) {
-                showToast('Unknown chart type: ' + typeIn, 'warning'); return;
-            }
-            let barDir = chart.barDir || 'col';
-            if (type === 'bar') {
-                const dirIn = prompt('Bar direction (col = vertical, bar = horizontal):', barDir);
-                if (dirIn === null) return;
-                barDir = dirIn.trim().toLowerCase() === 'bar' ? 'bar' : 'col';
-            }
-            const series = JSON.parse(JSON.stringify(chart.series || []));
-            for (let i = 0; i < series.length; i++) {
-                const valRef = prompt(`Series ${i + 1} values range (e.g. Sheet1!$B$2:$B$5):`,
-                                      series[i].valRef || '');
-                if (valRef === null) return;
-                if (valRef.trim()) series[i].valRef = valRef.trim();
-                delete series[i].cachedVals;
-                const colorIn = prompt(`Series ${i + 1} color (#RRGGBB, blank to keep):`,
-                                       series[i].color || '');
-                if (colorIn === null) return;
-                if (colorIn.trim()) series[i].color = colorIn.trim();
-            }
-            if (series.length) {
-                const catRef = prompt('Category labels range (blank to keep):', series[0].catRef || '');
-                if (catRef === null) return;
-                if (catRef.trim()) series.forEach(sr => { sr.catRef = catRef.trim(); delete sr.cachedCats; });
-            }
-            const legendIn = prompt('Legend position (b, t, l, r, none):', chart.legendPos || 'b');
-            if (legendIn === null) return;
-            const groupingIn = prompt('Grouping (clustered, stacked, percentStacked, standard):',
-                                      chart.grouping || 'clustered');
-            if (groupingIn === null) return;
-            const gapIn = prompt('Gap width % (bar charts, blank to keep):',
-                                 chart.gapWidth !== null && chart.gapWidth !== undefined ? String(chart.gapWidth) : '');
-            if (gapIn === null) return;
-            const labelsIn = prompt('Data labels (none, value, category, percent, value+category):',
-                chart.dLbls && chart.dLbls.showVal ? 'value' : 'none');
-            if (labelsIn === null) return;
-            const catTitleIn = prompt('Category axis title (blank for none):', chart.catAxisTitle || '');
-            if (catTitleIn === null) return;
-            const valTitleIn = prompt('Value axis title (blank for none):', chart.valAxisTitle || '');
-            if (valTitleIn === null) return;
-            const minIn = prompt('Value axis minimum (blank = auto):',
-                chart.valAxisMin !== null && chart.valAxisMin !== undefined ? String(chart.valAxisMin) : '');
-            if (minIn === null) return;
-            const maxIn = prompt('Value axis maximum (blank = auto):',
-                chart.valAxisMax !== null && chart.valAxisMax !== undefined ? String(chart.valAxisMax) : '');
-            if (maxIn === null) return;
-            const trendIn = prompt('Trendline for each series (none, linear, exp, log, power, movingAvg):',
-                (series[0] && series[0].trendline) || 'none');
-            if (trendIn === null) return;
-            const majorIn = prompt('Value axis major unit (blank = auto):',
-                chart.majorUnit !== null && chart.majorUnit !== undefined ? String(chart.majorUnit) : '');
-            if (majorIn === null) return;
-            const gridIn = prompt('Show major gridlines? (yes/no):',
-                chart.showGridlines === false ? 'no' : 'yes');
-            if (gridIn === null) return;
-            const overlapIn = type === 'bar'
-                ? prompt('Series overlap % (-100 to 100, blank to keep):',
-                    chart.overlap !== null && chart.overlap !== undefined ? String(chart.overlap) : '')
-                : '';
-            if (overlapIn === null) return;
-            saveUndoState();
-            chart.title = title.trim();
-            delete chart.titleRef;
-            chart.chartType = type;
-            chart.barDir = barDir;
-            chart.series = series;
-            chart.legendPos = ['b','t','l','r','none'].includes(legendIn.trim().toLowerCase())
-                ? legendIn.trim().toLowerCase() : chart.legendPos;
-            if (groupingIn.trim()) chart.grouping = groupingIn.trim();
-            if (gapIn.trim() !== '' && !isNaN(parseFloat(gapIn))) chart.gapWidth = parseFloat(gapIn);
-            const lab = labelsIn.trim().toLowerCase();
-            chart.dLbls = lab === 'none' || !lab ? { showVal: false, showCatName: false, showPercent: false }
-                : { showVal: lab.includes('value'), showCatName: lab.includes('category'),
-                    showPercent: lab.includes('percent'), showSerName: false };
-            series.forEach(sr => { sr.dLbls = chart.dLbls; });
-            chart.catAxisTitle = catTitleIn.trim();
-            chart.valAxisTitle = valTitleIn.trim();
-            chart.valAxisMin = minIn.trim() === '' ? null : parseFloat(minIn);
-            chart.valAxisMax = maxIn.trim() === '' ? null : parseFloat(maxIn);
-            const trend = trendIn.trim().toLowerCase();
-            series.forEach(sr => {
-                sr.trendline = ['linear','exp','log','power','movingavg'].includes(trend)
-                    ? (trend === 'movingavg' ? 'movingAvg' : trend) : null;
-            });
-            chart.series = series;
-            chart.majorUnit = majorIn.trim() === '' ? null : parseFloat(majorIn);
-            chart.showGridlines = !/^n/i.test(gridIn.trim());
-            if (overlapIn.trim() !== '' && !isNaN(parseFloat(overlapIn)))
-                chart.overlap = Math.max(-100, Math.min(100, parseFloat(overlapIn)));
-            // Patch the original chart XML so detailed formatting survives;
-            // only fall back to regeneration if patching fails.
-            if (chart.rawXml && !patchChartXml(chart)) {
-                delete chart.rawXml;
-                delete chart.chartRelParts;
-            }
-            renderGrid(); scheduleAutosave();
-            showToast('Chart updated', 'success');
-        }
+        function editSelectedChart() { openChartEditor(); }
         function createChartFromSelection() {
             if (guardProtected()) return;
             const sheet = sheets[currentSheetName];
@@ -4226,6 +4550,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 return pivotAggregate(vals, df.subtotal);
             };
             const labelOf = v => v === '' || v === null || v === undefined ? '(blank)' : v;
+            const showAsLabel = { percentGrand: '% of Grand Total',
+                percentRow: '% of Row Total', percentCol: '% of Column Total',
+                runningTotal: 'Running Total' };
+            const grandAgg = df => aggFor(rowFields.map(() => null),
+                                           colFields.map(() => null), df);
+            const runningTotals = new Map(); // "colIdx:dfIdx" -> cumulative
             const grid = [];
             const header = rowFields.length
                 ? rowFields.map(f => headers[f] || 'Row Labels') : [''];
@@ -4239,6 +4569,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 else label = '';
                 if (dataFields.length > 1) label = label ? label + ' — ' + df.name : df.name;
                 else if (!label) label = df.name;
+                if (df.showAs && showAsLabel[df.showAs])
+                    label += ' (' + showAsLabel[df.showAs] + ')';
                 header.push(label);
             }
             grid.push(header);
@@ -4253,8 +4585,27 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     rd.combo.forEach((v, i) => row.push(
                         v === null ? '' : (i === rd.level ? labelOf(v) + ' Total' : labelOf(v))));
                 } else rd.combo.forEach(v => row.push(labelOf(v)));
-                for (const cd of colDesc) for (const df of dataFields) {
-                    const v = aggFor(rd.combo, cd.combo, df);
+                for (let ci2 = 0; ci2 < colDesc.length; ci2++) {
+                    const cd = colDesc[ci2];
+                    for (let di2 = 0; di2 < dataFields.length; di2++) {
+                    const df = dataFields[di2];
+                    const rawV = aggFor(rd.combo, cd.combo, df);
+                    let v = rawV;
+                    if (df.showAs === 'percentGrand') {
+                        const d = grandAgg(df); v = d ? rawV / d : 0;
+                    } else if (df.showAs === 'percentRow') {
+                        const d = aggFor(rd.combo, colFields.map(() => null), df);
+                        v = d ? rawV / d : 0;
+                    } else if (df.showAs === 'percentCol') {
+                        const d = aggFor(rowFields.map(() => null), cd.combo, df);
+                        v = d ? rawV / d : 0;
+                    } else if (df.showAs === 'runningTotal') {
+                        const rk = ci2 + ':' + di2;
+                        if (rd.kind === 'data')
+                            runningTotals.set(rk, (runningTotals.get(rk) || 0) + rawV);
+                        v = rd.kind === 'grand' ? grandAgg(df)
+                            : (runningTotals.get(rk) || 0);
+                    }
                     row.push(v);
                     if (rd.kind !== 'subtotal' && cd.kind !== 'subtotal') {
                         const items = {};
@@ -4266,10 +4617,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         });
                         resultCells.push({ dataField: df.name, items, value: v });
                     }
+                    }
                 }
                 grid.push(row);
             }
-            return { grid, resultCells, headers,
+            const showAsByCol = [];
+            for (const cd of colDesc) for (const df of dataFields)
+                showAsByCol.push(df.showAs || 'normal');
+            return { grid, resultCells, headers, showAsByCol,
                      rowKinds: rowDesc.map(d => d.kind),
                      colKinds: colDesc.map(d => d.kind),
                      rowFieldCount: Math.max(1, rowFields.length) };
@@ -4277,7 +4632,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function writePivotResult(sheetName, pivot) {
             const sheet = sheets[sheetName];
             if (!sheet) return;
-            const { grid, resultCells, rowKinds, rowFieldCount } = computePivot(pivot);
+            const { grid, resultCells, rowKinds, rowFieldCount, showAsByCol } = computePivot(pivot);
             pivot.resultCells = resultCells;
             const oldRg = parseRangeRef(pivot.ref);
             const startR = oldRg ? oldRg.minR : 0, startC = oldRg ? oldRg.minC : 0;
@@ -4294,7 +4649,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 else if (kind === 'grand') { cell.bold = true; cell.bg = '#E2EFDA'; }
                 else if (kind === 'subtotal') { cell.bold = true; cell.bg = '#F2F2F2'; }
                 else if (ci < rowFieldCount) cell.bold = true;
-                if (typeof v === 'number') cell.numFormat = 'Number';
+                if (typeof v === 'number')
+                    cell.numFormat = /^percent/.test((showAsByCol || [])[ci - rowFieldCount] || '')
+                        ? 'Percent' : 'Number';
                 sheet.cells[key] = cell;
             }));
             pivot.ref = coordsToCellKey(startR, startC) + ':' +
@@ -4846,6 +5203,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             ctx.fillRect(0, 0, hW, hH);
             ctx.strokeStyle = isDarkMode ? '#333333' : '#c1c1c1';
             ctx.strokeRect(0, 0, hW, hH);
+            try { p2pDrawPresence(); } catch (e) { /* P2P not ready */ }
             if (document.getElementById('comment-overlay')) updateCommentOverlay();
         }
 
@@ -7212,8 +7570,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     .map(k => `<c:${k} val="${dl[k] ? 1 : 0}"/>`).join('') + '</c:dLbls>' : '';
             grouping += dLblsXml(chart.dLbls);
             const axisTitleXml = text => text ? richTitle(text) : '';
-            const scalingXml = (min, max) =>
-                '<c:scaling><c:orientation val="minMax"/>' +
+            const scalingXml = (min, max, isVal) =>
+                '<c:scaling>' + (isVal && chart.valAxisLog ? '<c:logBase val="10"/>' : '') +
+                '<c:orientation val="' + (isVal && chart.valAxisReverse ? 'maxMin' : 'minMax') + '"/>' +
                 (min !== null && min !== undefined ? `<c:min val="${min}"/>` : '') +
                 (max !== null && max !== undefined ? `<c:max val="${max}"/>` : '') + '</c:scaling>';
             const valAxisExtra = (chart.showGridlines === false ? '' : '<c:majorGridlines/>') +
@@ -7223,11 +7582,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             let axes = '';
             if (type === 'scatter') {
                 axes = `<c:valAx><c:axId val="100"/>${scalingXml(null, null)}<c:delete val="0"/>${axisTitleXml(chart.catAxisTitle)}<c:axPos val="b"/><c:crossAx val="200"/></c:valAx>` +
-                       `<c:valAx><c:axId val="200"/>${scalingXml(chart.valAxisMin, chart.valAxisMax)}<c:delete val="0"/>${valAxisExtra}${axisTitleXml(chart.valAxisTitle)}<c:axPos val="l"/><c:crossAx val="100"/></c:valAx>`;
+                       `<c:valAx><c:axId val="200"/>${scalingXml(chart.valAxisMin, chart.valAxisMax, true)}<c:delete val="0"/>${valAxisExtra}${axisTitleXml(chart.valAxisTitle)}<c:axPos val="l"/><c:crossAx val="100"/></c:valAx>`;
             } else if (type !== 'pie' && type !== 'doughnut') {
                 const horiz = type === 'bar' && chart.barDir === 'bar';
                 axes = `<c:catAx><c:axId val="100"/>${scalingXml(null, null)}<c:delete val="0"/>${axisTitleXml(chart.catAxisTitle)}<c:axPos val="${horiz ? 'l' : 'b'}"/><c:crossAx val="200"/></c:catAx>` +
-                       `<c:valAx><c:axId val="200"/>${scalingXml(chart.valAxisMin, chart.valAxisMax)}<c:delete val="0"/>${valAxisExtra}${axisTitleXml(chart.valAxisTitle)}<c:axPos val="${horiz ? 'b' : 'l'}"/><c:crossAx val="100"/></c:valAx>`;
+                       `<c:valAx><c:axId val="200"/>${scalingXml(chart.valAxisMin, chart.valAxisMax, true)}<c:delete val="0"/>${valAxisExtra}${axisTitleXml(chart.valAxisTitle)}<c:axPos val="${horiz ? 'b' : 'l'}"/><c:crossAx val="100"/></c:valAx>`;
             }
             const showLegend = chart.legendPos !== 'none' &&
                 (chart.legendPos || (chart.series || []).length > 1 || type === 'pie' || type === 'doughnut');
@@ -9325,6 +9684,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(payload));
         }
         function scheduleAutosave() {
+            try { p2pObserveLocalChanges(); } catch (e) { /* P2P not ready */ }
             if (!restoreComplete) { pendingPreRestore = true; return; }
             isDirty = true;
             dirtyGeneration++;
@@ -9572,7 +9932,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 [['pivot field'], () => openPivotFieldsEditor()],
                 [['pivot'], () => createPivotFromSelection()],
                 [['validation'], () => openValidationDialog()],
+                [['edit chart'], () => openChartEditor()],
                 [['chart'], () => createChartFromSelection()],
+                [['p2p', 'co-edit', 'collaborat', 'share'], () => openP2PDialog()],
+                [['function list', 'functions'], () => openFunctionListDialog()],
+                [['circular'], () => openCircularDialog()],
             ];
             for (const [keys, fn] of commands) {
                 if (keys.some(k => q.includes(k))) { fn(); return; }
@@ -10050,7 +10414,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const cell = sheet && sheet.cells[key];
             if (!cell || typeof cell.raw !== 'string' || !cell.raw.startsWith('=')) return;
             const val = getCellValue(key, new Set());
-            if (isErrorValue(val)) showToast(describeFormulaError(cell.raw, val), 'warning');
+            if (val === '#CIRCULAR!') {
+                const id = currentSheetName + '!' + key;
+                const cycle = detectCircularReferences().find(c => c.includes(id));
+                showToast(describeFormulaError(cell.raw, val) +
+                    (cycle ? ' Chain: ' + cycle.join(' → ') : ''), 'warning');
+            } else if (isErrorValue(val))
+                showToast(describeFormulaError(cell.raw, val), 'warning');
         }
 
         // --- SERIES-AWARE AUTOFILL ---
@@ -10982,6 +11352,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         agg.className += ' pivot-agg';
                         agg.addEventListener('change', () => { item.subtotal = agg.value; });
                         row.appendChild(agg);
+                        const showAs = v3Select([['normal', 'Normal'],
+                            ['percentGrand', '% of Grand Total'],
+                            ['percentRow', '% of Row Total'],
+                            ['percentCol', '% of Column Total'],
+                            ['runningTotal', 'Running Total']],
+                            item.showAs || 'normal');
+                        showAs.className += ' pivot-show-as';
+                        showAs.title = 'Show values as';
+                        showAs.addEventListener('change', () => { item.showAs = showAs.value; });
+                        row.appendChild(showAs);
                     }
                     if (areaKey === 'filters') {
                         const vals = distinctFor(item.field);
@@ -11014,7 +11394,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 const addBtn = v3El('button', 'v3-btn small', 'Add');
                 addBtn.onclick = () => {
                     const field = +addSel.value;
-                    if (areaKey === 'values') items.push({ field, subtotal: 'sum' });
+                    if (areaKey === 'values') items.push({ field, subtotal: 'sum', showAs: 'normal' });
                     else if (areaKey === 'filters') items.push({ field, value: null });
                     else items.push({ field });
                     renderAll();
@@ -11058,7 +11438,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 : [-2];
             pivot.dataFields = state.values.map(v => ({
                 name: pivotAggLabel(v.subtotal) + ' of ' + (headers[v.field] ?? 'Value'),
-                field: v.field, subtotal: v.subtotal }));
+                field: v.field, subtotal: v.subtotal,
+                showAs: v.showAs && v.showAs !== 'normal' ? v.showAs : undefined }));
             pivot.pageFields = state.filters.map(f => {
                 const shared = cache && cache.fields[f.field] ? cache.fields[f.field].sharedItems : [];
                 const item = f.value === null || f.value === undefined ? -1
@@ -11094,7 +11475,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         value = cache.fields[pf.field].sharedItems[pf.item] ?? null;
                     return { field: pf.field, value };
                 }),
-                values: (pivot.dataFields || []).map(df => ({ field: df.field, subtotal: df.subtotal || 'sum' })),
+                values: (pivot.dataFields || []).map(df => ({ field: df.field,
+                    subtotal: df.subtotal || 'sum', showAs: df.showAs || 'normal' })),
                 subtotals: pivot.subtotals !== false,
                 rowGrandTotals: pivot.rowGrandTotals !== false,
                 colGrandTotals: pivot.colGrandTotals !== false,
@@ -11406,7 +11788,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             v3OpenDialog('History & Snapshots', body, [{ label: 'Close', primary: true }]);
         }
         function exportWorkbookJson(baseTitle) {
-            const data = { app: 'ComfyOffice Grids', version: '3.0',
+            const data = { app: 'ComfyOffice Grids', version: '3.1',
                            exportedAt: new Date().toISOString(), payload: autosavePayload() };
             downloadBlob(JSON.stringify(data, null, 2), baseTitle + '.json',
                 'application/json;charset=utf-8');
@@ -11432,6 +11814,941 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             flushAutosave();
             showToast('Opened ' + fileName, 'success');
         }
+
+        // ============================================================
+        // v3.1 additions: completed function catalog, circular-reference
+        // checker, chart editor dialog, pivot show-as, and P2P co-editing
+        // (WebRTC manual signaling, AES-GCM encrypted data channel,
+        // LWW-register CRDT sync + presence). No AI, no external requests
+        // unless the user explicitly enables a public STUN server.
+        // ============================================================
+        const APP_VERSION = '3.1';
+        Object.assign(FORMULA_CATALOG, {
+            ACOS: ['ACOS(number)', 'Arccosine'], ASIN: ['ASIN(number)', 'Arcsine'],
+            ATAN: ['ATAN(number)', 'Arctangent'], ATAN2: ['ATAN2(x_num, y_num)', 'Arctangent of x/y'],
+            SIN: ['SIN(number)', 'Sine'], COS: ['COS(number)', 'Cosine'], TAN: ['TAN(number)', 'Tangent'],
+            SINH: ['SINH(number)', 'Hyperbolic sine'], COSH: ['COSH(number)', 'Hyperbolic cosine'],
+            TANH: ['TANH(number)', 'Hyperbolic tangent'],
+            DEGREES: ['DEGREES(angle)', 'Radians to degrees'], RADIANS: ['RADIANS(angle)', 'Degrees to radians'],
+            SIGN: ['SIGN(number)', 'Sign of a number'], SQRTPI: ['SQRTPI(number)', 'Square root of number × π'],
+            EVEN: ['EVEN(number)', 'Rounds up to the nearest even integer'],
+            ODD: ['ODD(number)', 'Rounds up to the nearest odd integer'],
+            FACT: ['FACT(number)', 'Factorial'], COMBIN: ['COMBIN(number, number_chosen)', 'Combinations'],
+            PERMUT: ['PERMUT(number, number_chosen)', 'Permutations'],
+            GCD: ['GCD(number1, ...)', 'Greatest common divisor'], LCM: ['LCM(number1, ...)', 'Least common multiple'],
+            QUOTIENT: ['QUOTIENT(numerator, denominator)', 'Integer part of a division'],
+            MROUND: ['MROUND(number, multiple)', 'Rounds to a multiple'],
+            'CEILING.MATH': ['CEILING.MATH(number, [significance])', 'Rounds up to a multiple'],
+            'FLOOR.MATH': ['FLOOR.MATH(number, [significance])', 'Rounds down to a multiple'],
+            SUMSQ: ['SUMSQ(number1, ...)', 'Sum of squares'],
+            SUMX2MY2: ['SUMX2MY2(array_x, array_y)', 'Sum of difference of squares'],
+            SUMX2PY2: ['SUMX2PY2(array_x, array_y)', 'Sum of sum of squares'],
+            SUMXMY2: ['SUMXMY2(array_x, array_y)', 'Sum of squares of differences'],
+            AVERAGEA: ['AVERAGEA(value1, ...)', 'Average including text/logicals as 0/1'],
+            MAXA: ['MAXA(value1, ...)', 'Largest value including text/logicals'],
+            MINA: ['MINA(value1, ...)', 'Smallest value including text/logicals'],
+            'MODE.SNGL': ['MODE.SNGL(number1, ...)', 'Most frequent value'],
+            STDEVA: ['STDEVA(value1, ...)', 'Standard deviation (sample, incl. text/logicals)'],
+            STDEVP: ['STDEVP(number1, ...)', 'Standard deviation (population, legacy)'],
+            STDEVPA: ['STDEVPA(value1, ...)', 'Standard deviation (population, incl. text/logicals)'],
+            VARA: ['VARA(value1, ...)', 'Variance (sample, incl. text/logicals)'],
+            VARP: ['VARP(number1, ...)', 'Variance (population, legacy)'],
+            VARPA: ['VARPA(value1, ...)', 'Variance (population, incl. text/logicals)'],
+            GEOMEAN: ['GEOMEAN(number1, ...)', 'Geometric mean'], HARMEAN: ['HARMEAN(number1, ...)', 'Harmonic mean'],
+            'PERCENTILE.INC': ['PERCENTILE.INC(array, k)', 'k-th percentile (inclusive)'],
+            'QUARTILE.INC': ['QUARTILE.INC(array, quart)', 'Quartile (inclusive)'],
+            'RANK.EQ': ['RANK.EQ(number, ref, [order])', 'Rank of a number in a list'],
+            'RANK.AVG': ['RANK.AVG(number, ref, [order])', 'Average rank of a number'],
+            LOOKUP: ['LOOKUP(lookup_value, lookup_vector, [result_vector])', 'Vector lookup'],
+            RANDARRAY: ['RANDARRAY([rows], [columns], [min], [max], [whole_number])', 'Random array'],
+            DAYS: ['DAYS(end_date, start_date)', 'Days between two dates'],
+            YEARFRAC: ['YEARFRAC(start_date, end_date, [basis])', 'Year fraction between dates'],
+            CLEAN: ['CLEAN(text)', 'Removes nonprintable characters'],
+            DOLLAR: ['DOLLAR(number, [decimals])', 'Number as currency text'],
+            FIXED: ['FIXED(number, [decimals], [no_commas])', 'Number as fixed-decimal text'],
+            NUMBERVALUE: ['NUMBERVALUE(text)', 'Converts text to a number'],
+            ISERR: ['ISERR(value)', 'TRUE if any error except #N/A'],
+            ISLOGICAL: ['ISLOGICAL(value)', 'TRUE if a logical value'],
+            ISNONTEXT: ['ISNONTEXT(value)', 'TRUE if not text'],
+            TYPE: ['TYPE(value)', 'Type code of a value'],
+            'ERROR.TYPE': ['ERROR.TYPE(error_val)', 'Code for an error value'],
+            N: ['N(value)', 'Value converted to a number'], T: ['T(value)', 'Value converted to text'],
+            SLN: ['SLN(cost, salvage, life)', 'Straight-line depreciation'],
+            // v3.1 new functions
+            TEXTSPLIT: ['TEXTSPLIT(text, col_delimiter, [row_delimiter])', 'Splits text into an array'],
+            TEXTBEFORE: ['TEXTBEFORE(text, delimiter, [instance_num])', 'Text before a delimiter'],
+            TEXTAFTER: ['TEXTAFTER(text, delimiter, [instance_num])', 'Text after a delimiter'],
+            ARRAYTOTEXT: ['ARRAYTOTEXT(array, [format])', 'Array as text'],
+            VALUETOTEXT: ['VALUETOTEXT(value, [format])', 'Value as text'],
+            ISFORMULA: ['ISFORMULA(reference)', 'TRUE if the cell contains a formula'],
+            FORMULATEXT: ['FORMULATEXT(reference)', 'Formula of a cell as text'],
+            SHEET: ['SHEET([value])', 'Sheet number of a reference'],
+            SHEETS: ['SHEETS([reference])', 'Number of sheets'],
+            CELL: ['CELL(info_type, [reference])', 'Information about a cell'],
+            UNICHAR: ['UNICHAR(number)', 'Unicode character for a code point'],
+            UNICODE: ['UNICODE(text)', 'Code point of the first character'],
+            BASE: ['BASE(number, radix, [min_length])', 'Number in another base'],
+            DECIMAL: ['DECIMAL(text, radix)', 'Text in a base as a decimal number'],
+            BITAND: ['BITAND(number1, number2)', 'Bitwise AND'],
+            BITOR: ['BITOR(number1, number2)', 'Bitwise OR'],
+            BITXOR: ['BITXOR(number1, number2)', 'Bitwise XOR'],
+            BITLSHIFT: ['BITLSHIFT(number, shift_amount)', 'Bitwise left shift'],
+            BITRSHIFT: ['BITRSHIFT(number, shift_amount)', 'Bitwise right shift'],
+            ISOWEEKNUM: ['ISOWEEKNUM(date)', 'ISO week number'],
+            'NETWORKDAYS.INTL': ['NETWORKDAYS.INTL(start_date, end_date, [weekend], [holidays])', 'Working days with custom weekend'],
+            'WORKDAY.INTL': ['WORKDAY.INTL(start_date, days, [weekend], [holidays])', 'Date after working days (custom weekend)'],
+            XNPV: ['XNPV(rate, values, dates)', 'Net present value for dated cash flows'],
+            XIRR: ['XIRR(values, dates, [guess])', 'Internal rate of return for dated cash flows'],
+            EFFECT: ['EFFECT(nominal_rate, npery)', 'Effective annual interest rate'],
+            NOMINAL: ['NOMINAL(effect_rate, npery)', 'Nominal annual interest rate'],
+            DDB: ['DDB(cost, salvage, life, period, [factor])', 'Double-declining depreciation'],
+            SYD: ['SYD(cost, salvage, life, period)', 'Sum-of-years depreciation'],
+            MDETERM: ['MDETERM(array)', 'Matrix determinant'],
+            MINVERSE: ['MINVERSE(array)', 'Inverse matrix'],
+            MMULT: ['MMULT(array1, array2)', 'Matrix product'],
+            AVEDEV: ['AVEDEV(number1, ...)', 'Average absolute deviation'],
+            DEVSQ: ['DEVSQ(number1, ...)', 'Sum of squared deviations'],
+            SKEW: ['SKEW(number1, ...)', 'Skewness of a distribution'],
+            KURT: ['KURT(number1, ...)', 'Kurtosis of a distribution'],
+            TRIMMEAN: ['TRIMMEAN(array, percent)', 'Mean excluding a trimmed fraction'],
+            'PERCENTRANK.INC': ['PERCENTRANK.INC(array, x, [significance])', 'Percentile rank (inclusive)'],
+            'NORM.S.DIST': ['NORM.S.DIST(z, cumulative)', 'Standard normal distribution'],
+            'NORM.S.INV': ['NORM.S.INV(probability)', 'Inverse standard normal distribution'],
+            'NORM.DIST': ['NORM.DIST(x, mean, standard_dev, cumulative)', 'Normal distribution'],
+            'NORM.INV': ['NORM.INV(probability, mean, standard_dev)', 'Inverse normal distribution'],
+        });
+
+        function openFunctionListDialog() {
+            const body = document.createElement('div');
+            const names = Object.keys(FORMULA_CATALOG).sort();
+            body.appendChild(v3El('p', 'v3-muted',
+                names.length + ' functions are implemented and offered in formula autocomplete. ' +
+                'Click one to insert it into the formula bar.'));
+            const search = v3Input('', 'Search functions…');
+            search.id = 'function-list-search';
+            body.appendChild(search);
+            const list = v3El('div', 'v3-list');
+            list.id = 'function-list';
+            list.style.marginTop = '8px';
+            body.appendChild(list);
+            const render = () => {
+                const q = search.value.trim().toUpperCase();
+                list.innerHTML = '';
+                for (const name of names) {
+                    const [sig, desc] = FORMULA_CATALOG[name];
+                    if (q && !name.includes(q) && !desc.toUpperCase().includes(q)) continue;
+                    const row = v3El('div', 'v3-list-item');
+                    const nm = v3El('strong', '', name); nm.style.minWidth = '130px';
+                    const info = v3El('span', 'v3-muted', sig + ' — ' + desc);
+                    info.style.flex = '1';
+                    row.append(nm, info);
+                    row.style.cursor = 'pointer';
+                    row.title = 'Insert ' + name + '( into the formula bar';
+                    row.onclick = () => {
+                        const input = document.getElementById('formula-input');
+                        if (!input) return;
+                        if (!input.value.startsWith('=')) input.value = '=';
+                        input.value += name + '(';
+                        v3CloseDialog();
+                        input.focus();
+                        input.setSelectionRange(input.value.length, input.value.length);
+                        acUpdate(input);
+                    };
+                    list.appendChild(row);
+                }
+                if (!list.children.length)
+                    list.appendChild(v3El('div', 'v3-list-item v3-muted', 'No matching functions'));
+            };
+            search.addEventListener('input', render);
+            render();
+            v3OpenDialog('Function List (v' + APP_VERSION + ')', body, [{ label: 'Close' }]);
+        }
+
+        // --- CIRCULAR REFERENCE DETECTION ---
+        // Static dependency graph over formula cells. Ranges contribute
+        // edges only to formula cells inside them; defined names and
+        // structured refs are resolved to ranges. INDIRECT is dynamic
+        // and cannot be traced statically (runtime #CIRCULAR! still
+        // catches it via the visited set).
+        function formulaDependencies(sheetName, key) {
+            const sheet = sheets[sheetName];
+            const cell = sheet && sheet.cells[key];
+            const deps = new Set();
+            if (!cell || typeof cell.raw !== 'string' || !cell.raw.startsWith('=')) return deps;
+            let ast;
+            try { ast = parseFormula(cell.raw.substring(1).trim()); }
+            catch (e) { return deps; }
+            const addRange = (sn, rg) => {
+                const sh = sheets[sn];
+                if (!sh || !rg) return;
+                for (const k of Object.keys(sh.cells)) {
+                    const co = cellKeyToCoords(k);
+                    if (co.r < rg.minR || co.r > rg.maxR || co.c < rg.minC || co.c > rg.maxC) continue;
+                    const c = sh.cells[k];
+                    if (c && typeof c.raw === 'string' && c.raw.startsWith('='))
+                        deps.add(sn + '!' + k);
+                }
+            };
+            const walk = node => {
+                if (!node || typeof node !== 'object') return;
+                if (node.kind === 'cell' && node.extBook === undefined) {
+                    const sn = node.sheet !== undefined ? node.sheet : sheetName;
+                    if (sheets[sn]) deps.add(sn + '!' + node.v.toUpperCase());
+                    return;
+                }
+                if (node.kind === 'range' && node.extBook === undefined) {
+                    const sn = node.sheet !== undefined ? node.sheet : sheetName;
+                    addRange(sn, parseRangeRef(node.v));
+                    return;
+                }
+                if (node.kind === 'range3d') {
+                    const all = Object.keys(sheets);
+                    const i1 = all.findIndex(n => n.toLowerCase() === String(node.sheetFrom).toLowerCase());
+                    const i2 = all.findIndex(n => n.toLowerCase() === String(node.sheetTo).toLowerCase());
+                    if (i1 >= 0 && i2 >= 0)
+                        for (let i = Math.min(i1, i2); i <= Math.max(i1, i2); i++)
+                            addRange(all[i], parseRangeRef(node.v));
+                    return;
+                }
+                if (node.kind === 'struct') {
+                    try {
+                        const rg = resolveStructuredRef(node.table, node.spec, sheetName, key);
+                        addRange(rg.sheetName, rg);
+                    } catch (e) { /* unresolved: runtime error, not a cycle */ }
+                    return;
+                }
+                if (node.kind === 'name') {
+                    try {
+                        const rg = resolveDefinedName(node.v, sheetName, new Set());
+                        if (rg && !('value' in rg)) addRange(rg.sheetName, rg);
+                    } catch (e) { /* ignore */ }
+                    return;
+                }
+                for (const v of Object.values(node)) {
+                    if (Array.isArray(v)) v.forEach(walk);
+                    else if (v && typeof v === 'object') walk(v);
+                }
+            };
+            walk(ast);
+            return deps;
+        }
+        function detectCircularReferences() {
+            const graph = new Map();
+            for (const sn of Object.keys(sheets))
+                for (const k of Object.keys(sheets[sn].cells)) {
+                    const c = sheets[sn].cells[k];
+                    if (c && typeof c.raw === 'string' && c.raw.startsWith('='))
+                        graph.set(sn + '!' + k, formulaDependencies(sn, k));
+                }
+            const cycles = [];
+            const seenCycleKeys = new Set();
+            const state = new Map(); // 1 = on stack, 2 = done
+            const stack = [];
+            const dfs = id => {
+                state.set(id, 1);
+                stack.push(id);
+                for (const dep of graph.get(id) || []) {
+                    if (!graph.has(dep)) continue;
+                    if (state.get(dep) === 1) {
+                        const cycle = stack.slice(stack.indexOf(dep)).concat(dep);
+                        const norm = [...new Set(cycle)].sort().join('|');
+                        if (!seenCycleKeys.has(norm)) {
+                            seenCycleKeys.add(norm);
+                            cycles.push(cycle);
+                        }
+                    } else if (!state.has(dep)) dfs(dep);
+                }
+                stack.pop();
+                state.set(id, 2);
+            };
+            for (const id of graph.keys()) if (!state.has(id)) dfs(id);
+            return cycles;
+        }
+        function openCircularDialog() {
+            const cycles = detectCircularReferences();
+            const body = document.createElement('div');
+            body.id = 'circular-report';
+            if (!cycles.length) {
+                body.appendChild(v3El('p', '',
+                    'No circular references found. Every formula cell was checked, ' +
+                    'including ranges, structured references and defined names.'));
+                body.appendChild(v3El('p', 'v3-muted',
+                    'Note: INDIRECT() targets are dynamic and are caught at calculation time (#CIRCULAR!).'));
+            } else {
+                body.appendChild(v3El('p', '',
+                    cycles.length + ' circular reference chain(s) found. ' +
+                    'Cells in a cycle show #CIRCULAR!. Click a chain to jump to its first cell.'));
+                const list = v3El('div', 'v3-list');
+                for (const cycle of cycles) {
+                    const row = v3El('div', 'v3-list-item', cycle.join(' → '));
+                    row.style.cursor = 'pointer';
+                    row.onclick = () => {
+                        const [sn, key] = cycle[0].split('!');
+                        if (sheets[sn]) {
+                            if (sn !== currentSheetName) switchSheet(sn);
+                            goToCellKey(key);
+                        }
+                        v3CloseDialog();
+                    };
+                    list.appendChild(row);
+                }
+                body.appendChild(list);
+            }
+            v3OpenDialog('Circular References', body, [{ label: 'Close', primary: true }]);
+            return cycles;
+        }
+
+        // --- CHART EDITOR DIALOG ---
+        function openChartEditor() {
+            const sheet = sheets[currentSheetName];
+            if (!sheet || !sheet.charts || !sheet.charts.length) {
+                showToast('No chart on this sheet — Insert → Chart first', 'warning');
+                return;
+            }
+            if (!selectedChart || !sheet.charts[selectedChart.index])
+                selectedChart = { index: 0 };
+            if (guardProtected()) return;
+            const chart = sheet.charts[selectedChart.index];
+            const body = document.createElement('div');
+            body.id = 'chart-editor';
+            const grid2 = document.createElement('div');
+            grid2.style.display = 'grid';
+            grid2.style.gridTemplateColumns = '1fr 1fr';
+            grid2.style.gap = '8px 14px';
+            body.appendChild(grid2);
+            const titleIn = v3Input(chartTitleText(chart, currentSheetName), 'Chart title (blank for none)');
+            titleIn.id = 'chart-title';
+            const typeSel = v3Select([['bar','Bar / Column'],['line','Line'],['area','Area'],
+                ['pie','Pie'],['doughnut','Doughnut'],['scatter','Scatter'],['radar','Radar']],
+                chart.chartType || 'bar');
+            typeSel.id = 'chart-type';
+            const dirSel = v3Select([['col','Vertical columns'],['bar','Horizontal bars']],
+                chart.barDir || 'col');
+            const legendSel = v3Select([['b','Bottom'],['t','Top'],['l','Left'],['r','Right'],
+                ['none','No legend']], chart.legendPos || 'b');
+            legendSel.id = 'chart-legend';
+            const groupSel = v3Select([['clustered','Clustered'],['stacked','Stacked'],
+                ['percentStacked','100% stacked'],['standard','Standard (line/area)']],
+                chart.grouping || 'clustered');
+            const labelsSel = v3Select([['none','None'],['value','Value'],['category','Category'],
+                ['percent','Percent'],['value+category','Value + category'],
+                ['series','Series name']],
+                chart.dLbls && chart.dLbls.showSerName ? 'series'
+                : chart.dLbls && chart.dLbls.showVal && chart.dLbls.showCatName ? 'value+category'
+                : chart.dLbls && chart.dLbls.showVal ? 'value'
+                : chart.dLbls && chart.dLbls.showCatName ? 'category'
+                : chart.dLbls && chart.dLbls.showPercent ? 'percent' : 'none');
+            const catTitleIn = v3Input(chart.catAxisTitle || '', 'Category axis title');
+            catTitleIn.id = 'chart-cat-axis-title';
+            const valTitleIn = v3Input(chart.valAxisTitle || '', 'Value axis title');
+            valTitleIn.id = 'chart-val-axis-title';
+            const numOrBlank = v => v === null || v === undefined ? '' : String(v);
+            const minIn = v3Input(numOrBlank(chart.valAxisMin), 'Auto');
+            minIn.id = 'chart-val-min';
+            const maxIn = v3Input(numOrBlank(chart.valAxisMax), 'Auto');
+            maxIn.id = 'chart-val-max';
+            const majorIn = v3Input(numOrBlank(chart.majorUnit), 'Auto');
+            const gapIn = v3Input(numOrBlank(chart.gapWidth), '150');
+            const overlapIn = v3Input(numOrBlank(chart.overlap), '0');
+            const trendSel = v3Select([['none','None'],['linear','Linear'],['exp','Exponential'],
+                ['log','Logarithmic'],['power','Power'],['movingAvg','Moving average']],
+                (chart.series && chart.series[0] && chart.series[0].trendline) || 'none');
+            grid2.append(
+                v3Field('Title', titleIn), v3Field('Chart type', typeSel),
+                v3Field('Bar direction', dirSel), v3Field('Legend', legendSel),
+                v3Field('Grouping', groupSel), v3Field('Data labels', labelsSel),
+                v3Field('Category axis title', catTitleIn),
+                v3Field('Value axis title', valTitleIn),
+                v3Field('Value axis minimum (blank = auto)', minIn),
+                v3Field('Value axis maximum (blank = auto)', maxIn),
+                v3Field('Value axis major unit (blank = auto)', majorIn),
+                v3Field('Trendline (all series)', trendSel),
+                v3Field('Gap width % (bar)', gapIn),
+                v3Field('Series overlap % (bar)', overlapIn));
+            const gridCb = v3Checkbox('Show major gridlines', chart.showGridlines !== false);
+            const revCb = v3Checkbox('Reverse value axis', !!chart.valAxisReverse);
+            revCb.checkbox.id = 'chart-val-reverse';
+            const logCb = v3Checkbox('Logarithmic value axis (base 10)', !!chart.valAxisLog);
+            body.append(gridCb, revCb, logCb);
+            // Series editor
+            body.appendChild(v3El('label', 'v3-label', 'Data series (ranges like Sheet1!$B$2:$B$5)'));
+            const seriesWrap = document.createElement('div');
+            seriesWrap.id = 'chart-series-list';
+            body.appendChild(seriesWrap);
+            let seriesState = deepCopyJson(chart.series || []);
+            if (!seriesState.length) seriesState = [{ valRef: '', catRef: '' }];
+            const renderSeries = () => {
+                seriesWrap.innerHTML = '';
+                seriesState.forEach((sr, i) => {
+                    const row = v3El('div', 'v3-list-item');
+                    row.style.flexWrap = 'wrap';
+                    const nameIn = v3Input(sr.name || '', 'Name (blank = from range)');
+                    nameIn.style.width = '130px';
+                    nameIn.oninput = () => { sr.name = nameIn.value; };
+                    const valIn = v3Input(sr.valRef || '', 'Values range');
+                    valIn.className += ' chart-series-val';
+                    valIn.style.flex = '1'; valIn.style.minWidth = '150px';
+                    valIn.oninput = () => { sr.valRef = valIn.value; };
+                    const catIn = v3Input(sr.catRef || '', 'Categories range');
+                    catIn.style.flex = '1'; catIn.style.minWidth = '150px';
+                    catIn.oninput = () => { sr.catRef = catIn.value; };
+                    const xIn = v3Input(sr.xRef || '', 'X range (scatter)');
+                    xIn.style.width = '130px';
+                    xIn.oninput = () => { sr.xRef = xIn.value; };
+                    const colorIn = document.createElement('input');
+                    colorIn.type = 'color';
+                    colorIn.value = /^#[0-9a-f]{6}$/i.test(sr.color || '')
+                        ? sr.color : CHART_COLORS[i % CHART_COLORS.length];
+                    colorIn.title = 'Series color';
+                    colorIn.oninput = () => { sr.color = colorIn.value; };
+                    const del = v3El('button', 'v3-btn small danger', '×');
+                    del.title = 'Remove series';
+                    del.onclick = () => { seriesState.splice(i, 1); renderSeries(); };
+                    row.append(v3El('strong', '', 'S' + (i + 1)), nameIn, valIn, catIn, xIn, colorIn, del);
+                    seriesWrap.appendChild(row);
+                });
+                const add = v3El('button', 'v3-btn small', '+ Add series');
+                add.id = 'chart-add-series';
+                add.onclick = () => { seriesState.push({ valRef: '', catRef: '' }); renderSeries(); };
+                seriesWrap.appendChild(add);
+            };
+            renderSeries();
+            const parseOptNum = (inp, label) => {
+                const t = inp.value.trim();
+                if (t === '') return null;
+                const n = Number(t);
+                if (!isFinite(n)) throw new Error(label + ' must be a number or blank');
+                return n;
+            };
+            v3OpenDialog('Edit Chart', body, [
+                { label: 'Cancel' },
+                { label: 'Apply', primary: true, id: 'chart-apply', onClick: () => {
+                    try {
+                        const min = parseOptNum(minIn, 'Value axis minimum');
+                        const max = parseOptNum(maxIn, 'Value axis maximum');
+                        const major = parseOptNum(majorIn, 'Major unit');
+                        if (min !== null && max !== null && min >= max)
+                            throw new Error('Value axis minimum must be below maximum');
+                        if (major !== null && major <= 0)
+                            throw new Error('Major unit must be positive');
+                        if (logCb.checkbox.checked && min !== null && min <= 0)
+                            throw new Error('Logarithmic axis minimum must be positive');
+                        const series = seriesState
+                            .map(sr => ({ ...sr,
+                                valRef: (sr.valRef || '').trim(),
+                                catRef: (sr.catRef || '').trim() || null,
+                                xRef: (sr.xRef || '').trim() || null,
+                                name: (sr.name || '').trim() || undefined }))
+                            .filter(sr => sr.valRef);
+                        if (!series.length) throw new Error('Add at least one series with a values range');
+                        for (const sr of series) {
+                            for (const [label, ref] of [['Values', sr.valRef],
+                                    ['Categories', sr.catRef], ['X', sr.xRef]]) {
+                                if (!ref) continue;
+                                const rg = parseSheetRangeRef(ref, currentSheetName);
+                                if (!rg || !sheets[rg.sheetName])
+                                    throw new Error(label + ' range "' + ref + '" is not a valid range on an existing sheet');
+                            }
+                            delete sr.cachedVals; delete sr.cachedCats; delete sr.cachedXVals;
+                            if (sr.name) delete sr.nameRef;
+                            sr.dLbls = undefined;
+                        }
+                        saveUndoState();
+                        chart.title = titleIn.value.trim();
+                        delete chart.titleRef;
+                        chart.chartType = typeSel.value;
+                        chart.barDir = dirSel.value;
+                        chart.legendPos = legendSel.value;
+                        chart.grouping = groupSel.value;
+                        const lab = labelsSel.value;
+                        chart.dLbls = { showVal: lab.includes('value'),
+                            showCatName: lab.includes('category'),
+                            showPercent: lab === 'percent',
+                            showSerName: lab === 'series' };
+                        series.forEach(sr => {
+                            sr.dLbls = chart.dLbls;
+                            sr.trendline = trendSel.value === 'none' ? null : trendSel.value;
+                        });
+                        chart.series = series;
+                        chart.catAxisTitle = catTitleIn.value.trim();
+                        chart.valAxisTitle = valTitleIn.value.trim();
+                        chart.valAxisMin = min;
+                        chart.valAxisMax = max;
+                        chart.majorUnit = major;
+                        chart.showGridlines = gridCb.checkbox.checked;
+                        chart.valAxisReverse = revCb.checkbox.checked;
+                        chart.valAxisLog = logCb.checkbox.checked;
+                        const gap = parseOptNum(gapIn, 'Gap width');
+                        if (gap !== null) chart.gapWidth = Math.max(0, Math.min(500, gap));
+                        const ov = parseOptNum(overlapIn, 'Overlap');
+                        if (ov !== null) chart.overlap = Math.max(-100, Math.min(100, ov));
+                        if (chart.rawXml && !patchChartXml(chart)) {
+                            delete chart.rawXml;
+                            delete chart.chartRelParts;
+                        }
+                        renderGrid(); scheduleAutosave();
+                        showToast('Chart updated', 'success');
+                    } catch (e) {
+                        showToast(e.message, 'warning');
+                        return false;
+                    }
+                } },
+            ]);
+        }
+
+        // --- P2P CO-EDITING ---
+        // Manual WebRTC signaling (copy/paste codes, no server), an
+        // AES-GCM-encrypted data channel (PBKDF2 from a shared
+        // passphrase), and CRDT-style sync: every cell is a
+        // last-writer-wins register stamped (lamportClock, actorId)
+        // with tombstones for deletions, so concurrent edits merge
+        // deterministically on both peers. Presence (name, color,
+        // active cell/selection) is broadcast ephemerally.
+        const p2p = {
+            pc: null, dc: null, key: null, role: null,
+            actor: Math.random().toString(36).slice(2, 10),
+            name: 'Guest', color: '#107c41',
+            clock: 0, registers: new Map(), // id -> {clock, actor, cell|null}
+            known: new Map(),               // id -> JSON of last synced cell
+            peers: new Map(),               // actor -> presence
+            applying: false, connected: false, presenceTimer: null,
+            sendQueue: Promise.resolve(),
+        };
+        const P2P_COLORS = ['#107c41', '#0f6cbd', '#8764b8', '#c239b3', '#d83b01', '#038387'];
+        p2p.color = P2P_COLORS[Math.floor(Math.random() * P2P_COLORS.length)];
+        function p2pCellId(sheetName, key) { return sheetName + '\u0001' + key; }
+        function p2pStripCell(cell) {
+            if (!cell) return null;
+            const out = {};
+            for (const [k, v] of Object.entries(cell)) {
+                if (k === 'val' || k === 'cachedVal' || k === 'cachedFor') continue;
+                out[k] = v;
+            }
+            return out;
+        }
+        function p2pSnapshotKnown() {
+            p2p.known.clear();
+            for (const sn of Object.keys(sheets))
+                for (const k of Object.keys(sheets[sn].cells))
+                    p2p.known.set(p2pCellId(sn, k),
+                        JSON.stringify(p2pStripCell(sheets[sn].cells[k])));
+        }
+        function p2pStampWins(clock, actor, reg) {
+            return !reg || clock > reg.clock ||
+                (clock === reg.clock && String(actor) > String(reg.actor));
+        }
+        // Diff the workbook against the last synced state; stamp and
+        // broadcast every changed/deleted cell. Called from
+        // scheduleAutosave, which every mutation path already uses.
+        function p2pObserveLocalChanges() {
+            if (!p2p.connected || p2p.applying) return;
+            const ops = [];
+            const seen = new Set();
+            for (const sn of Object.keys(sheets)) {
+                for (const k of Object.keys(sheets[sn].cells)) {
+                    const id = p2pCellId(sn, k);
+                    seen.add(id);
+                    const json = JSON.stringify(p2pStripCell(sheets[sn].cells[k]));
+                    if (p2p.known.get(id) !== json) {
+                        p2p.known.set(id, json);
+                        const clock = ++p2p.clock;
+                        const cell = JSON.parse(json);
+                        p2p.registers.set(id, { clock, actor: p2p.actor, cell });
+                        ops.push({ sheet: sn, key: k, cell, clock, actor: p2p.actor });
+                    }
+                }
+            }
+            for (const id of [...p2p.known.keys()]) {
+                if (seen.has(id)) continue;
+                p2p.known.delete(id);
+                const [sn, k] = id.split('\u0001');
+                const clock = ++p2p.clock;
+                p2p.registers.set(id, { clock, actor: p2p.actor, cell: null });
+                ops.push({ sheet: sn, key: k, cell: null, clock, actor: p2p.actor });
+            }
+            if (ops.length) p2pSend({ type: 'ops', ops });
+        }
+        function p2pApplyOps(ops) {
+            let changed = false;
+            p2p.applying = true;
+            try {
+                for (const op of ops || []) {
+                    if (!op || typeof op.sheet !== 'string' ||
+                        !/^[A-Z]+[1-9][0-9]*$/.test(op.key || '')) continue;
+                    p2p.clock = Math.max(p2p.clock, op.clock || 0);
+                    const id = p2pCellId(op.sheet, op.key);
+                    if (!p2pStampWins(op.clock, op.actor, p2p.registers.get(id))) continue;
+                    p2p.registers.set(id, { clock: op.clock, actor: op.actor, cell: op.cell });
+                    if (!sheets[op.sheet])
+                        sheets[op.sheet] = normalizeWorkbook({ [op.sheet]:
+                            { cells: {}, merges: [] } })[op.sheet];
+                    if (op.cell === null || op.cell === undefined) {
+                        delete sheets[op.sheet].cells[op.key];
+                        p2p.known.delete(id);
+                    } else {
+                        sheets[op.sheet].cells[op.key] = deepCopyJson(op.cell);
+                        p2p.known.set(id, JSON.stringify(p2pStripCell(op.cell)));
+                    }
+                    changed = true;
+                }
+            } finally { p2p.applying = false; }
+            if (changed) {
+                recalculateAllFormulas(); renderSheetTabs(); syncFormulaBar();
+                renderGrid(); scheduleAutosave();
+            }
+            return changed;
+        }
+        function p2pAllOps() {
+            // Full register state for the initial sync. Cells that were
+            // never edited during a session get stamp (0, '') so any
+            // real edit wins over them.
+            const ops = [];
+            const covered = new Set();
+            for (const [id, reg] of p2p.registers) {
+                const [sn, k] = id.split('\u0001');
+                covered.add(id);
+                ops.push({ sheet: sn, key: k, cell: reg.cell,
+                           clock: reg.clock, actor: reg.actor });
+            }
+            for (const sn of Object.keys(sheets))
+                for (const k of Object.keys(sheets[sn].cells)) {
+                    const id = p2pCellId(sn, k);
+                    if (covered.has(id)) continue;
+                    ops.push({ sheet: sn, key: k,
+                               cell: p2pStripCell(sheets[sn].cells[k]),
+                               clock: 0, actor: '' });
+                }
+            return ops;
+        }
+        async function p2pDeriveKey(passphrase) {
+            const enc = new TextEncoder();
+            const material = await crypto.subtle.importKey('raw',
+                enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+            return crypto.subtle.deriveKey(
+                { name: 'PBKDF2', salt: enc.encode('ComfyOffice-Grids-P2P-v1'),
+                  iterations: 150000, hash: 'SHA-256' },
+                material, { name: 'AES-GCM', length: 256 }, false,
+                ['encrypt', 'decrypt']);
+        }
+        const p2pB64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+        const p2pUnb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+        function p2pSend(obj) {
+            if (!p2p.dc || p2p.dc.readyState !== 'open' || !p2p.key) return;
+            p2p.sendQueue = p2p.sendQueue.then(async () => {
+                const iv = crypto.getRandomValues(new Uint8Array(12));
+                const data = await crypto.subtle.encrypt(
+                    { name: 'AES-GCM', iv }, p2p.key,
+                    new TextEncoder().encode(JSON.stringify(obj)));
+                if (p2p.dc && p2p.dc.readyState === 'open')
+                    p2p.dc.send(JSON.stringify({ iv: p2pB64(iv), data: p2pB64(data) }));
+            }).catch(() => {});
+        }
+        async function p2pOnMessage(raw) {
+            let msg;
+            try {
+                const env = JSON.parse(raw);
+                const plain = await crypto.subtle.decrypt(
+                    { name: 'AES-GCM', iv: p2pUnb64(env.iv) }, p2p.key, p2pUnb64(env.data));
+                msg = JSON.parse(new TextDecoder().decode(plain));
+            } catch (e) {
+                showToast('P2P: could not decrypt a message — check both passphrases match', 'warning');
+                return;
+            }
+            if (msg.type === 'hello' || msg.type === 'state') {
+                p2p.peers.set(msg.actor, msg.presence || { name: 'Peer' });
+                p2pApplyOps(msg.ops);
+                p2pRenderPresence();
+                if (msg.type === 'hello') {
+                    p2pSend({ type: 'state', actor: p2p.actor,
+                              presence: p2pPresence(), ops: p2pAllOps() });
+                    showToast('P2P peer connected: ' + ((msg.presence || {}).name || 'Peer'), 'success');
+                }
+            } else if (msg.type === 'ops') {
+                p2pApplyOps(msg.ops);
+            } else if (msg.type === 'presence') {
+                p2p.peers.set(msg.actor, msg.presence);
+                p2pRenderPresence();
+                renderGrid();
+            } else if (msg.type === 'bye') {
+                p2p.peers.delete(msg.actor);
+                p2pRenderPresence();
+                renderGrid();
+            }
+        }
+        function p2pPresence() {
+            return { name: p2p.name, color: p2p.color, sheet: currentSheetName,
+                     r: activeCell.r, c: activeCell.c,
+                     sel: { ...selection }, at: Date.now() };
+        }
+        function p2pBroadcastPresence() {
+            if (p2p.connected)
+                p2pSend({ type: 'presence', actor: p2p.actor, presence: p2pPresence() });
+        }
+        function p2pRenderPresence() {
+            let bar = document.getElementById('p2p-presence-bar');
+            if (!bar) {
+                bar = v3El('div', 'no-print');
+                bar.id = 'p2p-presence-bar';
+                bar.style.cssText = 'position:fixed;top:6px;right:10px;z-index:55;' +
+                    'display:flex;gap:6px;align-items:center;font-size:11px;' +
+                    'font-family:Segoe UI,sans-serif';
+                document.body.appendChild(bar);
+            }
+            bar.innerHTML = '';
+            if (!p2p.connected) { bar.style.display = 'none'; return; }
+            bar.style.display = 'flex';
+            const chip = (label, color) => {
+                const el = v3El('span', '', label);
+                el.style.cssText = 'background:' + color + ';color:#fff;border-radius:10px;' +
+                    'padding:2px 9px;font-weight:600';
+                return el;
+            };
+            bar.appendChild(chip(p2p.name + ' (you)', p2p.color));
+            for (const p of p2p.peers.values())
+                bar.appendChild(chip(p.name || 'Peer', p.color || '#605e5c'));
+        }
+        // Draw remote cursors/selections; called at the end of renderGrid.
+        function p2pDrawPresence() {
+            if (!p2p.connected || !ctx) return;
+            const scale = currentZoom / 100;
+            for (const p of p2p.peers.values()) {
+                if (!p || p.sheet !== currentSheetName) continue;
+                const color = p.color || '#605e5c';
+                if (p.sel) {
+                    const a = cellScreenRect(Math.min(p.sel.startR, p.sel.endR),
+                                             Math.min(p.sel.startC, p.sel.endC), scale);
+                    const b = cellScreenRect(Math.max(p.sel.startR, p.sel.endR),
+                                             Math.max(p.sel.startC, p.sel.endC), scale);
+                    ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+                    ctx.strokeRect(a.x, a.y, b.x + b.w - a.x, b.y + b.h - a.y);
+                }
+                const rc = cellScreenRect(p.r || 0, p.c || 0, scale);
+                ctx.strokeStyle = color; ctx.lineWidth = 2;
+                ctx.strokeRect(rc.x, rc.y, rc.w, rc.h);
+                ctx.font = `bold ${10 * scale}px Segoe UI, sans-serif`;
+                const label = p.name || 'Peer';
+                const w = ctx.measureText(label).width + 8;
+                ctx.fillStyle = color;
+                ctx.fillRect(rc.x, Math.max(0, rc.y - 14 * scale), w, 14 * scale);
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+                ctx.fillText(label, rc.x + 4, Math.max(0, rc.y - 14 * scale) + 7 * scale);
+            }
+        }
+        function p2pEncodeSignal(obj) {
+            const bytes = new TextEncoder().encode(JSON.stringify(obj));
+            let bin = '';
+            bytes.forEach(b => { bin += String.fromCharCode(b); });
+            return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+        function p2pDecodeSignal(code) {
+            const b64 = code.trim().replace(/-/g, '+').replace(/_/g, '/');
+            const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
+            return JSON.parse(new TextDecoder().decode(
+                Uint8Array.from(bin, c => c.charCodeAt(0))));
+        }
+        function p2pWaitIce(pc) {
+            return new Promise(resolve => {
+                if (pc.iceGatheringState === 'complete') return resolve();
+                const done = () => { clearTimeout(timer); resolve(); };
+                const timer = setTimeout(done, 4000);
+                pc.addEventListener('icegatheringstatechange', () => {
+                    if (pc.iceGatheringState === 'complete') done();
+                });
+            });
+        }
+        function p2pSetupChannel(dc) {
+            p2p.dc = dc;
+            dc.onopen = () => {
+                p2p.connected = true;
+                p2pSnapshotKnown();
+                p2pSend({ type: 'hello', actor: p2p.actor,
+                          presence: p2pPresence(), ops: p2pAllOps() });
+                p2pRenderPresence();
+                clearInterval(p2p.presenceTimer);
+                p2p.presenceTimer = setInterval(p2pBroadcastPresence, 4000);
+                showToast('P2P channel open — syncing workbook', 'success');
+            };
+            dc.onmessage = e => p2pOnMessage(e.data);
+            dc.onclose = () => {
+                p2p.connected = false;
+                p2p.peers.clear();
+                clearInterval(p2p.presenceTimer);
+                p2pRenderPresence();
+                renderGrid();
+                showToast('P2P peer disconnected', 'info');
+            };
+        }
+        function p2pNewPeerConnection(useStun) {
+            p2pDisconnect(true);
+            const pc = new RTCPeerConnection(useStun
+                ? { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+                : { iceServers: [] });
+            p2p.pc = pc;
+            pc.ondatachannel = e => p2pSetupChannel(e.channel);
+            pc.onconnectionstatechange = () => {
+                if (['failed', 'disconnected', 'closed'].includes(pc.connectionState) &&
+                    p2p.connected) {
+                    p2p.connected = false;
+                    p2p.peers.clear();
+                    p2pRenderPresence();
+                    renderGrid();
+                }
+            };
+            return pc;
+        }
+        function p2pDisconnect(silent) {
+            if (p2p.connected) p2pSend({ type: 'bye', actor: p2p.actor });
+            clearInterval(p2p.presenceTimer);
+            try { if (p2p.dc) p2p.dc.close(); } catch (e) {}
+            try { if (p2p.pc) p2p.pc.close(); } catch (e) {}
+            p2p.pc = null; p2p.dc = null; p2p.connected = false;
+            p2p.peers.clear();
+            p2pRenderPresence();
+            if (!silent) { renderGrid(); showToast('P2P disconnected', 'info'); }
+        }
+        function openP2PDialog() {
+            if (!window.RTCPeerConnection || !crypto.subtle) {
+                showToast('WebRTC/WebCrypto is not available in this browser context', 'warning');
+                return;
+            }
+            const body = document.createElement('div');
+            body.id = 'p2p-dialog';
+            body.appendChild(v3El('p', 'v3-muted',
+                'Co-edit this workbook peer-to-peer. No server: exchange the codes below ' +
+                'by any channel. All cell data is AES-GCM encrypted with your shared ' +
+                'passphrase; edits merge with last-writer-wins CRDT registers. ' +
+                'Without STUN this works on the same LAN/VPN; enable STUN for internet peers.'));
+            const nameIn = v3Input(p2p.name, 'Your display name');
+            nameIn.id = 'p2p-name';
+            const passIn = v3Input('', 'Shared passphrase (both peers, min 8 chars)');
+            passIn.type = 'password';
+            passIn.id = 'p2p-passphrase';
+            const stunCb = v3Checkbox('Use public STUN server (internet peers)', false);
+            stunCb.checkbox.id = 'p2p-stun';
+            body.append(v3Field('Display name', nameIn),
+                        v3Field('Passphrase', passIn), stunCb);
+            const status = v3El('p', 'v3-muted',
+                p2p.connected ? 'Connected to ' + p2p.peers.size + ' peer(s).'
+                              : 'Not connected.');
+            status.id = 'p2p-status';
+            body.appendChild(status);
+            const outCode = document.createElement('textarea');
+            outCode.className = 'v3-input';
+            outCode.id = 'p2p-out-code';
+            outCode.rows = 4; outCode.readOnly = true;
+            outCode.placeholder = 'Your invite/answer code appears here — send it to your peer';
+            outCode.style.width = '100%';
+            const inCode = document.createElement('textarea');
+            inCode.className = 'v3-input';
+            inCode.id = 'p2p-in-code';
+            inCode.rows = 4;
+            inCode.placeholder = 'Paste the code you received here';
+            inCode.style.width = '100%';
+            body.append(v3Field('Your code (send this)', outCode),
+                        v3Field('Peer code (paste here)', inCode));
+            const prepare = async () => {
+                p2p.name = nameIn.value.trim() || 'Guest';
+                if (passIn.value.length < 8)
+                    throw new Error('Passphrase must be at least 8 characters');
+                p2p.key = await p2pDeriveKey(passIn.value);
+                return stunCb.checkbox.checked;
+            };
+            const row = v3El('div', 'v3-row');
+            row.style.flexWrap = 'wrap';
+            const hostBtn = v3El('button', 'v3-btn', '1. Create invite (host)');
+            hostBtn.id = 'p2p-host';
+            hostBtn.onclick = async () => {
+                try {
+                    const useStun = await prepare();
+                    const pc = p2pNewPeerConnection(useStun);
+                    p2p.role = 'host';
+                    p2pSetupChannel(pc.createDataChannel('comfy-grids'));
+                    await pc.setLocalDescription(await pc.createOffer());
+                    await p2pWaitIce(pc);
+                    outCode.value = p2pEncodeSignal({ kind: 'offer', sdp: pc.localDescription.sdp });
+                    outCode.select();
+                    status.textContent = 'Invite created. Send it to your peer, then paste their answer code below and press "3. Accept answer".';
+                } catch (e) { showToast(e.message, 'warning'); }
+            };
+            const joinBtn = v3El('button', 'v3-btn', '2. Join with invite (guest)');
+            joinBtn.id = 'p2p-join';
+            joinBtn.onclick = async () => {
+                try {
+                    const useStun = await prepare();
+                    const sig = p2pDecodeSignal(inCode.value);
+                    if (sig.kind !== 'offer') throw new Error('That code is not an invite (offer)');
+                    const pc = p2pNewPeerConnection(useStun);
+                    p2p.role = 'guest';
+                    await pc.setRemoteDescription({ type: 'offer', sdp: sig.sdp });
+                    await pc.setLocalDescription(await pc.createAnswer());
+                    await p2pWaitIce(pc);
+                    outCode.value = p2pEncodeSignal({ kind: 'answer', sdp: pc.localDescription.sdp });
+                    outCode.select();
+                    status.textContent = 'Answer created. Send it back to the host; the connection opens once they accept it.';
+                } catch (e) { showToast('Join failed: ' + e.message, 'warning'); }
+            };
+            const acceptBtn = v3El('button', 'v3-btn', '3. Accept answer (host)');
+            acceptBtn.id = 'p2p-accept';
+            acceptBtn.onclick = async () => {
+                try {
+                    if (!p2p.pc || p2p.role !== 'host')
+                        throw new Error('Create an invite first');
+                    const sig = p2pDecodeSignal(inCode.value);
+                    if (sig.kind !== 'answer') throw new Error('That code is not an answer');
+                    await p2p.pc.setRemoteDescription({ type: 'answer', sdp: sig.sdp });
+                    status.textContent = 'Connecting…';
+                } catch (e) { showToast('Accept failed: ' + e.message, 'warning'); }
+            };
+            const copyBtn = v3El('button', 'v3-btn small', 'Copy my code');
+            copyBtn.onclick = () => {
+                outCode.select();
+                if (navigator.clipboard) navigator.clipboard.writeText(outCode.value);
+                showToast('Code copied', 'success');
+            };
+            const discBtn = v3El('button', 'v3-btn small danger', 'Disconnect');
+            discBtn.onclick = () => {
+                p2pDisconnect();
+                status.textContent = 'Not connected.';
+            };
+            row.append(hostBtn, joinBtn, acceptBtn, copyBtn, discBtn);
+            body.appendChild(row);
+            v3OpenDialog('P2P Co-editing', body, [{ label: 'Close', primary: true }]);
+        }
+
+        // --- v3.1 SETUP: ribbon buttons + presence hooks ---
+        function v31RibbonButton(ribbonId, label, title, onClick) {
+            const ribbon = document.getElementById(ribbonId);
+            if (!ribbon || document.getElementById('v31-' + label.replace(/\W+/g, '-'))) return;
+            const btn = v3El('button', 'v3-btn small', label);
+            btn.id = 'v31-' + label.replace(/\W+/g, '-');
+            btn.title = title;
+            btn.style.margin = '2px';
+            btn.onclick = onClick;
+            ribbon.appendChild(btn);
+        }
+        function setupV31() {
+            v31RibbonButton('ribbon-formulas', 'Function List',
+                'All implemented functions', openFunctionListDialog);
+            v31RibbonButton('ribbon-formulas', 'Circular Check',
+                'Find circular references', openCircularDialog);
+            v31RibbonButton('ribbon-insert', 'Edit Chart',
+                'Edit title, legend, axes and data ranges of the selected chart',
+                openChartEditor);
+            v31RibbonButton('ribbon-review', 'P2P Co-edit',
+                'Peer-to-peer co-editing (WebRTC, encrypted)', openP2PDialog);
+            document.addEventListener('selectionchange', p2pBroadcastPresence);
+            const canvasEl = document.getElementById('gridCanvas');
+            if (canvasEl) {
+                canvasEl.addEventListener('mouseup', p2pBroadcastPresence);
+                canvasEl.addEventListener('keyup', p2pBroadcastPresence);
+            }
+            window.ComfyGrids = { version: APP_VERSION,
+                formulaCatalog: FORMULA_CATALOG,
+                detectCircularReferences, openChartEditor, openP2PDialog,
+                p2p, p2pApplyOps, p2pAllOps };
+        }
+
         function setupV3() {
             setupFormulaAutocomplete();
             setupClipboardEvents();
@@ -11456,6 +12773,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             syncFormulaBar();
             document.getElementById('doc-title').addEventListener('input', scheduleAutosave);
             setupV3();
+            setupV31();
             setZoom(currentZoom, false);
             applyPageSetup();
             toggleBackstage(!restored);
@@ -11467,7 +12785,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "3.0";
+  var CURRENT_VERSION = "3.1";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
