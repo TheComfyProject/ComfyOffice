@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ComfyOffice PDF v3.2</title>
+<title>ComfyOffice PDF v3.3</title>
 <!-- Self-contained: PDF.js 3.11.174 (Apache-2.0) + @cantoo/pdf-lib 2.11.1 (MIT) embedded. No CDN, works offline. -->
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAC3ElEQVR4nO2bX0hTURzHP+6Pqzath/7qhgplKVlQj4GIIJFmEhQIFkNJCHwNhN6DosBI6qWnIHsIHxKZPvQXn4VKe2g91JZ7sodoCsJyrpd2mdvdnHXOzu7d+cBgf87O+f4+93cvd3cbaCqbqu0Mftp8PCUriEiufPlUdF1FDbRK4dkUI6LgAKsWnk0hEY58L9ileChci6kAOxWfJl9NOQLsWHwas9ry7gKVwiYBdt76abJrdIleYCC8KGSe1bk5poZHhMxVCKMDynHr9z1+KGXezFrL/hggS0KashcAciVYQgDIk2AZASBHgqUEgHgJlhMAYiVYUgCIkyD8REgUvvb2kqxj2Q4QhRagOoBqtADVAVSjBagOoBotQHUA1WgBqgOoRgtQHUA1FS9A+MfhiaNtxn3nDg/eujqaLpyn9dogDrcbgJm+S/z8HAagyunE7fXiC/jxd3ZwLHgVd40vZ1wme0+e4OzzCSF5pXRAY28PA+FFul9M8ju+wsf747y/O2Y6rn9hnq5nT9h18AAL44+YuXiZteVl0/nSN1HFg+RdoLapEX9XJwDR0Kx5AJeLPUcO0z4+Rk1DA6tLMeZv3ZEZa/P60ldIFfeFU5XTSeCvrNibd2ysr8tMZSD1klg8EiX26i0ADT3nthy/c/8+ADYSCRK/4sbzkekQkemQ8bhlKMip0RtCMkoRkA7s9Hjw1h2ieaCf1uGhLd+3tvwDAEd1NdW7a43nG3t7OHPvtoyocgT8S+BUMsnSy9cA+Ds7cLhKc71W+VXhVDJJ/Os3Pow9YCX6HV/Az+mboyVbX6mAyHSIaGgWt8+Lt76etpHrtAwGjfOAUqDkBxLdU5NFzVXsuP+h4k+FtQDVAVSjBagOoBotQHUA1WgBqgOoxhCwnb+ZWJ3MWiu+A3K2ejn+Zlgk2Z1e8R2QI8DOxwKz2kw7wI4S8tWUdxewk4RCteg/Tm5nQquIsFP3amTzB9WhzAGdN5a0AAAAAElFTkSuQmCC">
 <style>
@@ -97,7 +97,12 @@ main{flex:1;display:flex;min-height:0;position:relative}
 body.tool-select .annot-shape{pointer-events:visiblePainted}
 body:not(.tool-select) .annot-shape{pointer-events:none}
 .note-icon{position:absolute;width:24px;height:24px;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
-.freetext-box{position:absolute;pointer-events:auto;cursor:pointer;padding:2px 4px;white-space:pre-wrap;word-break:break-word;line-height:1.25;background:rgba(255,255,255,.65)}
+.freetext-box{position:absolute;pointer-events:auto;cursor:text;padding:2px 4px;white-space:pre-wrap;overflow-wrap:anywhere;line-break:strict;line-height:1.25;background:rgba(255,255,255,.65);font-family:"Segoe UI","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans CJK JP","Noto Sans JP",sans-serif}
+.freetext-box:empty::before{content:attr(data-placeholder);opacity:.45}
+.inline-text-editor{position:absolute;z-index:20;resize:none;overflow:hidden;border:1.5px solid var(--pdf);border-radius:3px;background:rgba(255,255,255,.96);box-shadow:0 4px 16px rgba(0,0,0,.28);padding:2px 4px;line-height:1.25;outline:none;font-family:"Segoe UI","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans CJK JP","Noto Sans JP",sans-serif}
+.inline-note-editor{padding:8px 10px;overflow:auto;background:#fff8e1}
+.form-widget input[type=text],.form-widget textarea,.form-widget select,.form-item input[type=text],#props textarea{font-family:"Segoe UI","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans CJK JP","Noto Sans JP",sans-serif}
+.xfa-note{border:1px solid #e8a0a6;background:#fff5f5;border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.55;margin-bottom:10px}
 .selected-outline{position:absolute;border:1.5px dashed var(--pdf);pointer-events:none;z-index:8}
 .resize-handle{position:absolute;width:11px;height:11px;background:#fff;border:2px solid var(--pdf);border-radius:2px;pointer-events:auto;cursor:nwse-resize;z-index:9}
 .form-layer{position:absolute;inset:0;z-index:5;pointer-events:none}
@@ -142,7 +147,16 @@ footer input[type=number]{width:48px;border:1px solid var(--border);border-radiu
 #backstage .bs-side button.bs-active{background:rgba(255,255,255,.1);color:#fff}
 #backstage #bs-back{color:#fecaca;font-weight:600;font-size:14px;padding:0;margin-bottom:32px;width:auto}
 #backstage #bs-back:hover{background:none;color:#fff}
-#backstage .bs-side .bs-icon{width:20px;text-align:center;flex:none;font-size:15px}
+#backstage .bs-side .bs-icon{width:20px;height:20px;flex:none;display:inline-flex;align-items:center;justify-content:center}
+#backstage .bs-side .bs-icon svg{width:18px;height:18px}
+#bs-back svg{width:16px;height:16px;vertical-align:-3px;margin-right:6px}
+.hdr-search button svg,footer button svg{width:15px;height:15px;display:block}
+#security-label{display:inline-flex;align-items:center;gap:4px}
+#security-label svg{width:13px;height:13px}
+.outline-row .mini-btn svg{width:13px;height:13px;display:block}
+.annot-dot{display:inline-block;width:9px;height:9px;border-radius:50%;vertical-align:-1px}
+.bs-card .bs-preview svg{width:44px;height:44px;color:#a4262c}
+.bs-drop .bs-drop-icon svg{width:40px;height:40px}
 #backstage .bs-version{font-size:12px;color:#fca5a5;line-height:1.5}
 #backstage .bs-version strong{font-weight:600;color:#fecaca}
 #backstage .bs-main{flex:1;min-width:0;padding:32px;overflow-y:auto;background:#111827;color:#f3f4f6}
@@ -159,7 +173,7 @@ footer input[type=number]{width:48px;border:1px solid var(--border);border-radiu
 .bs-card h3{font-size:14px;font-weight:500;margin-bottom:4px;text-align:center;color:#f3f4f6}
 .bs-card p{font-size:12px;color:#9ca3af;line-height:1.5;text-align:center}
 .bs-drop{margin-top:32px;border:2px dashed #374151;border-radius:8px;background:#1f2937;padding:32px;text-align:center;color:#d1d5db}
-.bs-drop .bs-drop-icon{font-size:34px;color:#ef4444;margin-bottom:10px}
+.bs-drop .bs-drop-icon{color:#ef4444;margin-bottom:10px;display:flex;justify-content:center}
 .bs-drop strong{display:block;font-size:16px;color:#fff;margin-bottom:6px}
 .bs-drop p{font-size:13px;color:#9ca3af;margin-bottom:16px}
 .bs-drop button{background:#a4262c;color:#fff;font-weight:600;padding:8px 18px;border-radius:4px;font-size:14px}
@@ -228,8 +242,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div class="hdr-search">
     <input id="search-input" type="search" placeholder="Find in document" title="Find (Ctrl+F)">
     <span id="search-count"></span>
-    <button id="search-prev" title="Previous match">&#8593;</button>
-    <button id="search-next" title="Next match">&#8595;</button>
+    <button id="search-prev" title="Previous match" aria-label="Previous match"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button>
+    <button id="search-next" title="Next match" aria-label="Next match"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
   </div>
 </header>
 <nav class="ribbon-tabs">
@@ -259,7 +273,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div id="empty-state">
       <svg class="big-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5"/></svg>
       <h2>ComfyOffice PDF</h2>
-      <p>Open a PDF to view, annotate, fill forms and organize pages. Bookmarks, text/image extraction, form-field editing and P2P co-editing included.<br>Everything runs locally in your browser — files are never uploaded.</p>
+      <p>Open a PDF to view, annotate, fill forms (including XFA datasets) and organize pages. Japanese text boxes, bookmarks, text/image extraction, form-field editing, image recompression and P2P co-editing included.<br>Everything runs locally in your browser — files are never uploaded.</p>
       <div style="display:flex;gap:10px">
         <button class="btn" id="empty-open">Open PDF</button>
         <button class="btn secondary" id="empty-new">New blank PDF</button>
@@ -270,9 +284,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <aside id="props"></aside>
 </main>
 <footer>
-  <button id="page-prev" title="Previous page">&#8592;</button>
+  <button id="page-prev" title="Previous page" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <span>Page <input type="number" id="page-input" min="1" value="1"> / <span id="page-total">0</span></span>
-  <button id="page-next" title="Next page">&#8594;</button>
+  <button id="page-next" title="Next page" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   <span id="doc-meta"></span>
   <span class="spacer"></span>
   <span id="p2p-label"></span>
@@ -286,18 +300,18 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <div id="backstage" class="open">
   <div class="bs-side">
     <div>
-      <button id="bs-back">&#8592;&nbsp; Back to Document</button>
+      <button id="bs-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to Document</button>
       <nav>
-        <button data-bs="new" class="bs-active"><span class="bs-icon">+</span><span>New blank PDF</span></button>
-        <button data-bs="open"><span class="bs-icon">&#128193;</span><span>Open</span></button>
-        <button data-bs="save"><span class="bs-icon">&#128190;</span><span>Save / Export As...</span></button>
-        <button data-bs="encrypt"><span class="bs-icon">&#128274;</span><span>Save with password</span></button>
-        <button data-bs="compress"><span class="bs-icon">&#128230;</span><span>Compress &amp; save</span></button>
-        <button data-bs="print"><span class="bs-icon">&#128424;</span><span>Print</span></button>
-        <button data-bs="info"><span class="bs-icon">&#8505;</span><span>Document info</span></button>
+        <button data-bs="new" class="bs-active"><span class="bs-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>New blank PDF</span></button>
+        <button data-bs="open"><span class="bs-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span>Open</span></button>
+        <button data-bs="save"><span class="bs-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg></span><span>Save / Export As...</span></button>
+        <button data-bs="encrypt"><span class="bs-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span>Save with password</span></button>
+        <button data-bs="compress"><span class="bs-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v6H2M16 3v6h6M8 21v-6H2M16 21v-6h6"/></svg></span><span>Compress &amp; save</span></button>
+        <button data-bs="print"><span class="bs-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1"/><path d="M6 14h12v7H6z"/></svg></span><span>Print</span></button>
+        <button data-bs="info"><span class="bs-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span><span>Document info</span></button>
       </nav>
     </div>
-    <div class="bs-version"><strong>ComfyOffice PDF</strong><br>Version 3.2</div>
+    <div class="bs-version"><strong>ComfyOffice PDF</strong><br>Version 3.3</div>
   </div>
   <div class="bs-main"><div class="bs-inner">
     <h2>Create New PDF</h2>
@@ -305,10 +319,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <button class="bs-card" data-bs="new"><div class="bs-preview">+</div><h3>Blank PDF</h3><p>Start with a blank page you can annotate and save.</p></button>
       <button class="bs-card" data-bs="open"><div class="bs-preview"><div class="bs-lines"><i></i><i></i><i></i><i style="width:70%"></i></div></div><h3>Open PDF</h3><p>Open a PDF from this device. Password-protected PDFs are supported.</p></button>
       <button class="bs-card" data-bs="save"><div class="bs-preview"><div class="bs-lines"><i></i><i style="width:80%"></i><i></i><i style="width:60%"></i></div></div><h3>Save</h3><p>Download the PDF with annotations and form values included.</p></button>
-      <button class="bs-card" data-bs="encrypt"><div class="bs-preview" style="font-size:30px">&#128274;</div><h3>Save with password</h3><p>Encrypt the exported PDF (AES-256) with permissions.</p></button>
+      <button class="bs-card" data-bs="encrypt"><div class="bs-preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><h3>Save with password</h3><p>Encrypt the exported PDF (AES-256) with permissions.</p></button>
     </div>
     <div class="bs-drop">
-      <div class="bs-drop-icon">&#9729;</div>
+      <div class="bs-drop-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18.3 11 3.8 3.8 0 0 1 17.5 18z"/><path d="M12 21v-8M8.5 16.5L12 13l3.5 3.5"/></svg></div>
       <strong>Drag and Drop PDF file here</strong>
       <p>View, annotate, fill forms and organize pages. Everything runs locally in your browser.</p>
       <button data-bs="open">Browse Local Computer</button>
@@ -426,6 +440,13 @@ const ICONS = {
   image: '<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="9" cy="10" r="2"/><path d="M3 17l5-4 4 3 3-2 6 4"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16.5 14.7c2.6.3 4.5 2.3 4.5 5.3"/>',
   edit: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M13.5 6.5l3 3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  cloud: '<path d="M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18.3 11 3.8 3.8 0 0 1 17.5 18z"/><path d="M12 21v-8M8.5 16.5L12 13l3.5 3.5"/>',
+  chevU: '<path d="M5 15l7-7 7 7"/>', chevD: '<path d="M5 9l7 7 7-7"/>',
+  chevL: '<path d="M15 5l-7 7 7 7"/>', chevR: '<path d="M9 5l7 7-7 7"/>',
+  indent: '<path d="M10 6h11M10 12h11M10 18h11"/><path d="M3 9l4 3-4 3"/>',
+  outdent: '<path d="M10 6h11M10 12h11M10 18h11"/><path d="M7 9l-4 3 4 3"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
 };
 function icon(name) {
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || "") + "</svg>";
@@ -446,6 +467,7 @@ const S = {
   formFields: new Map(),  // name -> {name,kind,value,options,readOnly,multiline,widgets:[{page,rect,optionValue}]}
   meta: {},
   security: null,         // {encrypted,filter,v,r,length,permissions,wasEncrypted}
+  xfa: null,              // {present,packets,hasTemplate,hasDatasets,dynamic} when XFA
   outline: [],
   bookmarks: [],       // flat [{id,title,page,level,url}] — written to /Outlines on save
   deletedFormFields: [], // original names of fields deleted in the editor
@@ -478,6 +500,11 @@ function toast(msg, isError) {
   setTimeout(() => t.remove(), isError ? 8000 : 4500);
 }
 function setStatus(msg) { $("#save-status").textContent = msg; }
+// Unified save message across the ComfyOffice suite: "Save locally (HH:MM)".
+function saveLocallyLabel(ts) {
+  const t = new Date(ts || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return "Save locally (" + t + ")";
+}
 function busy(on, msg) {
   const b = $("#busy");
   if (msg) b.textContent = msg;
@@ -485,8 +512,9 @@ function busy(on, msg) {
 }
 function markDirty() {
   S.dirty = true;
+  S._editSeq = (S._editSeq || 0) + 1;
   if (typeof p2pScheduleState === "function") p2pScheduleState();
-  setStatus("Unsaved changes — autosaved locally");
+  setStatus("Unsaved changes");
   scheduleAutosave();
 }
 function fmtSize(n) {
@@ -622,7 +650,12 @@ function scheduleAutosave() {
   autosaveTimer = setTimeout(saveAutosave, 1200);
 }
 async function saveAutosave() {
-  if (!S.baseBytes || S.baseBytes.length > 60 * 1048576) return;
+  if (!S.baseBytes) return;
+  if (S.baseBytes.length > 60 * 1048576) {
+    if (S.dirty) setStatus("Unsaved changes — too large for local autosave");
+    return;
+  }
+  const seqAtStart = S._editSeq || 0;
   try {
     await idb.put("autosave", {
       fileName: S.fileName,
@@ -635,6 +668,8 @@ async function saveAutosave() {
       meta: S.meta,
       ts: Date.now(),
     });
+    // Only claim the unified saved message if nothing changed while writing.
+    if ((S._editSeq || 0) === seqAtStart) setStatus(saveLocallyLabel());
   } catch (e) { /* autosave is best-effort */ }
 }
 
@@ -723,7 +758,7 @@ function deleteInvalidObjects(doc) {
   } catch (e) { /* non-fatal */ }
 }
 async function loadLibDoc(bytes, password) {
-  const opts = { updateMetadata: false, throwOnInvalidObject: false };
+  const opts = { updateMetadata: false, throwOnInvalidObject: false, preserveXFA: true };
   if (password) opts.password = password;
   const doc = await PDFLib.PDFDocument.load(bytes, opts);
   deleteInvalidObjects(doc);
@@ -956,7 +991,7 @@ async function openBytes(bytes, fileName, opts) {
         // Normalize to a decrypted working copy so page ops / autosave work.
         // The exported file is unencrypted unless "Save with password" is used.
         applyMetaToDoc(doc);
-        S.baseBytes = await doc.save();
+        S.baseBytes = await doc.save({ updateFieldAppearances: false });
         await loadLibDoc(S.baseBytes, null);
         await loadPdfJs(S.baseBytes, null, { keepAnnots: true });
       } else {
@@ -991,11 +1026,19 @@ async function openBytes(bytes, fileName, opts) {
       for (const [name, value] of (opts.autosave.formValues || [])) {
         const f = S.formFields.get(name); if (f) f.value = value;
       }
-      setStatus("Restored autosave from this browser");
+      setStatus(saveLocallyLabel(opts.autosave.ts));
     } else {
-      setStatus(S.security.wasEncrypted
-        ? "Opened encrypted PDF — saving produces an unencrypted copy unless you use Save with password"
-        : "Opened — autosaved locally in this browser");
+      if (S.security.wasEncrypted) {
+        toast("Opened encrypted PDF — saving produces an unencrypted copy unless you use Save with password.");
+      }
+      setStatus("Opened");
+    }
+    S.xfa = S.libDoc ? detectXfa(S.libDoc) : null;
+    if (S.xfa && S.xfa.present) {
+      importXfaFields();
+      toast(S.xfa.dynamic
+        ? "XFA form detected — showing the fallback/AcroForm rendering. Field values can be edited in the Forms pane and are written back to the XFA datasets on save."
+        : "XFA form detected — values are kept in sync between the AcroForm fields and the XFA datasets on save.");
     }
     computeScale();
     rebuildAll();
@@ -1223,18 +1266,18 @@ function rebuildOutline() {
     div.onclick = () => { if (bm.url) window.open(bm.url, "_blank", "noopener"); else gotoPage(bm.page); };
     div.ondblclick = () => editBookmark(bm);
     row.appendChild(div);
-    const mk = (label, title, fn) => {
+    const mk = (iconName, title, fn) => {
       const b = document.createElement("button");
-      b.className = "mini-btn"; b.textContent = label; b.title = title;
+      b.className = "mini-btn"; b.innerHTML = icon(iconName); b.title = title; b.setAttribute("aria-label", title);
       b.onclick = (e) => { e.stopPropagation(); fn(); };
       row.appendChild(b);
     };
-    mk("↑", "Move up", () => moveBookmark(idx, -1));
-    mk("↓", "Move down", () => moveBookmark(idx, 1));
-    mk("⇥", "Indent", () => { pushHistory(); bm.level = Math.min(6, (bm.level || 0) + 1); rebuildOutline(); markDirty(); });
-    mk("⇤", "Outdent", () => { pushHistory(); bm.level = Math.max(0, (bm.level || 0) - 1); rebuildOutline(); markDirty(); });
-    mk("✎", "Edit bookmark", () => editBookmark(bm));
-    mk("×", "Delete bookmark", () => deleteBookmark(idx));
+    mk("chevU", "Move up", () => moveBookmark(idx, -1));
+    mk("chevD", "Move down", () => moveBookmark(idx, 1));
+    mk("indent", "Indent", () => { pushHistory(); bm.level = Math.min(6, (bm.level || 0) + 1); rebuildOutline(); markDirty(); });
+    mk("outdent", "Outdent", () => { pushHistory(); bm.level = Math.max(0, (bm.level || 0) - 1); rebuildOutline(); markDirty(); });
+    mk("edit", "Edit bookmark", () => editBookmark(bm));
+    mk("x", "Delete bookmark", () => deleteBookmark(idx));
     pane.appendChild(row);
   });
 }
@@ -1272,7 +1315,7 @@ function updateFooter() {
   $("#doc-meta").textContent = S.pdfDoc
     ? (fmtSize(S.originalSize) + (size ? " · " + Math.round(size.w) + "×" + Math.round(size.h) + " pt" : "") + (S.viewOnly ? " · view-only" : ""))
     : "";
-  $("#security-label").textContent = S.security && S.security.wasEncrypted ? "🔒 Encrypted" : "";
+  $("#security-label").innerHTML = S.security && S.security.wasEncrypted ? icon("lock") + "<span>Encrypted</span>" : "";
 }
 
 /* ---------- annotation overlay ---------- */
@@ -1377,7 +1420,7 @@ function drawAnnot(svg, layer, vp, a, pageIdx) {
     div.dataset.id = a.id;
     div.style.left = r.left + "px";
     div.style.top = r.top + "px";
-    div.title = a.contents || "Note";
+    div.title = a.contents || "Note — double-click to type directly";
     div.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 3h16v13H10l-6 5z" fill="' + escHtml(color === "#ffeb3b" ? "#fdd835" : color) + '" stroke="rgba(0,0,0,.35)"/><path d="M8 8h8M8 11.5h5" stroke="rgba(0,0,0,.55)" stroke-width="1.6" stroke-linecap="round"/></svg>';
     div.addEventListener("pointerdown", (e) => startAnnotDrag(e, a, pageIdx));
     div.addEventListener("dblclick", () => editAnnotContents(a));
@@ -1397,7 +1440,8 @@ function drawAnnot(svg, layer, vp, a, pageIdx) {
     div.style.fontSize = Math.max(8, (a.fontSize || 14) * S.scale) + "px";
     div.style.opacity = opacity;
     div.textContent = a.contents || "";
-    div.title = "Double-click to edit";
+    div.dataset.placeholder = "Type text";
+    div.title = "Double-click to type directly";
     div.addEventListener("pointerdown", (e) => startAnnotDrag(e, a, pageIdx));
     div.addEventListener("dblclick", () => editAnnotContents(a));
     layer.appendChild(div);
@@ -1454,24 +1498,125 @@ function drawAnnot(svg, layer, vp, a, pageIdx) {
 }
 function selectAnnot(id) {
   const prev = S.selectedId ? findAnnot(S.selectedId) : null;
+  const alreadySelected = S.selectedId === id;
   S.selectedId = id;
   const cur = id ? findAnnot(id) : null;
-  if (prev) renderOverlay(prev.page);
-  if (cur) renderOverlay(cur.page);
+  // Re-rendering on the second click would replace the element under the
+  // cursor and swallow the dblclick that opens inline text editing.
+  if (!alreadySelected) {
+    if (prev) renderOverlay(prev.page);
+    if (cur) renderOverlay(cur.page);
+  }
   renderProps();
   rebuildAnnotList();
   if (typeof p2pPresenceSoon === "function") p2pPresenceSoon();
 }
-async function editAnnotContents(a) {
-  const label = a.type === "freetext" ? "Text" : "Note contents";
-  const v = await promptText(a.type === "freetext" ? "Edit text box" : "Edit note", label, a.contents || "", true);
-  if (v == null) return;
-  pushHistory();
-  a.contents = v;
-  renderOverlay(a.page);
-  rebuildAnnotList();
-  renderProps();
-  markDirty();
+/* Direct in-place text editing: the text box / sticky note itself becomes
+   the editor (no separate dialog). Commit on blur or Ctrl+Enter, cancel
+   with Esc. IME composition (Japanese input) is respected: Enter used to
+   confirm a conversion never commits. */
+let inlineEdit = null; // { id, el, finish }
+function editAnnotContents(a, opts) {
+  opts = opts || {};
+  if (!a || (a.type !== "freetext" && a.type !== "note")) return Promise.resolve(false);
+  if (inlineEdit) inlineEdit.finish(true);
+  return new Promise((resolve) => {
+    const start = (attempt) => {
+      const wrap = pageWrap(a.page);
+      const vp = viewportFor(a.page);
+      if (!wrap || !vp) {
+        if (attempt < 3) { gotoPage(a.page); setTimeout(() => start(attempt + 1), 180); }
+        else resolve(false);
+        return;
+      }
+      selectAnnot(a.id);
+      const r = pdfRectToCss(vp, annotBBox(a));
+      const el = document.createElement("textarea");
+      el.className = "inline-text-editor" + (a.type === "note" ? " inline-note-editor" : "");
+      el.value = a.contents || "";
+      el.placeholder = a.type === "freetext" ? "Type text…" : "Type note…";
+      el.setAttribute("aria-label", a.type === "freetext" ? "Text box contents" : "Note contents");
+      el.spellcheck = false;
+      if (a.type === "freetext") {
+        el.style.left = r.left + "px";
+        el.style.top = r.top + "px";
+        el.style.width = Math.max(60, r.width) + "px";
+        el.style.minHeight = Math.max(24, r.height) + "px";
+        el.style.color = a.color || "#a4262c";
+        el.style.fontSize = Math.max(9, (a.fontSize || 14) * S.scale) + "px";
+      } else {
+        const w = 248;
+        el.style.left = Math.max(4, Math.min(r.left, wrap.clientWidth - w - 4)) + "px";
+        el.style.top = (r.top + r.height + 6) + "px";
+        el.style.width = w + "px";
+        el.style.minHeight = "96px";
+        el.style.fontSize = "13px";
+      }
+      wrap.appendChild(el);
+      const original = a.contents || "";
+      let done = false;
+      const autoGrow = () => {
+        if (a.type !== "freetext") return;
+        el.style.height = "auto";
+        el.style.height = Math.max(24, r.height, el.scrollHeight) + "px";
+      };
+      const finish = (commit) => {
+        if (done) return;
+        done = true;
+        if (inlineEdit && inlineEdit.el === el) inlineEdit = null;
+        const value = el.value;
+        const editorHeight = el.offsetHeight;
+        el.remove();
+        const cur = findAnnot(a.id);
+        if (!cur) { resolve(false); return; }
+        if (!commit) {
+          if (opts.isNew) {
+            S.annots[cur.page] = S.annots[cur.page].filter((x) => x.id !== cur.id);
+            S.selectedId = null;
+            renderOverlay(cur.page); rebuildAnnotList(); renderProps(); markDirty();
+          }
+          resolve(false);
+          return;
+        }
+        if (opts.isNew && !value.trim()) {
+          S.annots[cur.page] = S.annots[cur.page].filter((x) => x.id !== cur.id);
+          S.selectedId = null;
+          renderOverlay(cur.page); rebuildAnnotList(); renderProps(); markDirty();
+          resolve(false);
+          return;
+        }
+        if (value !== original) {
+          if (!opts.isNew) pushHistory();
+          cur.contents = value;
+          if (cur.type === "freetext" && editorHeight) {
+            // Anchor the top edge; grow the box downward to fit typed lines.
+            const neededPt = editorHeight / Math.max(0.1, S.scale);
+            if (neededPt > cur.rect[3] - cur.rect[1]) cur.rect[1] = cur.rect[3] - neededPt;
+          }
+          renderOverlay(cur.page);
+          rebuildAnnotList();
+          renderProps();
+          markDirty();
+        }
+        resolve(true);
+      };
+      inlineEdit = { id: a.id, el, finish };
+      el.addEventListener("input", autoGrow);
+      el.addEventListener("pointerdown", (e) => e.stopPropagation());
+      el.addEventListener("dblclick", (e) => e.stopPropagation());
+      el.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.isComposing || e.keyCode === 229) return; // IME conversion in progress
+        if (e.key === "Escape") { e.preventDefault(); finish(false); }
+        else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finish(true); }
+      });
+      el.addEventListener("blur", () => finish(true));
+      autoGrow();
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    };
+    start(0);
+  });
 }
 function deleteSelectedAnnot() {
   if (!S.selectedId) { toast("Select an annotation first."); return; }
@@ -1494,6 +1639,7 @@ function moveAnnotBy(a, dxPdf, dyPdf) {
 }
 function startAnnotDrag(e, a, pageIdx) {
   if (S.tool !== "select") return;
+  if (inlineEdit && inlineEdit.id === a.id) return;
   e.preventDefault(); e.stopPropagation();
   selectAnnot(a.id);
   const wrap = pageWrap(pageIdx);
@@ -1649,6 +1795,15 @@ function rebuildFormList() {
   addBtn.onclick = () => formFieldDialog(null);
   head.appendChild(addBtn);
   pane.appendChild(head);
+  if (S.xfa && S.xfa.present) {
+    const note = document.createElement("div");
+    note.className = "xfa-note";
+    note.textContent = (S.xfa.dynamic
+      ? "XFA form (dynamic template). The page shows the fallback/AcroForm rendering; dynamic XFA layout is not rendered here. "
+      : "XFA form. ") +
+      "Values edited here are written to both the AcroForm fields and the XFA datasets packet on save.";
+    pane.appendChild(note);
+  }
   if (!S.formFields.size) {
     const p = document.createElement("p");
     p.style.cssText = "color:#605e5c;font-size:12px;line-height:1.5";
@@ -1660,7 +1815,7 @@ function rebuildFormList() {
     const div = document.createElement("div");
     div.className = "form-item";
     const label = document.createElement("label");
-    label.textContent = field.name + " (" + field.kind + ")" + (field.required ? " *" : "") + (field._isNew ? " · new" : "");
+    label.textContent = field.name + " (" + field.kind + ")" + (field.required ? " *" : "") + (field._isNew ? " · new" : "") + (field._xfaOnly ? " · XFA" : "");
     div.appendChild(label);
     let input = null;
     if (field.kind === "text") {
@@ -1696,6 +1851,7 @@ function rebuildFormList() {
     const editBtn = document.createElement("button");
     editBtn.className = "mini-btn"; editBtn.textContent = "Edit field";
     editBtn.onclick = () => formFieldDialog(field);
+    if (field._xfaOnly) editBtn.style.display = "none";
     const delBtn = document.createElement("button");
     delBtn.className = "mini-btn"; delBtn.textContent = "Delete";
     delBtn.onclick = async () => {
@@ -1704,6 +1860,7 @@ function rebuildFormList() {
     const gotoBtn = document.createElement("button");
     gotoBtn.className = "mini-btn"; gotoBtn.textContent = "Go to";
     gotoBtn.onclick = () => { if (field.widgets[0]) gotoPage(field.widgets[0].page); };
+    if (!field.widgets.length) gotoBtn.style.display = "none";
     actions.append(editBtn, delBtn, gotoBtn);
     div.appendChild(actions);
     pane.appendChild(div);
@@ -1759,15 +1916,14 @@ function attachPageInteraction(wrap, pageIdx) {
     const rect = wrap.getBoundingClientRect();
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
     if (S.tool === "note" || S.tool === "freetext") {
+      e.preventDefault(); // keep focus in the inline editor opened below
       const p = cssToPdf(vp, x, y);
       const a = defaultAnnot(S.tool, pageIdx);
       if (S.tool === "note") a.rect = [p[0], p[1] - 24 / S.scale, p[0] + 24 / S.scale, p[1]];
       else a.rect = [p[0], p[1] - 40, p[0] + 180, p[1]];
       addAnnot(a);
-      editAnnotContents(a).then(() => {
-        const cur = findAnnot(a.id);
-        if (cur && !cur.contents && S.tool === "freetext") { /* keep empty box, user can delete */ }
-      });
+      setTool("select");
+      editAnnotContents(a, { isNew: true });
       return;
     }
     drag = { x0: x, y0: y, points: [[x, y]], draft: null, svg: null };
@@ -1879,8 +2035,8 @@ function setTool(tool) {
     highlight: "Select text (or drag a rectangle) to highlight",
     underline: "Select text (or drag a rectangle) to underline",
     strikeout: "Select text (or drag a rectangle) to strike out",
-    note: "Click on the page to place a sticky note",
-    freetext: "Click on the page to place a text box",
+    note: "Click on the page, then type the note directly",
+    freetext: "Click on the page, then type directly in the text box",
     ink: "Drag on the page to draw",
     line: "Drag on the page to draw a line",
     arrow: "Drag on the page to draw an arrow",
@@ -1922,7 +2078,7 @@ function rebuildAnnotList() {
       shown++;
       const div = document.createElement("div");
       div.className = "annot-item" + (a.id === S.selectedId ? " selected" : "");
-      div.innerHTML = '<span class="a-type" style="color:' + escHtml(a.color) + '">●</span> <span class="a-type">' + escHtml(a.type) + '</span> <span class="a-meta">p.' + (pageIdx + 1) + (a.author ? " · " + escHtml(a.author) : "") + "</span>" +
+      div.innerHTML = '<span class="annot-dot" style="background:' + escHtml(a.color) + '"></span> <span class="a-type">' + escHtml(a.type) + '</span> <span class="a-meta">p.' + (pageIdx + 1) + (a.author ? " · " + escHtml(a.author) : "") + "</span>" +
         (a.contents ? '<div class="a-contents">' + escHtml(a.contents) + "</div>" : "") +
         '<div class="form-actions"><button class="mini-btn" data-a="edit">Edit</button>' +
         '<button class="mini-btn" data-a="dup">Duplicate</button>' +
@@ -1994,11 +2150,422 @@ function renderProps() {
   }
   const fillEl = $("#prop-fill");
   if (fillEl) fillEl.addEventListener("change", (e) => { pushHistory(); a.fill = e.target.checked; renderOverlay(a.page); markDirty(); });
-  $("#prop-contents").addEventListener("change", (e) => { pushHistory(); a.contents = e.target.value; renderOverlay(a.page); rebuildAnnotList(); markDirty(); });
+  $("#prop-contents").addEventListener("input", (e) => { touch(); a.contents = e.target.value; renderOverlay(a.page); });
+  $("#prop-contents").addEventListener("change", () => { rebuildAnnotList(); markDirty(); });
   $("#prop-author").addEventListener("change", (e) => { pushHistory(); a.author = e.target.value; rebuildAnnotList(); markDirty(); });
   $("#prop-delete").onclick = deleteSelectedAnnot;
   $("#prop-edit").onclick = () => editAnnotDialog(a);
   $("#prop-duplicate").onclick = () => duplicateAnnot(a.id);
+}
+
+/* ---------- v3.3: CJK text (standard CJK font reference + AP) ----------
+   Japanese/Chinese/Korean text cannot be shown with Helvetica/WinAnsi
+   (it turned into "????" in appearance streams, and FreeText annotations
+   got no AP at all). Instead we reference the PDF standard CJK fonts
+   (HeiseiKakuGo-W5 etc. with UniJIS-UCS2-H encoding): viewers supply the
+   glyphs, so nothing huge is embedded, and a ToUnicode CMap keeps the
+   text extractable. Latin runs still use Helvetica. */
+const WINANSI_SPECIALS = { "\u20AC": 0x80, "\u201A": 0x82, "\u0192": 0x83, "\u201E": 0x84, "\u2026": 0x85,
+  "\u2020": 0x86, "\u2021": 0x87, "\u02C6": 0x88, "\u2030": 0x89, "\u0160": 0x8A, "\u2039": 0x8B,
+  "\u0152": 0x8C, "\u017D": 0x8E, "\u2018": 0x91, "\u2019": 0x92, "\u201C": 0x93, "\u201D": 0x94,
+  "\u2022": 0x95, "\u2013": 0x96, "\u2014": 0x97, "\u02DC": 0x98, "\u2122": 0x99, "\u0161": 0x9A,
+  "\u203A": 0x9B, "\u0153": 0x9C, "\u017E": 0x9E, "\u0178": 0x9F };
+function winAnsiByte(ch) {
+  const c = ch.codePointAt(0);
+  if (c >= 0x20 && c <= 0x7E) return c;
+  if (c >= 0xA0 && c <= 0xFF) return c;
+  return WINANSI_SPECIALS[ch] != null ? WINANSI_SPECIALS[ch] : null;
+}
+function isWinAnsiText(str) {
+  for (const ch of String(str || "")) {
+    if (ch === "\n" || ch === "\r" || ch === "\t") continue;
+    if (winAnsiByte(ch) == null) return false;
+  }
+  return true;
+}
+function hasNonWinAnsi(str) { return !isWinAnsiText(str); }
+function cjkScriptOf(str) {
+  const t = String(str || "");
+  if (/[\u3040-\u30FF\u31F0-\u31FF]/.test(t)) return "ja";           // hiragana / katakana
+  if (/[\uAC00-\uD7AF\u1100-\u11FF]/.test(t)) return "ko";           // hangul
+  if (/[这们国时为来对开关系实应进远运还过达选适逻]/.test(t)) return "zhHans";
+  if (/[這們國時為來對開關係實應進遠運還過達選適邏]/.test(t)) return "zhHant";
+  return "ja"; // kanji / han default to the Japanese standard font
+}
+const CJK_STANDARD_FONTS = {
+  ja:     { base: "HeiseiKakuGo-W5",  encoding: "UniJIS-UCS2-H", ordering: "Japan1", supplement: 4 },
+  ko:     { base: "HYGoThic-Medium",   encoding: "UniKS-UCS2-H",  ordering: "Korea1", supplement: 1 },
+  zhHans: { base: "STSong-Light",      encoding: "UniGB-UCS2-H",  ordering: "GB1",    supplement: 2 },
+  zhHant: { base: "MHei-Medium",       encoding: "UniCNS-UCS2-H", ordering: "CNS1",   supplement: 1 },
+};
+const cjkResourceName = (script) => "ComfyCJK" + script;
+function utf16beHex(str) {
+  let out = "";
+  for (let i = 0; i < str.length; i++) out += str.charCodeAt(i).toString(16).padStart(4, "0").toUpperCase();
+  return out;
+}
+function createFontKit(doc, acroInfo, usedTexts) {
+  const ctx = doc.context;
+  const { PDFName, PDFString } = PDFLib;
+  const charsByScript = {};
+  for (const text of usedTexts || []) {
+    for (const ch of String(text || "")) {
+      if (winAnsiByte(ch) != null || ch === "\n" || ch === "\r") continue;
+      const script = cjkScriptOf(ch);
+      (charsByScript[script] = charsByScript[script] || new Set()).add(ch);
+    }
+  }
+  const kit = { doc, helvFont: null, helvRef: null, cjkRefs: {} };
+  kit.ensureHelv = async () => {
+    if (!kit.helvFont) {
+      kit.helvFont = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+      kit.helvRef = kit.helvFont.ref;
+      if (acroInfo && acroInfo.fonts) acroInfo.fonts.set(PDFName.of("Helv"), kit.helvRef);
+    }
+    return kit.helvFont;
+  };
+  kit.cjkRef = (script) => {
+    if (kit.cjkRefs[script]) return kit.cjkRefs[script];
+    const spec = CJK_STANDARD_FONTS[script] || CJK_STANDARD_FONTS.ja;
+    // ToUnicode: identity map from UCS-2 codes back to Unicode, so the
+    // Japanese text stays copyable/searchable in other viewers.
+    const chars = Array.from(charsByScript[script] || []);
+    let cmap = "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n" +
+      "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n" +
+      "/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n" +
+      "1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n";
+    for (let i = 0; i < chars.length; i += 100) {
+      const chunk = chars.slice(i, i + 100);
+      cmap += chunk.length + " beginbfchar\n" +
+        chunk.map((ch) => "<" + utf16beHex(ch) + "> <" + utf16beHex(ch) + ">").join("\n") +
+        "\nendbfchar\n";
+    }
+    cmap += "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend";
+    const toUnicodeRef = ctx.register(ctx.flateStream(cmap));
+    const descendant = ctx.obj({
+      Type: "Font", Subtype: "CIDFontType0", BaseFont: spec.base,
+      CIDSystemInfo: ctx.obj({ Registry: PDFString.of("Adobe"), Ordering: PDFString.of(spec.ordering), Supplement: spec.supplement }),
+      FontDescriptor: ctx.obj({
+        Type: "FontDescriptor", FontName: spec.base, Flags: 6,
+        FontBBox: [-123, -257, 1000, 880], Ascent: 880, Descent: -120,
+        CapHeight: 718, StemV: 80, ItalicAngle: 0,
+      }),
+      DW: 1000,
+    });
+    const fontDict = ctx.obj({
+      Type: "Font", Subtype: "Type0", BaseFont: spec.base,
+      Encoding: spec.encoding,
+      DescendantFonts: [ctx.register(descendant)],
+      ToUnicode: toUnicodeRef,
+    });
+    const ref = ctx.register(fontDict);
+    kit.cjkRefs[script] = ref;
+    if (acroInfo && acroInfo.fonts) acroInfo.fonts.set(PDFName.of(cjkResourceName(script)), ref);
+    return ref;
+  };
+  // Make sure every font needed for `text` exists; returns resource dict entries.
+  kit.ensureForText = async (text) => {
+    const entries = {};
+    let needHelv = false;
+    const scripts = new Set();
+    for (const ch of String(text || "")) {
+      if (ch === "\n" || ch === "\r" || ch === "\t") continue;
+      if (winAnsiByte(ch) != null) needHelv = true;
+      else scripts.add(cjkScriptOf(ch));
+    }
+    if (needHelv || !scripts.size) { await kit.ensureHelv(); entries.Helv = kit.helvRef; }
+    for (const script of scripts) entries[cjkResourceName(script)] = kit.cjkRef(script);
+    return entries;
+  };
+  kit.fontEntries = () => {
+    const entries = {};
+    if (kit.helvRef) entries.Helv = kit.helvRef;
+    for (const script in kit.cjkRefs) entries[cjkResourceName(script)] = kit.cjkRefs[script];
+    return entries;
+  };
+  return kit;
+}
+function charWidthPt(ch, size, helvFont) {
+  if (ch === "\t") return size * 2;
+  if (/[\u0300-\u036F\uFE00-\uFE0F\u200B-\u200D]/.test(ch)) return 0; // combining / VS / ZW
+  if (winAnsiByte(ch) != null) {
+    if (helvFont) { try { return helvFont.widthOfTextAtSize(ch, size); } catch (e) {} }
+    return size * (ch === " " ? 0.278 : 0.55);
+  }
+  return size; // CJK glyphs are full-width (DW 1000 in the standard font)
+}
+function measureTextMixed(text, size, helvFont) {
+  let w = 0;
+  for (const ch of String(text || "")) w += charWidthPt(ch, size, helvFont);
+  return w;
+}
+const NO_LINE_START = "、。，．・：；？！゛゜´`¨＾￣＿ヽヾゝゞ々ーぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ)）]］｝〉》」』】〙〗〟'\"°℃%‰";
+const NO_LINE_END = "（［｛〈《「『【〘〖〝'\"";
+function isBreakOpportunity(prev, ch) {
+  if (!prev) return false;
+  if (prev === " " || prev === "-" || prev === "/") return true;
+  if (NO_LINE_START.includes(ch) || NO_LINE_END.includes(prev)) return false;
+  // Break freely between CJK characters, and at CJK/latin boundaries.
+  return winAnsiByte(prev) == null || winAnsiByte(ch) == null;
+}
+function wrapTextMixed(text, size, maxWidth, helvFont) {
+  const limit = Math.max(size, maxWidth || 0);
+  const lines = [];
+  for (const para of String(text == null ? "" : text).split(/\r\n|\r|\n/)) {
+    if (!para) { lines.push(""); continue; }
+    let line = "", lineW = 0, lastBreak = -1; // index in `line` where a break is allowed
+    const chars = Array.from(para);
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      const w = charWidthPt(ch, size, helvFont);
+      if (line && lineW + w > limit && !NO_LINE_START.includes(ch)) {
+        if (lastBreak > 0) {
+          const head = line.slice(0, lastBreak).replace(/ +$/, "");
+          const tail = line.slice(lastBreak).replace(/^ +/, "");
+          lines.push(head);
+          line = tail; lineW = measureTextMixed(line, size, helvFont); lastBreak = -1;
+          if (lineW + w > limit && line) { lines.push(line); line = ""; lineW = 0; }
+        } else {
+          lines.push(line.replace(/ +$/, ""));
+          line = ""; lineW = 0; lastBreak = -1;
+        }
+      }
+      if (ch === " " && !line) continue;
+      const prev = line ? Array.from(line).pop() : "";
+      line += ch; lineW += w;
+      if (isBreakOpportunity(prev, ch)) lastBreak = line.length - ch.length;
+      else if (prev === " ") lastBreak = line.length - ch.length;
+    }
+    lines.push(line.replace(/ +$/, ""));
+  }
+  return lines.length ? lines : [""];
+}
+function pdfLiteralString(text) {
+  let out = "(";
+  for (const ch of String(text)) {
+    const b = winAnsiByte(ch);
+    if (b == null) continue;
+    if (b === 0x28 || b === 0x29 || b === 0x5C) out += "\\" + String.fromCharCode(b);
+    else if (b < 0x20 || b > 0x7E) out += "\\" + b.toString(8).padStart(3, "0");
+    else out += String.fromCharCode(b);
+  }
+  return out + ")";
+}
+// Content-stream ops showing one line with mixed Helvetica / CJK runs.
+function textLineOps(line, x, y, size, rgb, helvFont) {
+  const runs = [];
+  for (const ch of String(line || "")) {
+    const kind = winAnsiByte(ch) != null ? "helv" : cjkScriptOf(ch);
+    if (runs.length && runs[runs.length - 1].kind === kind) runs[runs.length - 1].text += ch;
+    else runs.push({ kind, text: ch });
+  }
+  let ops = "", cx = x;
+  for (const run of runs) {
+    const fontName = run.kind === "helv" ? "Helv" : cjkResourceName(run.kind);
+    const shown = run.kind === "helv" ? pdfLiteralString(run.text) : "<" + utf16beHex(run.text) + ">";
+    ops += "BT /" + fontName + " " + size + " Tf " + rgb.map((v) => v.toFixed(3)).join(" ") + " rg " +
+      "1 0 0 1 " + cx.toFixed(2) + " " + y.toFixed(2) + " Tm " + shown + " Tj ET\n";
+    cx += measureTextMixed(run.text, size, helvFont);
+  }
+  return ops;
+}
+function dominantCjkScript(text) {
+  for (const ch of String(text || "")) if (winAnsiByte(ch) == null) return cjkScriptOf(ch);
+  return null;
+}
+
+/* ---------- v3.3: XFA forms ----------
+   XFA PDFs carry an XML template + datasets packet in the AcroForm /XFA
+   entry. Full dynamic-XFA layout rendering is out of scope (the AcroForm /
+   fallback page rendering is shown), but we now: detect XFA, surface its
+   dataset fields in the Forms pane (even when there are no AcroForm
+   widgets), preserve the /XFA entry on save instead of dropping it, and
+   write edited values back into the datasets packet so XFA viewers
+   (Acrobat) see the same values as AcroForm viewers. */
+function xfaStreamText(stream) {
+  try {
+    const decoded = PDFLib.decodePDFRawStream(stream).decode();
+    return PDFLib.decodeXfaXml ? PDFLib.decodeXfaXml(decoded) : new TextDecoder("utf-8").decode(decoded);
+  } catch (e) {
+    try { return stream.getContentsString(); } catch (e2) { return ""; }
+  }
+}
+function xfaPackets(doc) {
+  const out = [];
+  try {
+    const ctx = doc.context;
+    const acro = ctx.lookup(doc.catalog.get(PDFLib.PDFName.of("AcroForm")));
+    if (!acro || !acro.get) return out;
+    const xfa = ctx.lookup(acro.get(PDFLib.PDFName.of("XFA")));
+    if (!xfa) return out;
+    if (xfa.getContents) { // single stream: whole XDP document
+      out.push({ name: "xdp", stream: xfa, index: -1, text: xfaStreamText(xfa) });
+    } else if (xfa.asArray) { // [ (name) stream (name) stream … ]
+      const arr = xfa.asArray();
+      for (let i = 0; i + 1 < arr.length; i += 2) {
+        const nameObj = ctx.lookup(arr[i]);
+        const stream = ctx.lookup(arr[i + 1]);
+        if (!stream || !stream.getContents) continue;
+        const name = nameObj && nameObj.decodeText ? nameObj.decodeText() : String(nameObj || "");
+        out.push({ name, stream, index: i + 1, text: xfaStreamText(stream) });
+      }
+    }
+  } catch (e) { /* not XFA / unreadable */ }
+  return out;
+}
+function detectXfa(doc) {
+  if (!doc) return null;
+  const packets = xfaPackets(doc);
+  if (!packets.length) return null;
+  const names = packets.map((p) => p.name);
+  const allText = packets.map((p) => p.text).join("\n");
+  const hasTemplate = names.includes("template") || /<template[\s>]/.test(allText);
+  const hasDatasets = names.includes("datasets") || /<[^>]*:?datasets[\s>]/.test(allText);
+  let acroFieldCount = 0;
+  try { acroFieldCount = doc.getForm().getFields().length; } catch (e) {}
+  const dynamic = hasTemplate && (acroFieldCount === 0 || /dynamicRender[^>]*required/.test(allText));
+  return { present: true, packets: names, hasTemplate, hasDatasets, dynamic, acroFieldCount };
+}
+function xfaDataRoot(xmlDoc) {
+  const datasets = Array.from(xmlDoc.getElementsByTagName("*"))
+    .find((el) => el.localName === "datasets");
+  if (!datasets) return null;
+  const data = Array.from(datasets.children).find((el) => el.localName === "data") || datasets;
+  // <xfa:data><formRoot>…fields…</formRoot></xfa:data>
+  return data.firstElementChild || data;
+}
+function parseXfaXml(text) {
+  try {
+    const doc = new DOMParser().parseFromString(text, "text/xml");
+    if (doc.getElementsByTagName("parsererror").length) return null;
+    return doc;
+  } catch (e) { return null; }
+}
+function xfaDatasetEntries(doc) {
+  const entries = [];
+  for (const packet of xfaPackets(doc)) {
+    if (packet.name !== "datasets" && packet.name !== "xdp") continue;
+    const xml = parseXfaXml(packet.text);
+    if (!xml) continue;
+    const root = xfaDataRoot(xml);
+    if (!root) continue;
+    const walk = (el, path) => {
+      const kids = Array.from(el.children);
+      if (!kids.length) {
+        if (path.length) entries.push({ name: el.localName, path, value: el.textContent || "" });
+        return;
+      }
+      kids.forEach((k) => walk(k, path.concat(k.localName)));
+    };
+    Array.from(root.children).forEach((k) => walk(k, [k.localName]));
+    if (entries.length) break;
+  }
+  return entries;
+}
+function importXfaFields() {
+  if (!S.xfa || !S.xfa.present || !S.libDoc) return;
+  let entries = [];
+  try { entries = xfaDatasetEntries(S.libDoc); } catch (e) { return; }
+  const leafCounts = {};
+  entries.forEach((e) => { leafCounts[e.name] = (leafCounts[e.name] || 0) + 1; });
+  for (const e of entries) {
+    const key = leafCounts[e.name] > 1 ? e.path.join(".") : e.name;
+    const existing = S.formFields.get(key) || S.formFields.get(e.name);
+    if (existing) {
+      if (!existing._xfaPath) existing._xfaPath = e.path;
+      if ((existing.value === "" || existing.value == null) && e.value) existing.value = e.value;
+      continue;
+    }
+    S.formFields.set(key, {
+      name: key, kind: "text", value: e.value, options: [],
+      readOnly: false, multiline: false, widgets: [],
+      _xfaOnly: true, _xfaPath: e.path,
+    });
+  }
+}
+function xfaValueString(field, existingText) {
+  if (field.kind === "checkbox") {
+    const cur = String(existingText || "").trim().toLowerCase();
+    if (["true", "false"].includes(cur)) return field.value ? "true" : "false";
+    if (["on", "off"].includes(cur)) return field.value ? "on" : "off";
+    return field.value ? "1" : "0";
+  }
+  if (Array.isArray(field.value)) return field.value.map(String);
+  return field.value == null ? "" : String(field.value);
+}
+function syncXfaDatasets(doc) {
+  const packets = xfaPackets(doc);
+  if (!packets.length) return false;
+  const ctx = doc.context;
+  const { PDFName } = PDFLib;
+  let changed = false;
+  for (const packet of packets) {
+    if (packet.name !== "datasets" && packet.name !== "xdp") continue;
+    const xml = parseXfaXml(packet.text);
+    if (!xml) continue;
+    const root = xfaDataRoot(xml);
+    if (!root) continue;
+    const findByPath = (path) => {
+      let el = root;
+      for (const seg of path) {
+        el = Array.from(el.children).find((c) => c.localName === seg);
+        if (!el) return null;
+      }
+      return el;
+    };
+    const findLeaf = (name) => Array.from(root.getElementsByTagName("*"))
+      .find((el) => el.localName === name && !el.children.length) || null;
+    const ensurePath = (path) => {
+      let el = root;
+      for (const seg of path) {
+        let next = Array.from(el.children).find((c) => c.localName === seg);
+        if (!next) { next = xml.createElement(seg); el.appendChild(next); }
+        el = next;
+      }
+      return el;
+    };
+    for (const name of S.deletedFormFields || []) {
+      const el = findLeaf(String(name).split(".").pop());
+      if (el && el.parentNode) { el.parentNode.removeChild(el); changed = true; }
+    }
+    for (const field of S.formFields.values()) {
+      if (["button", "signature"].includes(field.kind)) continue;
+      const path = field._xfaPath || String(field.name).split(".");
+      let el = findByPath(path) || findLeaf(path[path.length - 1]);
+      if (!el) el = ensurePath(path);
+      const value = xfaValueString(field, el.textContent);
+      if (Array.isArray(value)) {
+        // Multi-select: repeated elements with the same name.
+        const parent = el.parentNode;
+        Array.from(parent.children)
+          .filter((c) => c.localName === el.localName && c !== el)
+          .forEach((c) => parent.removeChild(c));
+        el.textContent = value[0] || "";
+        value.slice(1).forEach((v) => {
+          const clone = xml.createElement(el.localName);
+          clone.textContent = v;
+          parent.appendChild(clone);
+        });
+      } else if (el.textContent !== value) {
+        el.textContent = value;
+      }
+      changed = true;
+    }
+    if (!changed) continue;
+    let serialized = new XMLSerializer().serializeToString(xml);
+    if (!serialized.startsWith("<?xml")) serialized = '<?xml version="1.0" encoding="UTF-8"?>\n' + serialized;
+    const newStream = ctx.flateStream(new TextEncoder().encode(serialized));
+    const newRef = ctx.register(newStream);
+    const acro = ctx.lookup(doc.catalog.get(PDFName.of("AcroForm")));
+    if (packet.index >= 0) {
+      const xfaArr = ctx.lookup(acro.get(PDFName.of("XFA")));
+      xfaArr.set(packet.index, newRef);
+    } else {
+      acro.set(PDFName.of("XFA"), newRef);
+    }
+    return true;
+  }
+  return false;
 }
 
 /* ---------- saving ---------- */
@@ -2073,12 +2640,23 @@ function ensureAcroForm(doc) {
     }
     const catalog = doc.catalog;
     let acro = ctx.lookup(catalog.get(PDFName.of("AcroForm")));
-    if (!fieldRefs.length && !acro) return;
+    if (!fieldRefs.length && !acro) return null;
     if (!acro || !acro.set) {
       acro = ctx.obj({});
       catalog.set(PDFName.of("AcroForm"), ctx.register(acro));
     }
-    acro.set(PDFName.of("Fields"), ctx.obj(fieldRefs));
+    // Preserve the XFA entry (template/datasets) — rebuilding the AcroForm
+    // field tree must not strip it, and an XFA-only form must not get an
+    // empty /Fields array forced onto it.
+    const xfaEntry = acro.get(PDFName.of("XFA"));
+    if (fieldRefs.length || acro.get(PDFName.of("Fields")) || !xfaEntry) {
+      acro.set(PDFName.of("Fields"), ctx.obj(fieldRefs));
+    }
+    if (xfaEntry && !fieldRefs.length) {
+      // XFA-only form: pdf-lib's getForm() may have added an empty /Fields.
+      try { acro.delete(PDFName.of("Fields")); } catch (e) {}
+    }
+    if (xfaEntry && !acro.get(PDFName.of("XFA"))) acro.set(PDFName.of("XFA"), xfaEntry);
     if (!acro.get(PDFName.of("DA"))) acro.set(PDFName.of("DA"), PDFLib.PDFString.of("/Helv 0 Tf 0 g"));
     let dr = ctx.lookup(acro.get(PDFName.of("DR")));
     if (!dr || !dr.set) { dr = ctx.obj({}); acro.set(PDFName.of("DR"), dr); }
@@ -2092,6 +2670,7 @@ function applyFormValues(doc) {
   let form;
   try { form = doc.getForm(); } catch (e) { return warnings; }
   for (const field of S.formFields.values()) {
+    if (field._xfaOnly) continue; // value lives in the XFA datasets packet
     try {
       if (field.kind === "text") form.getTextField(field.name).setText(field.value || "");
       else if (field.kind === "checkbox") {
@@ -2112,14 +2691,16 @@ function applyFormValues(doc) {
   return warnings;
 }
 const TYPE_TO_SUBTYPE = { highlight: "Highlight", underline: "Underline", strikeout: "StrikeOut", note: "Text", freetext: "FreeText", ink: "Ink", line: "Line", arrow: "Line", rect: "Square", ellipse: "Circle" };
-function isWinAnsi(str) {
-  return /^[\x00-\xFF]*$/.test(str) && !/[\x81\x8D\x8F\x90\x9D]/.test(str);
-}
-async function injectAnnotations(doc, annotsByPage, pageIndices) {
+async function injectAnnotations(doc, annotsByPage, pageIndices, kit) {
   const ctx = doc.context;
   const { PDFName, PDFString, PDFHexString } = PDFLib;
-  let helvFont = null, helvRef = null;
   const acroInfo = ensureAcroForm(doc);
+  if (!kit) {
+    const texts = [];
+    annotsByPage.forEach((list) => (list || []).forEach((a) => { if (a.contents) texts.push(a.contents); }));
+    kit = createFontKit(doc, acroInfo, texts);
+  }
+  const helvFont = await kit.ensureHelv();
   const pages = doc.getPages();
   const now = pdfDateString(new Date());
   for (let pi = 0; pi < pages.length; pi++) {
@@ -2166,33 +2747,44 @@ async function injectAnnotations(doc, annotsByPage, pageIndices) {
         dict.Open = false;
         dict.Rect = a.rect;
       } else if (a.type === "freetext") {
-        dict.Rect = a.rect;
+        dict.Rect = a.rect.slice();
         const size = a.fontSize || 14;
-        dict.DA = PDFString.of("/Helv " + size + " Tf " + rgb.map((x) => x.toFixed(3)).join(" ") + " rg");
+        const script = dominantCjkScript(a.contents || "");
+        const daFont = script ? cjkResourceName(script) : "Helv";
+        dict.DA = PDFString.of("/" + daFont + " " + size + " Tf " + rgb.map((x) => x.toFixed(3)).join(" ") + " rg");
         dict.Q = 0;
+        dict.IT = "FreeTextTypeWriter";
         dict.BS = ctx.obj({ W: 0, S: "S" });
-        // appearance stream so other viewers show the text
-        if (a.contents && isWinAnsi(a.contents)) {
-          if (!helvFont) {
-            helvFont = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
-            helvRef = helvFont.ref;
-            if (acroInfo && acroInfo.fonts) acroInfo.fonts.set(PDFName.of("Helv"), helvRef);
-          }
+        // Appearance stream so other viewers show the text — including
+        // Japanese, which previously got no AP (Helvetica cannot encode it).
+        if (a.contents) {
+          const fontEntries = await kit.ensureForText(a.contents);
           const w = Math.max(10, a.rect[2] - a.rect[0]);
-          const h = Math.max(10, a.rect[3] - a.rect[1]);
-          const lines = wrapText(a.contents, helvFont, size, w - 6);
-          let content = "BT /Helv " + size + " Tf " + rgb.map((x) => x.toFixed(3)).join(" ") + " rg\n";
-          let y = h - size - 2;
-          for (const line of lines) {
-            if (y < 0) break;
-            content += "1 0 0 1 3 " + y.toFixed(1) + " Tm (" + escapePdfString(line) + ") Tj\n";
-            y -= size * 1.25;
+          let h = Math.max(10, a.rect[3] - a.rect[1]);
+          const padX = 3, padTop = 2, lineHeight = size * 1.25;
+          const lines = wrapTextMixed(a.contents, size, w - padX * 2, helvFont);
+          const neededH = padTop * 2 + lines.length * lineHeight;
+          if (neededH > h) {
+            // Grow the annotation box downward instead of clipping lines.
+            dict.Rect = [a.rect[0], a.rect[3] - neededH, a.rect[2], a.rect[3]];
+            h = neededH;
           }
-          content += "ET";
+          const opacity = a.opacity != null ? a.opacity : 1;
+          let content = "";
+          if (opacity < 1) content += "q /ComfyGS gs\n";
+          content += "0 0 " + w.toFixed(1) + " " + h.toFixed(1) + " re W n\n"; // clip to box
+          let y = h - padTop - size * 0.88;
+          for (const line of lines) {
+            if (line) content += textLineOps(line, padX, y, size, rgb, helvFont);
+            y -= lineHeight;
+          }
+          if (opacity < 1) content += "Q\n";
+          const resources = { Font: ctx.obj(fontEntries) };
+          if (opacity < 1) resources.ExtGState = ctx.obj({ ComfyGS: ctx.obj({ Type: "ExtGState", ca: opacity, CA: opacity }) });
           const apStream = ctx.flateStream(content, {
             Type: "XObject", Subtype: "Form",
             BBox: [0, 0, w, h],
-            Resources: ctx.obj({ Font: ctx.obj({ Helv: helvRef }) }),
+            Resources: ctx.obj(resources),
           });
           dict.AP = ctx.obj({ N: ctx.register(apStream) });
         }
@@ -2216,23 +2808,106 @@ async function injectAnnotations(doc, annotsByPage, pageIndices) {
   }
 }
 function wrapText(text, font, size, maxWidth) {
-  const lines = [];
-  for (const para of String(text).split(/\r?\n/)) {
-    let line = "";
-    for (const word of para.split(/\s+/)) {
-      const trial = line ? line + " " + word : word;
-      let w = 0;
-      try { w = font.widthOfTextAtSize(trial, size); } catch (e) { w = trial.length * size * 0.5; }
-      if (w > maxWidth && line) { lines.push(line); line = word; }
-      else line = trial;
-    }
-    lines.push(line);
-  }
-  return lines;
+  return wrapTextMixed(text, size, maxWidth, font);
 }
 function escapePdfString(s) {
-  return String(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)").replace(/[^\x20-\x7E]/g, (c) => "\\" + c.charCodeAt(0).toString(8).padStart(3, "0"));
+  return pdfLiteralString(s).slice(1, -1);
 }
+/* Form-field appearance streams for CJK values. pdf-lib's built-in
+   appearance generator uses Helvetica and renders Japanese as "????",
+   so text/dropdown/listbox/button widgets with non-WinAnsi text get a
+   hand-built AP using the standard CJK font (same kit as FreeText). */
+function fieldDisplayText(field) {
+  if (field.kind === "dropdown") {
+    const o = (field.options || []).find((x) => x.value === field.value);
+    return o ? o.label : String(field.value || "");
+  }
+  if (field.kind === "button") return field.name;
+  return typeof field.value === "string" ? field.value : "";
+}
+function formFieldNeedsCjkAp(field) {
+  if (!["text", "dropdown", "listbox", "button"].includes(field.kind)) return false;
+  if (hasNonWinAnsi(fieldDisplayText(field))) return true;
+  if (field.kind === "listbox") return (field.options || []).some((o) => hasNonWinAnsi(o.label));
+  return false;
+}
+async function updateCjkFormAppearances(doc, kit) {
+  const ctx = doc.context;
+  const { PDFName, PDFString } = PDFLib;
+  const helvFont = await kit.ensureHelv();
+  let form = null;
+  try { form = doc.getForm(); } catch (e) { return { handled: 0, unhandled: 0 }; }
+  let handled = 0, unhandled = 0;
+  for (const field of S.formFields.values()) {
+    if (!formFieldNeedsCjkAp(field) || field._xfaOnly) continue;
+    let libField = null;
+    try { libField = form.getField(field.name); } catch (e) { unhandled++; continue; }
+    const text = fieldDisplayText(field);
+    const script = dominantCjkScript(text) ||
+      dominantCjkScript((field.options || []).map((o) => o.label).join("")) || "ja";
+    const fontEntries = await kit.ensureForText(text + (field.options || []).map((o) => o.label).join(""));
+    let widgets = [];
+    try { widgets = libField.acroField.getWidgets(); } catch (e) {}
+    if (!widgets.length) { unhandled++; continue; }
+    for (const widget of widgets) {
+      try {
+        const rect = widget.getRectangle();
+        const w = Math.max(4, rect.width), h = Math.max(4, rect.height);
+        let size = field.fontSize || 0;
+        if (!size) size = Math.max(7, Math.min(14, h * 0.58));
+        let content = "q\n1 1 1 rg 0 0 " + w.toFixed(1) + " " + h.toFixed(1) + " re f\n" +
+          "0.45 0.45 0.45 RG 0.7 w 0.35 0.35 " + (w - 0.7).toFixed(1) + " " + (h - 0.7).toFixed(1) + " re S\n" +
+          "1 1 " + (w - 2).toFixed(1) + " " + (h - 2).toFixed(1) + " re W n\n";
+        if (field.kind === "listbox") {
+          const rowH = size * 1.45;
+          let yTop = h - 2;
+          for (const o of field.options || []) {
+            if (yTop - rowH < 0) break;
+            const selected = Array.isArray(field.value) && field.value.includes(o.value);
+            if (selected) content += "0.8 0.87 1 rg 1 " + (yTop - rowH).toFixed(1) + " " + (w - 2).toFixed(1) + " " + rowH.toFixed(1) + " re f\n";
+            content += textLineOps(o.label, 4, yTop - rowH + (rowH - size) / 2, size, [0, 0, 0], helvFont);
+            yTop -= rowH;
+          }
+        } else if (field.multiline && field.kind === "text") {
+          let lines = wrapTextMixed(text, size, w - 8, helvFont);
+          // Shrink until every line fits the box instead of clipping.
+          while (size > 7 && lines.length * size * 1.3 > h - 6) {
+            size = Math.max(7, size - 1);
+            lines = wrapTextMixed(text, size, w - 8, helvFont);
+          }
+          let y = h - 4 - size * 0.88;
+          for (const line of lines) {
+            if (y < 2) break;
+            if (line) content += textLineOps(line, 4, y, size, [0, 0, 0], helvFont);
+            y -= size * 1.3;
+          }
+        } else if (text) {
+          // Single line: shrink to fit rather than clip Japanese text.
+          let fit = size;
+          const textW = measureTextMixed(text, fit, helvFont);
+          if (textW > w - 8 && textW > 0) fit = Math.max(6, fit * (w - 8) / textW);
+          const x = field.kind === "button"
+            ? Math.max(2, (w - measureTextMixed(text, fit, helvFont)) / 2) : 4;
+          content += textLineOps(text, x, (h - fit) / 2 + fit * 0.12, fit, [0, 0, 0], helvFont);
+          size = fit;
+        }
+        content += "Q\n";
+        const ap = ctx.flateStream(content, {
+          Type: "XObject", Subtype: "Form", BBox: [0, 0, w, h],
+          Resources: ctx.obj({ Font: ctx.obj(fontEntries) }),
+        });
+        widget.dict.set(PDFName.of("AP"), ctx.obj({ N: ctx.register(ap) }));
+        handled++;
+      } catch (e) { unhandled++; }
+    }
+    try {
+      libField.acroField.dict.set(PDFName.of("DA"),
+        PDFString.of("/" + cjkResourceName(script) + " " + (field.fontSize || 0) + " Tf 0 g"));
+    } catch (e) {}
+  }
+  return { handled, unhandled };
+}
+
 async function buildBytes(opts) {
   opts = opts || {};
   if (!S.libDoc) throw new Error("This document is view-only and cannot be saved.");
@@ -2248,15 +2923,49 @@ async function buildBytes(opts) {
   try { doc.setModificationDate(new Date()); } catch (e) {}
   syncFormFieldsToDoc(doc, pageIndices);
   const warnings = applyFormValues(doc);
-  await injectAnnotations(doc, S.annots, pageIndices);
+  const acroInfo = ensureAcroForm(doc);
+  const kitTexts = [];
+  S.annots.forEach((list) => (list || []).forEach((a) => { if (a.contents) kitTexts.push(a.contents); }));
+  S.formFields.forEach((f) => {
+    kitTexts.push(fieldDisplayText(f));
+    (f.options || []).forEach((o) => kitTexts.push(o.label));
+  });
+  const kit = createFontKit(doc, acroInfo, kitTexts);
+  await injectAnnotations(doc, S.annots, pageIndices, kit);
   writeBookmarks(doc, pageIndices);
+  // CJK form values need hand-built appearance streams (see above); let
+  // pdf-lib regenerate the rest first, then override the CJK widgets.
+  let updateAppearances = true;
+  const cjkFields = Array.from(S.formFields.values()).filter((f) => formFieldNeedsCjkAp(f) && !f._xfaOnly);
+  if (cjkFields.length) {
+    let regenFailed = false;
+    try {
+      // Regenerate only non-CJK fields: pdf-lib would render CJK values
+      // as "????" appearance streams (even if later overridden).
+      const cjkNames = new Set(cjkFields.map((f) => f.name));
+      const helv = await kit.ensureHelv();
+      for (const libField of doc.getForm().getFields()) {
+        if (cjkNames.has(libField.getName())) continue;
+        try { libField.defaultUpdateAppearances(helv); } catch (e) { regenFailed = true; console.warn("appearance regen failed", libField.getName(), e); }
+      }
+    } catch (e) { regenFailed = true; }
+    const res = await updateCjkFormAppearances(doc, kit);
+    updateAppearances = false;
+    if (acroInfo && acroInfo.acro) {
+      try {
+        acroInfo.acro.set(PDFLib.PDFName.of("NeedAppearances"),
+          (regenFailed || res.unhandled > 0) ? PDFLib.PDFBool.True : PDFLib.PDFBool.False);
+      } catch (e) {}
+    }
+  }
+  if (!opts.pages) { try { syncXfaDatasets(doc); } catch (e) { console.warn("syncXfaDatasets", e); } }
   deleteInvalidObjects(doc);
-  let bytes = await doc.save({ useObjectStreams: opts.compress !== false, updateFieldAppearances: true });
+  let bytes = await doc.save({ useObjectStreams: opts.compress !== false, updateFieldAppearances: updateAppearances });
   if (opts.encrypt) {
-    const encDoc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
+    const encDoc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false, preserveXFA: true });
     deleteInvalidObjects(encDoc);
     encDoc.encrypt(opts.encrypt);
-    bytes = await encDoc.save({ useObjectStreams: true });
+    bytes = await encDoc.save({ useObjectStreams: true, updateFieldAppearances: false });
   }
   return { bytes, warnings };
 }
@@ -2274,12 +2983,9 @@ async function saveDocument(opts) {
     const { bytes, warnings } = await buildBytes(opts);
     download(bytes, name);
     warnFormFailures(warnings);
-    if (!opts.pages && !opts.encrypt) {
-      S.dirty = false;
-      setStatus("Saved " + name + " (" + fmtSize(bytes.length) + ")");
-    } else {
-      setStatus("Exported " + name + " (" + fmtSize(bytes.length) + ")");
-    }
+    if (!opts.pages && !opts.encrypt) S.dirty = false;
+    toast((opts.pages || opts.encrypt ? "Exported " : "Saved ") + name + " (" + fmtSize(bytes.length) + ")");
+    setStatus(saveLocallyLabel());
     scheduleAutosave();
   } catch (e) {
     console.error(e);
@@ -2328,18 +3034,297 @@ async function encryptDialog() {
     },
   });
 }
+/* ---------- v3.3: image recompression for Compress ----------
+   Embedded raster images are decoded, optionally downscaled, re-encoded
+   as JPEG and swapped in only when that actually shrinks them. Image
+   masks / SMasks, JPX/CCITT/JBIG2 streams and vector content are left
+   untouched. Runs on a copy of the built bytes so the working document
+   is never degraded. */
+function pdfDictGet(ctx, dict, key) {
+  try { return ctx.lookup(dict.get(PDFLib.PDFName.of(key))); } catch (e) { return null; }
+}
+function pdfNameStr(obj) {
+  if (!obj) return "";
+  return obj.decodeText ? obj.decodeText() : String(obj).replace(/^\//, "");
+}
+function pdfNumVal(obj) {
+  if (!obj) return null;
+  return obj.asNumber ? obj.asNumber() : (isNaN(Number(obj)) ? null : Number(obj));
+}
+function unPredictRows(data, width, height, components, bpc, parms) {
+  const predictor = parms ? (pdfNumVal(parms.get(PDFLib.PDFName.of("Predictor"))) || 1) : 1;
+  if (predictor === 1) return data;
+  const colors = parms ? (pdfNumVal(parms.get(PDFLib.PDFName.of("Colors"))) || components) : components;
+  const columns = parms ? (pdfNumVal(parms.get(PDFLib.PDFName.of("Columns"))) || width) : width;
+  const rowBytes = Math.ceil(colors * columns * bpc / 8);
+  const bpp = Math.max(1, Math.ceil(colors * bpc / 8));
+  const out = new Uint8Array(rowBytes * height);
+  if (predictor === 2) { // TIFF horizontal differencing
+    for (let y = 0; y < height; y++) {
+      const src = data.subarray(y * rowBytes, (y + 1) * rowBytes);
+      const dst = out.subarray(y * rowBytes, (y + 1) * rowBytes);
+      dst.set(src.subarray(0, rowBytes));
+      for (let i = bpp; i < rowBytes; i++) dst[i] = (dst[i] + dst[i - bpp]) & 0xFF;
+    }
+    return out;
+  }
+  // PNG predictors (>=10): one filter-type byte per row
+  let pos = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = data[pos++] || 0;
+    const row = data.subarray(pos, pos + rowBytes); pos += rowBytes;
+    const dst = out.subarray(y * rowBytes, (y + 1) * rowBytes);
+    const prev = y ? out.subarray((y - 1) * rowBytes, y * rowBytes) : null;
+    for (let i = 0; i < rowBytes; i++) {
+      const left = i >= bpp ? dst[i - bpp] : 0;
+      const up = prev ? prev[i] : 0;
+      const upLeft = prev && i >= bpp ? prev[i - bpp] : 0;
+      let v = row[i] || 0;
+      if (filter === 1) v += left;
+      else if (filter === 2) v += up;
+      else if (filter === 3) v += (left + up) >> 1;
+      else if (filter === 4) {
+        const p = left + up - upLeft;
+        const pa = Math.abs(p - left), pb = Math.abs(p - up), pc = Math.abs(p - upLeft);
+        v += (pa <= pb && pa <= pc) ? left : (pb <= pc ? up : upLeft);
+      }
+      dst[i] = v & 0xFF;
+    }
+  }
+  return out;
+}
+function imageColorSpaceInfo(ctx, dict) {
+  const cs = pdfDictGet(ctx, dict, "ColorSpace");
+  if (!cs) return null;
+  if (!cs.asArray) {
+    const name = pdfNameStr(cs);
+    if (name === "DeviceRGB" || name === "CalRGB") return { kind: "rgb", components: 3 };
+    if (name === "DeviceGray" || name === "CalGray") return { kind: "gray", components: 1 };
+    if (name === "DeviceCMYK") return { kind: "cmyk", components: 4 };
+    return null;
+  }
+  const arr = cs.asArray();
+  const family = pdfNameStr(ctx.lookup(arr[0]));
+  if (family === "ICCBased") {
+    const profile = ctx.lookup(arr[1]);
+    const n = profile && profile.dict ? pdfNumVal(pdfDictGet(ctx, profile.dict, "N")) : null;
+    if (n === 3) return { kind: "rgb", components: 3 };
+    if (n === 1) return { kind: "gray", components: 1 };
+    if (n === 4) return { kind: "cmyk", components: 4 };
+    return null;
+  }
+  if (family === "Indexed" || family === "I") {
+    const base = pdfNameStr(ctx.lookup(arr[1]));
+    const lookup = ctx.lookup(arr[3]);
+    let palette = null;
+    if (lookup && lookup.getContents) {
+      try { palette = PDFLib.decodePDFRawStream(lookup).decode(); } catch (e) { palette = lookup.getContents(); }
+    } else if (lookup && lookup.asBytes) palette = lookup.asBytes();
+    else if (lookup && lookup.value) palette = new TextEncoder().encode(lookup.value);
+    if (!palette) return null;
+    const baseComp = base === "DeviceRGB" || base === "CalRGB" ? 3 : (base === "DeviceCMYK" ? 4 : 1);
+    return { kind: "indexed", components: 1, palette, baseComp };
+  }
+  if (family === "CalRGB") return { kind: "rgb", components: 3 };
+  if (family === "CalGray") return { kind: "gray", components: 1 };
+  return null; // Separation / DeviceN / Lab: leave as-is
+}
+function rawPixelsToCanvas(data, width, height, info, bpc, invert) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width; canvas.height = height;
+  const ctx2d = canvas.getContext("2d");
+  const img = ctx2d.createImageData(width, height);
+  const step = bpc === 16 ? 2 : 1;
+  const comp = info.components;
+  const need = width * height * comp * step;
+  if (data.length < need) return null;
+  for (let i = 0, px = 0; px < width * height; px++, i += comp * step) {
+    const o = px * 4;
+    let r = 0, g = 0, b = 0;
+    if (info.kind === "rgb") { r = data[i]; g = data[i + step]; b = data[i + 2 * step]; }
+    else if (info.kind === "gray") { r = g = b = data[i]; }
+    else if (info.kind === "cmyk") {
+      const c = data[i] / 255, m = data[i + step] / 255, y = data[i + 2 * step] / 255, k = data[i + 3 * step] / 255;
+      r = 255 * (1 - c) * (1 - k); g = 255 * (1 - m) * (1 - k); b = 255 * (1 - y) * (1 - k);
+    } else if (info.kind === "indexed") {
+      const idx = data[i] * info.baseComp;
+      if (info.baseComp === 3) { r = info.palette[idx] || 0; g = info.palette[idx + 1] || 0; b = info.palette[idx + 2] || 0; }
+      else if (info.baseComp === 4) {
+        const c = (info.palette[idx] || 0) / 255, m = (info.palette[idx + 1] || 0) / 255,
+          y = (info.palette[idx + 2] || 0) / 255, k = (info.palette[idx + 3] || 0) / 255;
+        r = 255 * (1 - c) * (1 - k); g = 255 * (1 - m) * (1 - k); b = 255 * (1 - y) * (1 - k);
+      } else { r = g = b = info.palette[idx] || 0; }
+    }
+    if (invert) { r = 255 - r; g = 255 - g; b = 255 - b; }
+    img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = 255;
+  }
+  ctx2d.putImageData(img, 0, 0);
+  return canvas;
+}
+async function jpegBytesToCanvas(bytes) {
+  const blob = new Blob([bytes], { type: "image/jpeg" });
+  if (window.createImageBitmap) {
+    try {
+      const bmp = await createImageBitmap(blob);
+      const canvas = document.createElement("canvas");
+      canvas.width = bmp.width; canvas.height = bmp.height;
+      canvas.getContext("2d").drawImage(bmp, 0, 0);
+      if (bmp.close) bmp.close();
+      return canvas;
+    } catch (e) { /* fall through */ }
+  }
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+      canvas.getContext("2d").drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      resolve(canvas);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
+  });
+}
+function downscaleCanvas(canvas, maxDim) {
+  if (!maxDim || Math.max(canvas.width, canvas.height) <= maxDim) return canvas;
+  let cur = canvas;
+  while (Math.max(cur.width, cur.height) > maxDim * 2) {
+    const half = document.createElement("canvas");
+    half.width = Math.max(1, Math.round(cur.width / 2));
+    half.height = Math.max(1, Math.round(cur.height / 2));
+    const c = half.getContext("2d");
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+    c.drawImage(cur, 0, 0, half.width, half.height);
+    cur = half;
+  }
+  const scale = maxDim / Math.max(cur.width, cur.height);
+  const out = document.createElement("canvas");
+  out.width = Math.max(1, Math.round(cur.width * scale));
+  out.height = Math.max(1, Math.round(cur.height * scale));
+  const c = out.getContext("2d");
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+  c.drawImage(cur, 0, 0, out.width, out.height);
+  return out;
+}
+async function recompressImages(bytes, opts) {
+  opts = opts || {};
+  const quality = opts.quality != null ? opts.quality : 0.72;
+  const maxDim = opts.maxDim || 0;
+  const doc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false, preserveXFA: true });
+  const ctx = doc.context;
+  const { PDFName } = PDFLib;
+  const stats = { considered: 0, recompressed: 0, skipped: 0, imageBytesBefore: 0, imageBytesAfter: 0 };
+  const objects = Array.from(ctx.enumerateIndirectObjects());
+  const smaskRefs = new Set();
+  for (const [, obj] of objects) {
+    if (obj && obj.dict) {
+      const sm = obj.dict.get(PDFName.of("SMask"));
+      if (sm) smaskRefs.add(sm.toString());
+    }
+  }
+  for (const [ref, obj] of objects) {
+    if (!obj || !obj.dict || !obj.getContents) continue;
+    const dict = obj.dict;
+    if (pdfNameStr(pdfDictGet(ctx, dict, "Subtype")) !== "Image") continue;
+    if (smaskRefs.has(ref.toString())) { stats.skipped++; continue; } // transparency mask
+    const isMask = pdfDictGet(ctx, dict, "ImageMask");
+    if (isMask && isMask.value) { stats.skipped++; continue; }
+    const width = pdfNumVal(pdfDictGet(ctx, dict, "Width"));
+    const height = pdfNumVal(pdfDictGet(ctx, dict, "Height"));
+    const bpc = pdfNumVal(pdfDictGet(ctx, dict, "BitsPerComponent")) || 8;
+    if (!width || !height || width * height > 80000000) { stats.skipped++; continue; }
+    const filterObj = pdfDictGet(ctx, dict, "Filter");
+    const filters = !filterObj ? [] :
+      (filterObj.asArray ? filterObj.asArray().map((f) => pdfNameStr(ctx.lookup(f))) : [pdfNameStr(filterObj)]);
+    const originalSize = obj.getContents().length;
+    stats.considered++;
+    stats.imageBytesBefore += originalSize;
+    let canvas = null;
+    try {
+      if (filters.length === 1 && filters[0] === "DCTDecode") {
+        canvas = await jpegBytesToCanvas(obj.getContents());
+      } else if (filters.every((f) => ["FlateDecode", "LZWDecode", "ASCII85Decode", "RunLengthDecode"].includes(f))) {
+        const info = imageColorSpaceInfo(ctx, dict);
+        if (!info || (bpc !== 8 && bpc !== 16)) { stats.skipped++; stats.imageBytesAfter += originalSize; continue; }
+        let data = filters.length ? PDFLib.decodePDFRawStream(obj).decode() : obj.getContents();
+        let parms = pdfDictGet(ctx, dict, "DecodeParms") || pdfDictGet(ctx, dict, "DP");
+        if (parms && parms.asArray) parms = ctx.lookup(parms.asArray()[0]);
+        data = unPredictRows(data, width, height, info.components, bpc, parms && parms.get ? parms : null);
+        const decodeArr = pdfDictGet(ctx, dict, "Decode");
+        let invert = false;
+        if (decodeArr && decodeArr.asArray && decodeArr.asArray().length >= 2) {
+          invert = pdfNumVal(ctx.lookup(decodeArr.asArray()[0])) === 1 &&
+                   pdfNumVal(ctx.lookup(decodeArr.asArray()[1])) === 0;
+        }
+        canvas = rawPixelsToCanvas(data, width, height, info, bpc, invert);
+      } else {
+        stats.skipped++; stats.imageBytesAfter += originalSize; continue; // JPX / CCITT / JBIG2 …
+      }
+    } catch (e) { canvas = null; }
+    if (!canvas) { stats.skipped++; stats.imageBytesAfter += originalSize; continue; }
+    const hasSmask = !!dict.get(PDFName.of("SMask"));
+    const scaled = hasSmask ? canvas : downscaleCanvas(canvas, maxDim); // keep mask dimensions aligned
+    const blob = await new Promise((r) => scaled.toBlob(r, "image/jpeg", quality));
+    if (!blob) { stats.skipped++; stats.imageBytesAfter += originalSize; continue; }
+    const jpeg = new Uint8Array(await blob.arrayBuffer());
+    if (jpeg.length >= originalSize * 0.95) {
+      stats.skipped++; stats.imageBytesAfter += originalSize; continue; // only swap when it wins
+    }
+    obj.updateContents(jpeg);
+    dict.set(PDFName.of("Width"), PDFLib.PDFNumber.of(scaled.width));
+    dict.set(PDFName.of("Height"), PDFLib.PDFNumber.of(scaled.height));
+    dict.set(PDFName.of("ColorSpace"), PDFName.of("DeviceRGB"));
+    dict.set(PDFName.of("BitsPerComponent"), PDFLib.PDFNumber.of(8));
+    dict.set(PDFName.of("Filter"), PDFName.of("DCTDecode"));
+    dict.set(PDFName.of("Length"), PDFLib.PDFNumber.of(jpeg.length));
+    for (const k of ["DecodeParms", "DP", "Decode", "F", "FFilter", "FDecodeParms", "DL"]) {
+      try { dict.delete(PDFName.of(k)); } catch (e) {}
+    }
+    stats.recompressed++;
+    stats.imageBytesAfter += jpeg.length;
+  }
+  const out = await doc.save({ useObjectStreams: true, updateFieldAppearances: false });
+  return { bytes: out, stats };
+}
+
 async function compressSave() {
   if (!S.pdfDoc) { toast("Open a PDF first."); return; }
+  const v = await showDialog("Compress & save",
+    "<p style='line-height:1.55'>Structural compression (object streams) plus image recompression: " +
+    "embedded photos are re-encoded as JPEG and swapped in only when that makes them smaller. " +
+    "Image masks, transparency masks and vector content are left untouched.</p>" +
+    "<div class='row'><div><label>Image quality</label><select id='cmp-quality'>" +
+    "<option value='0.85'>High (JPEG 85)</option>" +
+    "<option value='0.72' selected>Balanced (JPEG 72)</option>" +
+    "<option value='0.55'>Small (JPEG 55)</option></select></div>" +
+    "<div><label>Max image dimension</label><select id='cmp-maxdim'>" +
+    "<option value='0'>Original size</option>" +
+    "<option value='2400' selected>2400 px</option>" +
+    "<option value='1600'>1600 px</option>" +
+    "<option value='1200'>1200 px</option></select></div></div>",
+    [{ label: "Cancel", value: null },
+     { label: "Compress & save", primary: true, value: () => ({
+        quality: Number($("#cmp-quality").value),
+        maxDim: Number($("#cmp-maxdim").value),
+      }) }]);
+  if (!v) return;
   busy(true, "Compressing…");
   try {
     const plain = await buildBytes({ compress: false });
     const comp = await buildBytes({ compress: true });
+    const { bytes, stats } = await recompressImages(comp.bytes, v);
     const name = currentFileName().replace(/\.pdf$/i, "") + "-compressed.pdf";
-    download(comp.bytes, name);
+    download(bytes, name);
     warnFormFailures(comp.warnings);
-    toast("Compressed: " + fmtSize(plain.bytes.length) + " → " + fmtSize(comp.bytes.length) +
-      " (structural compression: object streams + stream recompression; images are not downsampled).");
+    setStatus(saveLocallyLabel());
+    toast("Compressed: " + fmtSize(plain.bytes.length) + " → " + fmtSize(bytes.length) +
+      " · " + stats.recompressed + " of " + stats.considered + " image(s) recompressed" +
+      (stats.recompressed ? " (" + fmtSize(stats.imageBytesBefore) + " → " + fmtSize(stats.imageBytesAfter) + " of image data)" : "") +
+      ".");
   } catch (e) {
+    console.error(e);
     toast("Compression failed: " + (e.message || e), true);
   } finally { busy(false); }
 }
@@ -2349,7 +3334,7 @@ async function refreshStructural(keepPage) {
   deleteInvalidObjects(S.libDoc);
   try { syncFormFieldsToDoc(S.libDoc, null); writeBookmarks(S.libDoc, null); } catch (e) { console.warn(e); }
   ensureAcroForm(S.libDoc);
-  S.baseBytes = await S.libDoc.save();
+  S.baseBytes = await S.libDoc.save({ updateFieldAppearances: false });
   await loadPdfJs(S.baseBytes, null, { keepAnnots: true });
   S.currentPage = Math.max(0, Math.min(keepPage != null ? keepPage : S.currentPage, S.numPages - 1));
   S.selectedId = null;
@@ -2469,7 +3454,7 @@ async function insertPdfFiles(files, position) {
       let password = null, otherLib = null, otherAnnots = null;
       for (let attempt = 0; attempt < 4 && !otherLib; attempt++) {
         try {
-          otherLib = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false, password: password || undefined, throwOnInvalidObject: false });
+          otherLib = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false, password: password || undefined, throwOnInvalidObject: false, preserveXFA: true });
         } catch (e) {
           if (/encrypt|password/i.test(e.message || "")) {
             const pw = await promptPassword(file.name, attempt > 0);
@@ -2689,10 +3674,22 @@ function drawAnnotsForPrint(ctx, vp, pageIdx) {
       ctx.stroke();
     } else if (a.type === "freetext") {
       const r = rectCss(a.rect);
-      ctx.font = Math.max(8, (a.fontSize || 14) * vp.scale) + "px 'Segoe UI', sans-serif";
+      const px = Math.max(8, (a.fontSize || 14) * vp.scale);
+      ctx.font = px + "px " + '"Segoe UI","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans CJK JP","Noto Sans JP",sans-serif';
       ctx.textBaseline = "top";
-      String(a.contents || "").split(/\r?\n/).forEach((line, k) => {
-        ctx.fillText(line, r.left + 3, r.top + 2 + k * (a.fontSize || 14) * vp.scale * 1.25);
+      const maxW = Math.max(px, r.width - 6);
+      const lines = [];
+      for (const para of String(a.contents || "").split(/\r?\n/)) {
+        let line = "";
+        for (const ch of para) {
+          if (line && ctx.measureText(line + ch).width > maxW && !NO_LINE_START.includes(ch)) {
+            lines.push(line); line = ch === " " ? "" : ch;
+          } else line += ch;
+        }
+        lines.push(line);
+      }
+      lines.forEach((line, k) => {
+        ctx.fillText(line, r.left + 3, r.top + 2 + k * px * 1.25);
       });
     } else if (a.type === "note") {
       const r = rectCss(a.rect);
@@ -2712,20 +3709,24 @@ function drawFormValuesForPrint(ctx, vp, pageIdx) {
       if (w.page !== pageIdx) continue;
       const r = pdfRectToCss(vp, w.rect);
       if (field.kind === "text" && field.value) {
-        ctx.font = Math.max(9, Math.min(28, r.height * 0.62)) + "px 'Segoe UI', sans-serif";
+        ctx.font = Math.max(9, Math.min(28, r.height * 0.62)) + "px " + '"Segoe UI","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans CJK JP","Noto Sans JP",sans-serif';
         ctx.textBaseline = "middle";
         ctx.fillText(String(field.value), r.left + 4, r.top + r.height / 2, r.width - 8);
       } else if (field.kind === "checkbox" && field.value) {
-        ctx.font = "bold " + Math.max(10, r.height * 0.9) + "px sans-serif";
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("✕", r.left + r.width / 2, r.top + r.height / 2);
-        ctx.textAlign = "left";
+        const m = Math.min(r.width, r.height) * 0.28;
+        ctx.strokeStyle = "#000"; ctx.lineWidth = Math.max(1.5, r.height * 0.09); ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(r.left + r.width / 2 - m, r.top + r.height / 2 - m);
+        ctx.lineTo(r.left + r.width / 2 + m, r.top + r.height / 2 + m);
+        ctx.moveTo(r.left + r.width / 2 + m, r.top + r.height / 2 - m);
+        ctx.lineTo(r.left + r.width / 2 - m, r.top + r.height / 2 + m);
+        ctx.stroke();
       } else if (field.kind === "radio" && field.value === w.optionValue) {
         ctx.beginPath();
         ctx.arc(r.left + r.width / 2, r.top + r.height / 2, Math.min(r.width, r.height) * 0.3, 0, Math.PI * 2);
         ctx.fill();
       } else if ((field.kind === "dropdown") && field.value) {
-        ctx.font = Math.max(9, Math.min(26, r.height * 0.6)) + "px 'Segoe UI', sans-serif";
+        ctx.font = Math.max(9, Math.min(26, r.height * 0.6)) + "px " + '"Segoe UI","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans CJK JP","Noto Sans JP",sans-serif';
         ctx.textBaseline = "middle";
         ctx.fillText(String(field.value), r.left + 4, r.top + r.height / 2, r.width - 8);
       }
@@ -2772,6 +3773,11 @@ async function infoDialog() {
     "<dt>Modified</dt><dd>" + escHtml(S.meta.modDate || "—") + "</dd>" +
     "<dt>Annotations</dt><dd>" + annotCount + "</dd>" +
     "<dt>Form fields</dt><dd>" + S.formFields.size + "</dd>" +
+    (S.xfa && S.xfa.present
+      ? "<dt>XFA</dt><dd>" + (S.xfa.dynamic ? "Dynamic XFA template" : "XFA") +
+        " (packets: " + escHtml(S.xfa.packets.join(", ") || "xdp") + ")" +
+        "<br>Values are synced to the XFA datasets on save; dynamic layout rendering is not supported.</dd>"
+      : "") +
     "</dl>" +
     "<h4 style='margin-top:6px'>Security</h4>" +
     "<dl class='info-grid'>" +
@@ -3491,6 +4497,7 @@ function syncFormFieldsToDoc(doc, pageIndices) {
     try { form.removeField(form.getField(name)); } catch (e) { /* already gone */ }
   }
   for (const field of S.formFields.values()) {
+    if (field._xfaOnly && !(field.widgets && field.widgets.length)) continue;
     try {
       if (field._origName && field._origName !== field.name) {
         try { form.getField(field._origName).acroField.setPartialName(field.name); } catch (e) {}
@@ -3570,7 +4577,7 @@ async function editAnnotDialog(a) {
     "<div class='row'><div><label>Type</label><select id='ae-type'>" +
     types.map((t) => "<option value='" + t + "'" + (t === a.type ? " selected" : "") + ">" + t + "</option>").join("") + "</select></div>" +
     "<div><label>Page</label><input type='text' id='ae-page' inputmode='numeric' value='" + (a.page + 1) + "'></div></div>" +
-    "<div><label>Contents / comment</label><textarea id='ae-contents' rows='4'>" + escHtml(a.contents || "") + "</textarea></div>" +
+    "<p style='color:#605e5c;line-height:1.5'>Text is edited directly on the page — double-click a text box or sticky note to type in place.</p>" +
     "<div class='row'><div><label>Author</label><input type='text' id='ae-author' value='" + escHtml(a.author || "") + "'></div>" +
     "<div><label>Color</label><input type='color' id='ae-color' value='" + escHtml(a.color || "#a4262c") + "' style='width:100%;height:34px'></div></div>" +
     "<div class='row'><div><label>Opacity (%)</label><input type='text' id='ae-opacity' inputmode='numeric' value='" + Math.round((a.opacity != null ? a.opacity : 1) * 100) + "'></div>" +
@@ -3585,7 +4592,7 @@ async function editAnnotDialog(a) {
     [{ label: "Cancel", value: null },
      { label: "Save", primary: true, value: () => ({
         type: $("#ae-type").value, page: parseInt($("#ae-page").value, 10) - 1,
-        contents: $("#ae-contents").value, author: $("#ae-author").value,
+        author: $("#ae-author").value,
         color: $("#ae-color").value, opacity: Number($("#ae-opacity").value) / 100,
         width: Number($("#ae-width").value), fontSize: Number($("#ae-font").value),
         x: Number($("#ae-x").value), y: Number($("#ae-y").value),
@@ -3612,7 +4619,7 @@ async function editAnnotDialog(a) {
   if ((v.type === "line" || v.type === "arrow") && !a.points) a.points = [[a.rect[0], a.rect[1]], [a.rect[2], a.rect[3]]];
   if (v.type === "ink" && !a.strokes) a.strokes = [[[a.rect[0], a.rect[1]], [a.rect[2], a.rect[3]]]];
   a.type = v.type;
-  a.contents = v.contents; a.author = v.author; a.color = v.color;
+  a.author = v.author; a.color = v.color;
   a.opacity = Math.max(0.05, Math.min(1, isNaN(v.opacity) ? 1 : v.opacity));
   a.width = Math.max(0.5, v.width || 2);
   a.fontSize = Math.max(6, v.fontSize || 14);
@@ -4116,12 +5123,12 @@ function init() {
 }
 document.addEventListener("DOMContentLoaded", init);
 // hooks for automated verification
-window.__comfyPdf = { S, openBytes, buildBytes, saveDocument, gotoPage, setTool, addAnnot, defaultAnnot, setFormValue, runSearch, insertPdfFiles, rotatePage, deletePage, duplicatePage, movePage, undo, redo, printDocument, addBookmark, extractText, extractImages, createFormField, deleteFormField, duplicateAnnot, editAnnotDialog, formFieldDialog, p2pCreateOffer, p2pJoinWithOffer, p2pAcceptAnswer, p2pDisconnect, p2pSend, p2pHandleWire, p2pDeriveKey, P2P, version: "3.2" };
+window.__comfyPdf = { S, openBytes, buildBytes, saveDocument, gotoPage, setTool, addAnnot, defaultAnnot, setFormValue, runSearch, insertPdfFiles, rotatePage, deletePage, duplicatePage, movePage, undo, redo, printDocument, addBookmark, extractText, extractImages, createFormField, deleteFormField, duplicateAnnot, editAnnotDialog, editAnnotContents, formFieldDialog, recompressImages, compressSave, detectXfa, syncXfaDatasets, wrapTextMixed, saveLocallyLabel, p2pCreateOffer, p2pJoinWithOffer, p2pAcceptAnswer, p2pDisconnect, p2pSend, p2pHandleWire, p2pDeriveKey, P2P, version: "3.3" };
 </script>
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "3.2";
+  var CURRENT_VERSION = "3.3";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
