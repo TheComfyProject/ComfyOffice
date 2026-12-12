@@ -607,7 +607,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 
             <div class="text-xs text-emerald-300">
                 <p class="font-semibold">ComfyOffice Grids</p>
-                <p>Version 3.2</p>
+                <p>Version 3.3</p>
             </div>
         </div>
 
@@ -903,6 +903,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             return /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t);
         }
         let sheets = normalizeWorkbook({ 'Sheet1': { cells: {}, merges: [] } });
+        // Dynamic-array spill state (transient, recomputed by
+        // recalculateAllFormulas; never persisted). spillState[sheet][key]
+        // is a non-anchor spilled cell { value, anchorKey, anchorR, anchorC,
+        // rows, cols }; spillAnchors[sheet][key] is the anchor record
+        // { matrix, rows, cols, blocked, anchorR, anchorC }.
+        let spillState = {};
+        let spillAnchors = {};
+        let spillSignature = '';
         let pageSetup = { orientation: 'portrait', margins: '20mm' };
         let currentSheetName = 'Sheet1';
         let undoStack = [];
@@ -1130,7 +1138,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
             function parsePostfix() {
                 let node = parsePrimary();
-                if (peek().t === 'op' && peek().v === '#') next(); // spill range A1# -> anchor value
+                if (peek().t === 'op' && peek().v === '#') {
+                    next(); // spill range operator, e.g. A1#
+                    if (node.kind === 'cell') node.spillRef = true;
+                }
                 // '%' as percent only when not followed by an operand start is ambiguous;
                 // treat trailing % before operator/comma/paren/end as percent.
                 while (peek().t === 'op' && peek().v === '%' &&
@@ -1216,9 +1227,27 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
         function resolveCellValue(sheetName, cellKey, visited) {
             const sheet = sheets[sheetName];
-            if (!sheet || !sheet.cells[cellKey]) return '';
-            const raw = sheet.cells[cellKey].raw;
-            if (raw === undefined || raw === null || raw === '') return '';
+            if (!sheet) return '';
+            const cell = sheet.cells[cellKey];
+            const raw = cell ? cell.raw : undefined;
+            if (cell && cell.spillCached) {
+                const sp = spillState[sheetName] && spillState[sheetName][cellKey];
+                if (sp) {
+                    if (visited && visited.has(sheetName + '!' + sp.anchorKey))
+                        throw formulaError('#CIRCULAR!');
+                    return sp.value;
+                }
+            }
+            if (raw === undefined || raw === null || raw === '') {
+                const sp = spillState[sheetName] && spillState[sheetName][cellKey];
+                if (sp) {
+                    if (visited && visited.has(sheetName + '!' + sp.anchorKey))
+                        throw formulaError('#CIRCULAR!');
+                    return sp.value;
+                }
+                return '';
+            }
+            if (cell && cell.quotePrefix && typeof raw === 'string') return raw;
             if (typeof raw === 'string' && raw.startsWith('=')) {
                 const id = sheetName + '!' + cellKey;
                 if (visited.has(id)) throw formulaError('#CIRCULAR!');
@@ -1351,8 +1380,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const guardId = 'defined-name:' + want;
             if (guard.has(guardId)) throw formulaError('#CIRCULAR!');
             guard.add(guardId);
-            try { return { value: evaluateFormula('=' + f, '', guard, sheetName) }; }
-            finally { guard.delete(guardId); }
+            try {
+                const res = evaluateFormulaMatrix('=' + f, '', guard, sheetName);
+                if (res.isArray) return { matrix: res.matrix };
+                return { value: res.matrix[0] ? res.matrix[0][0] : '' };
+            } finally { guard.delete(guardId); }
         }
         function rangeValues(rg, visited) {
             if (!Object.prototype.hasOwnProperty.call(sheets, rg.sheetName)) throw formulaError('#REF!');
@@ -1371,6 +1403,17 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     const v = resolveCellValue(rg.sheetName, key, visited);
                     if (isErrorValue(v)) throw formulaError(v);
                     out[(co.r - rg.minR) * width + (co.c - rg.minC)] = v;
+                }
+                // Spilled cells are not stored, so whole-column/row
+                // aggregates must pick them up from the spill state.
+                const spMap = spillState[rg.sheetName] || {};
+                for (const key of Object.keys(spMap)) {
+                    const co = cellKeyToCoords(key);
+                    if (co.r < rg.minR || co.r > rg.maxR || co.c < rg.minC || co.c > rg.maxC) continue;
+                    const stored = sh.cells[key];
+                    if (stored && stored.raw !== undefined && stored.raw !== null && stored.raw !== '') continue;
+                    if (isErrorValue(spMap[key].value)) throw formulaError(spMap[key].value);
+                    out[(co.r - rg.minR) * width + (co.c - rg.minC)] = spMap[key].value;
                 }
                 return out;
             }
@@ -1419,7 +1462,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
         function isArrayNode(node) {
             return node && (node.kind === 'range' || node.kind === 'range3d' || node.kind === 'array' ||
-                node.kind === 'struct' || (node.kind === 'call' && ARRAY_FUNCTIONS.has(node.name)) ||
+                node.kind === 'struct' || (node.kind === 'cell' && node.spillRef) ||
+                (node.kind === 'call' && ARRAY_FUNCTIONS.has(node.name)) ||
                 (node.kind === 'bin' && (isArrayNode(node.left) || isArrayNode(node.right))) ||
                 (node.kind === 'un' && isArrayNode(node.arg)));
         }
@@ -1435,6 +1479,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     }
                     const targetSheet = node.sheet !== undefined ? node.sheet : sheetName;
                     if (!Object.prototype.hasOwnProperty.call(sheets, targetSheet)) throw formulaError('#REF!');
+                    if (node.spillRef) return spillRefMatrix(targetSheet, node.v.toUpperCase(), visited);
                     const co = cellKeyToCoords(node.v);
                     if (co.r < 0 || co.c < 0 || co.r >= TOTAL_ROWS || co.c >= TOTAL_COLS) throw formulaError('#REF!');
                     const v = resolveCellValue(targetSheet, node.v, visited);
@@ -1464,6 +1509,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 case 'name': {
                     const rg = resolveDefinedName(node.v, sheetName, visited);
                     if (!rg) throw formulaError('#NAME?');
+                    if (rg.matrix) {
+                        if (rg.matrix.length === 1 && rg.matrix[0].length === 1) return rg.matrix[0][0];
+                        return rg.matrix;
+                    }
                     if ('value' in rg) {
                         if (isErrorValue(rg.value)) throw formulaError(rg.value);
                         return rg.value;
@@ -1547,12 +1596,18 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     out.push(...rangeValues({ sheetName: names[i], ...rg }, visited));
                 return [out];
             }
+            if (node.kind === 'cell' && node.spillRef) {
+                const targetSheet = node.sheet !== undefined ? node.sheet : sheetName;
+                if (!Object.prototype.hasOwnProperty.call(sheets, targetSheet)) throw formulaError('#REF!');
+                return spillRefMatrix(targetSheet, node.v.toUpperCase(), visited);
+            }
             if (node.kind === 'struct' || node.kind === 'name') {
                 const rg = node.kind === 'struct'
                     ? resolveStructuredRef(node.table, node.spec, sheetName,
                           activeFormulaContext && activeFormulaContext.currentKey)
                     : resolveDefinedName(node.v, sheetName, visited);
                 if (!rg) throw formulaError('#NAME?');
+                if (rg.matrix) return rg.matrix;
                 if ('value' in rg) return [[rg.value]];
                 return rangeMatrix(rg, visited);
             }
@@ -1568,7 +1623,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
         const ARRAY_FUNCTIONS = new Set(['SEQUENCE','RANDARRAY','UNIQUE','SORT','SORTBY','FILTER',
             'TRANSPOSE','TAKE','DROP','HSTACK','VSTACK','TOCOL','TOROW','OFFSET','INDIRECT',
-            'TEXTSPLIT','MMULT','MINVERSE']);
+            'TEXTSPLIT','MMULT','MINVERSE','INDEX','XLOOKUP']);
         function flattenArgs(args, sheetName, visited) {
             const out = [];
             for (const arg of args) for (const row of argMatrix(arg, sheetName, visited)) out.push(...row);
@@ -2205,13 +2260,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
             if (name === 'XLOOKUP') {
                 need(3, 6);
-                const target = ev(0), keys = flat([args[1]]), vals = flat([args[2]]);
+                const target = ev(0);
+                const keyMat = mat(1), retMat = mat(2);
+                const horizontal = keyMat.length === 1 && keyMat[0].length > 1;
+                const keys = horizontal ? keyMat[0] : keyMat.map(r => r[0]);
                 const idx = keys.findIndex(v => criteriaTest(target)(v));
                 if (idx < 0) {
                     if (args.length > 3) return ev(3);
                     throw formulaError('#N/A');
                 }
-                return vals[idx];
+                if (horizontal) {
+                    if (retMat.length > 1) return retMat.map(r => [r[idx]]);
+                    return retMat[0] ? retMat[0][idx] : '';
+                }
+                if (retMat[idx] && retMat[idx].length > 1) return [retMat[idx]];
+                return retMat[idx] ? retMat[idx][0] : '';
             }
             if (name === 'LOOKUP') {
                 need(2, 3);
@@ -2308,7 +2371,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 if (!hit) throw formulaError('#REF!');
                 return hit.value;
             }
-            // Dynamic arrays (nested use; a lone cell shows the top-left value)
+            // Dynamic arrays (spill into neighbouring empty cells, v3.3)
             if (name === 'SEQUENCE') {
                 need(1, 4);
                 const rows = Math.trunc(num(0)), cols = args.length > 1 ? Math.trunc(num(1)) : 1;
@@ -2915,11 +2978,287 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
         function getCellValue(cellKey, visited = new Set(), sheetName = currentSheetName) {
             const sheet = sheets[sheetName];
-            if (!sheet || !sheet.cells[cellKey]) return '';
+            if (!sheet) return '';
             const cell = sheet.cells[cellKey];
+            const raw = cell ? cell.raw : undefined;
+            if (cell && cell.spillCached) {
+                const sp = spillState[sheetName] && spillState[sheetName][cellKey];
+                if (sp) return sp.value;
+            }
+            if (raw === undefined || raw === null || raw === '') {
+                const sp = spillState[sheetName] && spillState[sheetName][cellKey];
+                if (sp) return sp.value;
+                if (!cell) return '';
+            }
             if (cell.val !== undefined && visited.size === 0) return cell.val;
             try { return resolveCellValue(sheetName, cellKey, visited); }
             catch (e) { return e.code || '#ERROR!'; }
+        }
+
+
+        // --- DYNAMIC ARRAY SPILL (v3.3) ---
+        // A formula whose result is an array (SEQUENCE / UNIQUE / SORT /
+        // FILTER / TRANSPOSE / TEXTSPLIT / array literal / plain range /
+        // A1# spill reference / array arithmetic / IF wrapping one of
+        // those, ...) spills into the neighbouring empty cells. If any
+        // target cell already has content, is merged, is inside a table,
+        // or another spill claims it, the anchor shows #SPILL! and
+        // nothing spills, matching Excel.
+        function normalizeSpillMatrix(res) {
+            if (!Array.isArray(res)) return [[res]];
+            if (!res.length) return [['']];
+            const rows = res.map(r => Array.isArray(r) ? [...r] : [r]);
+            const width = Math.max(1, ...rows.map(r => r.length));
+            for (const row of rows) {
+                while (row.length < width) row.push('');
+                for (let i = 0; i < row.length; i++) {
+                    const v = row[i];
+                    if (typeof v === 'number') {
+                        if (isNaN(v)) row[i] = '#VALUE!';
+                        else if (!isFinite(v)) row[i] = '#NUM!';
+                        else row[i] = Math.round(v * 1e9) / 1e9;
+                    } else if (v === undefined || v === null) row[i] = '';
+                }
+            }
+            return rows;
+        }
+        // Evaluate a node as a matrix; isArray marks array-valued results
+        // (even 1x1, so A1# still resolves for =SEQUENCE(1)).
+        function evalNodeMatrix(node, sheetName, visited) {
+            switch (node.kind) {
+                case 'array':
+                    return { matrix: normalizeSpillMatrix(node.rows), isArray: true };
+                case 'range': case 'struct': case 'name': {
+                    const m = normalizeSpillMatrix(argMatrix(node, sheetName, visited));
+                    return { matrix: m, isArray: m.length * m[0].length > 1 };
+                }
+                case 'cell':
+                    if (node.spillRef) {
+                        const targetSheet = node.sheet !== undefined ? node.sheet : sheetName;
+                        if (!Object.prototype.hasOwnProperty.call(sheets, targetSheet))
+                            throw formulaError('#REF!');
+                        return { matrix: spillRefMatrix(targetSheet, node.v.toUpperCase(), visited),
+                                 isArray: true };
+                    }
+                    break;
+                case 'bin': case 'un':
+                    if (isArrayNode(node))
+                        return { matrix: normalizeSpillMatrix(evalNode(node, sheetName, visited)),
+                                 isArray: true };
+                    break;
+                case 'call': {
+                    const name = node.name, args = node.args;
+                    const branch = i => args[i]
+                        ? evalNodeMatrix(args[i], sheetName, visited)
+                        : { matrix: [[false]], isArray: false };
+                    if (name === 'IF' && args.length >= 2)
+                        return branch(toBool(evalNode(args[0], sheetName, visited)) ? 1 : 2);
+                    if (name === 'IFERROR' && args.length === 2) {
+                        try { return evalNodeMatrix(args[0], sheetName, visited); }
+                        catch (e) { return evalNodeMatrix(args[1], sheetName, visited); }
+                    }
+                    if (name === 'IFNA' && args.length === 2) {
+                        try {
+                            const r = evalNodeMatrix(args[0], sheetName, visited);
+                            if (r.matrix.length === 1 && r.matrix[0][0] === '#N/A')
+                                return evalNodeMatrix(args[1], sheetName, visited);
+                            return r;
+                        } catch (e) {
+                            if (e.code === '#N/A') return evalNodeMatrix(args[1], sheetName, visited);
+                            throw e;
+                        }
+                    }
+                    if (name === 'CHOOSE' && args.length >= 2) {
+                        const idx = Math.trunc(toNumber(evalNode(args[0], sheetName, visited)));
+                        if (idx < 1 || idx > args.length - 1) throw formulaError('#VALUE!');
+                        return evalNodeMatrix(args[idx], sheetName, visited);
+                    }
+                    if (name === 'IFS') {
+                        for (let i = 0; i + 1 < args.length; i += 2)
+                            if (toBool(evalNode(args[i], sheetName, visited)))
+                                return evalNodeMatrix(args[i + 1], sheetName, visited);
+                        throw formulaError('#N/A');
+                    }
+                    if (name === 'SWITCH' && args.length >= 3) {
+                        const target = evalNode(args[0], sheetName, visited);
+                        for (let i = 1; i + 1 < args.length; i += 2)
+                            if (String(evalNode(args[i], sheetName, visited)).toLowerCase() ===
+                                String(target).toLowerCase())
+                                return evalNodeMatrix(args[i + 1], sheetName, visited);
+                        if (args.length % 2 === 0)
+                            return evalNodeMatrix(args[args.length - 1], sheetName, visited);
+                        throw formulaError('#N/A');
+                    }
+                    if (ARRAY_FUNCTIONS.has(name)) {
+                        const res = evalCall(node, sheetName, visited);
+                        // INDEX/XLOOKUP only spill when they actually
+                        // return an array; the rest are array functions
+                        // even for a 1x1 result.
+                        const isArray = (name === 'INDEX' || name === 'XLOOKUP')
+                            ? Array.isArray(res) : true;
+                        return { matrix: normalizeSpillMatrix(res), isArray };
+                    }
+                    break;
+                }
+            }
+            const res = evalNode(node, sheetName, visited);
+            return { matrix: normalizeSpillMatrix(res), isArray: Array.isArray(res) };
+        }
+        function evaluateFormulaMatrix(expr, currentKey = '', visited = new Set(),
+                                       sheetName = currentSheetName) {
+            if (typeof expr !== 'string' || !expr.startsWith('='))
+                return { matrix: [[expr]], isArray: false };
+            const id = sheetName + '!' + currentKey;
+            const already = visited.has(id);
+            if (currentKey && !already) visited.add(id);
+            const prevCtx = activeFormulaContext;
+            activeFormulaContext = { sheetName, currentKey };
+            try {
+                const ast = parseFormula(expr.substring(1).trim());
+                return evalNodeMatrix(ast, sheetName, visited);
+            } catch (err) {
+                return { matrix: [[err.code || '#ERROR!']], isArray: false,
+                         error: err.code || '#ERROR!' };
+            } finally {
+                activeFormulaContext = prevCtx;
+                if (currentKey && !already) visited.delete(id);
+            }
+        }
+        // Matrix behind A1# : the anchor's spill range.
+        function spillRefMatrix(sheetName, anchorKey, visited) {
+            const id = sheetName + '!' + anchorKey;
+            if (visited && visited.has(id)) throw formulaError('#CIRCULAR!');
+            const rec = spillAnchors[sheetName] && spillAnchors[sheetName][anchorKey];
+            if (rec) {
+                if (rec.blocked) throw formulaError('#SPILL!');
+                return rec.matrix.map(r => [...r]);
+            }
+            const sheet = sheets[sheetName];
+            const cell = sheet && sheet.cells[anchorKey];
+            if (cell && typeof cell.raw === 'string' && cell.raw.startsWith('=')) {
+                const res = evaluateFormulaMatrix(cell.raw, anchorKey,
+                    visited || new Set(), sheetName);
+                if (res.error) throw formulaError(res.error);
+                if (res.isArray) return res.matrix;
+                return [[res.matrix[0][0]]];
+            }
+            return [[resolveCellValue(sheetName, anchorKey, visited || new Set())]];
+        }
+        // Cheap pre-filter so recalculation does not matrix-evaluate every
+        // scalar formula: dynamic functions, ranges, array literals,
+        // spill refs, structured refs, branch wrappers and defined names.
+        const SPILL_HINT_RE = /(SEQUENCE|RANDARRAY|UNIQUE|SORTBY|SORT|FILTER|TRANSPOSE|TAKE|DROP|HSTACK|VSTACK|TOCOL|TOROW|OFFSET|INDIRECT|TEXTSPLIT|MMULT|MINVERSE|INDEX|XLOOKUP|IFERROR|IFNA|IFS|IF|CHOOSE|SWITCH)\s*\(|[{[#:]|^[A-Za-z_][A-Za-z0-9_.]*$/i;
+        function maySpillFormula(raw) {
+            if (typeof raw !== 'string' || !raw.startsWith('=')) return false;
+            const body = raw.slice(1).replace(/"(?:[^"]|"")*"/g, '""');
+            if (SPILL_HINT_RE.test(body.trim())) return true;
+            const dns = (typeof workbookMeta !== 'undefined' && workbookMeta.definedNames) || [];
+            return dns.some(dn => dn.name &&
+                new RegExp('(^|[^A-Za-z0-9_.])' +
+                    String(dn.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
+                    '([^A-Za-z0-9_.]|$)', 'i').test(body));
+        }
+        // Rebuild spillState/spillAnchors from the current sheets.
+        // Returns true when the spill layout changed since the last pass
+        // (so recalculation runs another pass for dependents).
+        function computeSpills() {
+            const candidates = [];
+            for (const sheetName of Object.keys(sheets)) {
+                const sheet = sheets[sheetName];
+                const merges = sheet.merges || [];
+                const tableRanges = (sheet.tables || [])
+                    .map(t => parseRangeRef(t.ref)).filter(Boolean);
+                for (const key of Object.keys(sheet.cells)) {
+                    const cell = sheet.cells[key];
+                    if (!cell || cell.quotePrefix || !maySpillFormula(cell.raw)) continue;
+                    const res = evaluateFormulaMatrix(cell.raw, key, new Set(), sheetName);
+                    if (!res.isArray || res.error) continue;
+                    const matrix = res.matrix;
+                    const rows = matrix.length, cols = matrix[0].length;
+                    const { r: anchorR, c: anchorC } = cellKeyToCoords(key);
+                    const maxR = anchorR + rows - 1, maxC = anchorC + cols - 1;
+                    let blocked = maxR >= TOTAL_ROWS || maxC >= TOTAL_COLS ||
+                                  rows * cols > MAX_RANGE_CELLS;
+                    if (!blocked && rows * cols > 1) {
+                        const hits = rg => rg && anchorR <= rg.maxR && maxR >= rg.minR &&
+                                           anchorC <= rg.maxC && maxC >= rg.minC;
+                        if (merges.some(hits) || tableRanges.some(hits)) blocked = true;
+                    }
+                    if (!blocked) {
+                        outer:
+                        for (let r = anchorR; r <= maxR; r++) {
+                            for (let c = anchorC; c <= maxC; c++) {
+                                if (r === anchorR && c === anchorC) continue;
+                                const target = sheet.cells[coordsToCellKey(r, c)];
+                                if (target && !target.spillCached &&
+                                    target.raw !== undefined &&
+                                    target.raw !== null && target.raw !== '') {
+                                    blocked = true; break outer;
+                                }
+                            }
+                        }
+                    }
+                    candidates.push({ sheetName, key, matrix, rows, cols,
+                                      anchorR, anchorC, maxR, maxC, blocked });
+                }
+            }
+            // Two spills claiming the same empty cell both show #SPILL!.
+            const claims = new Map();
+            for (const cand of candidates) {
+                if (cand.blocked) continue;
+                for (let r = cand.anchorR; r <= cand.maxR; r++) {
+                    for (let c = cand.anchorC; c <= cand.maxC; c++) {
+                        if (r === cand.anchorR && c === cand.anchorC) continue;
+                        const ck = cand.sheetName + '!' + coordsToCellKey(r, c);
+                        if (!claims.has(ck)) claims.set(ck, []);
+                        claims.get(ck).push(cand);
+                    }
+                }
+            }
+            for (const list of claims.values())
+                if (list.length > 1) for (const cand of list) cand.blocked = true;
+            const nextState = {}, nextAnchors = {};
+            let hash = 5381;
+            const mix = str => {
+                for (let i = 0; i < str.length; i++)
+                    hash = ((hash * 33) ^ str.charCodeAt(i)) >>> 0;
+            };
+            for (const cand of candidates) {
+                if (!nextAnchors[cand.sheetName]) nextAnchors[cand.sheetName] = {};
+                nextAnchors[cand.sheetName][cand.key] = {
+                    matrix: cand.matrix, rows: cand.rows, cols: cand.cols,
+                    blocked: cand.blocked, anchorR: cand.anchorR, anchorC: cand.anchorC };
+                mix(cand.sheetName + '!' + cand.key + ':' + cand.rows + 'x' + cand.cols +
+                    (cand.blocked ? '!' : '') + ';');
+                if (cand.blocked) continue;
+                if (!nextState[cand.sheetName]) nextState[cand.sheetName] = {};
+                for (let r = 0; r < cand.rows; r++) {
+                    for (let c = 0; c < cand.cols; c++) {
+                        const v = cand.matrix[r][c];
+                        mix(typeof v + ':' + String(v) + ',');
+                        if (r === 0 && c === 0) continue;
+                        nextState[cand.sheetName][coordsToCellKey(cand.anchorR + r, cand.anchorC + c)] = {
+                            value: v, anchorKey: cand.key,
+                            anchorR: cand.anchorR, anchorC: cand.anchorC,
+                            rows: cand.rows, cols: cand.cols };
+                    }
+                }
+            }
+            const signature = candidates.length + ':' + hash.toString(36);
+            const changed = signature !== spillSignature;
+            spillState = nextState;
+            spillAnchors = nextAnchors;
+            spillSignature = signature;
+            return changed;
+        }
+        function resetSpillState() {
+            spillState = {}; spillAnchors = {}; spillSignature = '';
+        }
+        function spillAnchorAt(sheetName, key) {
+            return (spillAnchors[sheetName] && spillAnchors[sheetName][key]) || null;
+        }
+        function spillCellAt(sheetName, key) {
+            return (spillState[sheetName] && spillState[sheetName][key]) || null;
         }
 
         function evaluateFormula(expr, currentKey = '', visited = new Set(), sheetName = currentSheetName) {
@@ -2949,6 +3288,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
         function recalculateAllFormulas() {
             for (let pass = 0; pass < 10; pass++) {
+                const spillChanged = computeSpills();
                 let changed = false;
                 for (const sheetName of Object.keys(sheets)) {
                     const sheet = sheets[sheetName];
@@ -2956,9 +3296,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         const cell = sheet.cells[key];
                         const raw = cell.raw;
                         let val;
-                        if (typeof raw === 'string' && raw.startsWith('=')) {
+                        const anchor = spillAnchorAt(sheetName, key);
+                        if (anchor && !cell.quotePrefix && typeof raw === 'string' && raw.startsWith('=')) {
+                            val = anchor.blocked ? '#SPILL!' : anchor.matrix[0][0];
+                        } else if (!cell.quotePrefix && typeof raw === 'string' && raw.startsWith('=')) {
                             val = evaluateFormula(raw, key, new Set(), sheetName);
-                            if (isErrorValue(val) && val !== '#CIRCULAR!' && cell.cachedFor === raw && cell.cachedVal !== undefined)
+                            if (isErrorValue(val) && val !== '#CIRCULAR!' && val !== '#SPILL!' && cell.cachedFor === raw && cell.cachedVal !== undefined)
                                 val = cell.cachedVal;
                         } else if (typeof raw === 'boolean') {
                             val = raw;
@@ -2972,7 +3315,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         if (cell.val !== val) { cell.val = val; changed = true; }
                     }
                 }
-                if (!changed) break;
+                if (!changed && !spillChanged) break;
             }
             scheduleAutosave();
         }
@@ -4942,9 +5285,17 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 for (const c of visibleCols) {
                     const { x, y, w: colW, h: rowH } = rectOf(r, c);
                     const key = coordsToCellKey(r, c);
+                    const spill = spillCellAt(currentSheetName, key);
+                    let anchorStyle = null;
+                    if (spill && sheet.cells[spill.anchorKey]) {
+                        anchorStyle = { ...sheet.cells[spill.anchorKey] };
+                        for (const k of ['raw','val','cachedVal','cachedFor','comment',
+                                         'hyperlink','richText','arrayFormula'])
+                            delete anchorStyle[k];
+                    }
                     const baseCell = { ...(sheet.defaultStyle || {}),
                         ...((sheet.rowStyles || {})[r] || {}), ...((sheet.colStyles || {})[c] || {}),
-                        ...(sheet.cells[key] || {}) };
+                        ...(anchorStyle || {}), ...(sheet.cells[key] || {}) };
                     const merge = (sheet.merges || []).find(m => r >= m.minR && r <= m.maxR && c >= m.minC && c <= m.maxC);
                     if (merge && (merge.minR !== r || merge.minC !== c)) continue; // top-left draws the whole merged area
                     let drawW = colW, drawH = rowH;
@@ -5168,6 +5519,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             ctx.strokeRect(act.x, act.y, act.w, act.h);
             ctx.fillStyle = '#107c41';
             ctx.fillRect(act.x + act.w - 4, act.y + act.h - 4, 6, 6);
+            // Spill range border (Excel-style) when the anchor or one of
+            // its spilled cells is the active cell.
+            {
+                const actKey = coordsToCellKey(activeCell.r, activeCell.c);
+                const spCell = spillCellAt(currentSheetName, actKey);
+                const rec = spillAnchorAt(currentSheetName, actKey) ||
+                    (spCell ? spillAnchorAt(currentSheetName, spCell.anchorKey) : null);
+                if (rec && !rec.blocked && rec.rows * rec.cols > 1) {
+                    const a = rectOf(rec.anchorR, rec.anchorC);
+                    const b = rectOf(rec.anchorR + rec.rows - 1, rec.anchorC + rec.cols - 1);
+                    ctx.strokeStyle = '#2f5597'; ctx.lineWidth = 1.5;
+                    ctx.strokeRect(a.x + 0.5, a.y + 0.5, b.x + b.w - a.x - 1, b.y + b.h - a.y - 1);
+                }
+            }
             // headers
             ctx.fillStyle = isDarkMode ? '#2b2b2b' : '#f3f2f1';
             ctx.fillRect(0, 0, width, hH);
@@ -5515,6 +5880,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             sheet.cells[key].raw = val;
             delete sheet.cells[key].cachedVal; delete sheet.cells[key].cachedFor;
             delete sheet.cells[key].richText;
+            delete sheet.cells[key].spillCached;
 
             isEditing = false;
             editor.style.display = 'none';
@@ -5611,7 +5977,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function syncFormulaBar() {
             const key = coordsToCellKey(activeCell.r, activeCell.c);
             document.getElementById('name-box').value = key;
-            document.getElementById('formula-input').value = getRawCellValue(key);
+            const input = document.getElementById('formula-input');
+            const raw = getRawCellValue(key);
+            const sp = raw === '' ? spillCellAt(currentSheetName, key) : null;
+            if (sp) {
+                // Spilled cell: show the anchor formula greyed, like Excel.
+                input.value = getRawCellValue(sp.anchorKey);
+                input.style.color = '#808080';
+                input.dataset.spillAnchor = sp.anchorKey;
+            } else {
+                input.value = raw;
+                input.style.color = '';
+                delete input.dataset.spillAnchor;
+            }
             updateCommentOverlay();
         }
         // Show the active cell's comment/note as a small floating box.
@@ -5655,7 +6033,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
 
         function commitFormulaInput() {
-            const val = document.getElementById('formula-input').value;
+            const input = document.getElementById('formula-input');
+            const val = input.value;
+            // Unchanged greyed anchor formula on a spilled cell: no-op,
+            // otherwise blur would write the formula into the spill cell.
+            if (input.dataset.spillAnchor &&
+                val === getRawCellValue(input.dataset.spillAnchor)) return;
             if (val === getRawCellValue(coordsToCellKey(activeCell.r, activeCell.c))) return;
             if (guardProtected()) { syncFormulaBar(); return; }
             if (!checkValidationBeforeCommit(activeCell.r, activeCell.c, val)) { syncFormulaBar(); return; }
@@ -5667,6 +6050,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             sheet.cells[key].raw = val;
             delete sheet.cells[key].cachedVal; delete sheet.cells[key].cachedFor;
             delete sheet.cells[key].richText;
+            delete sheet.cells[key].spillCached;
 
             acClose();
             recalculateAllFormulas();
@@ -5694,7 +6078,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
             };
             if ((maxR - minR + 1) * (maxC - minC + 1) > 200000) {
-                for (const key of Object.keys(sheetNow.cells)) {
+                for (const key of [...Object.keys(sheetNow.cells),
+                                   ...Object.keys(spillState[currentSheetName] || {})]) {
                     const co = cellKeyToCoords(key);
                     if (co.r >= minR && co.r <= maxR && co.c >= minC && co.c <= maxC)
                         tally(getCellValue(key, new Set()));
@@ -5951,7 +6336,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             let { minR, maxR, minC, maxC } = b;
             if ((maxR - minR + 1) * (maxC - minC + 1) <= 200000) return b;
             let loR = Infinity, hiR = -Infinity, loC = Infinity, hiC = -Infinity;
-            for (const key of Object.keys(sheet.cells)) {
+            for (const key of [...Object.keys(sheet.cells),
+                               ...Object.keys(spillState[currentSheetName] || {})]) {
                 const co = cellKeyToCoords(key);
                 if (co.r < minR || co.r > maxR || co.c < minC || co.c > maxC) continue;
                 loR = Math.min(loR, co.r); hiR = Math.max(hiR, co.r);
@@ -5983,7 +6369,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             for (let r = minR; r <= maxR; r++) {
                 const row = [];
                 for (let c = minC; c <= maxC; c++) {
-                    row.push(JSON.parse(JSON.stringify(sheet.cells[coordsToCellKey(r,c)] || {})));
+                    const key = coordsToCellKey(r, c);
+                    const copy = JSON.parse(JSON.stringify(sheet.cells[key] || {}));
+                    const sp = (copy.raw === undefined || copy.raw === null || copy.raw === '' ||
+                                copy.spillCached)
+                        ? spillCellAt(currentSheetName, key) : null;
+                    delete copy.spillCached;
+                    if (sp) {
+                        // Paste of a spilled cell alone keeps its value;
+                        // text that looks like a formula stays text.
+                        copy.raw = sp.value;
+                        if (typeof sp.value === 'string' && sp.value.startsWith('='))
+                            copy.quotePrefix = true;
+                        delete copy.val;
+                    }
+                    row.push(copy);
                 }
                 cells.push(row);
             }
@@ -6048,14 +6448,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function restoreSnapshot(json) {
             const data = JSON.parse(json);
             if (data && data.__comfyUndo) {
-                sheets = normalizeWorkbook(data.sheets);
+                sheets = normalizeWorkbook(data.sheets); resetSpillState();
                 if (data.workbookMeta) {
                     const keepVba = data.workbookMeta.__keepVba ? workbookMeta.vbaProject : null;
                     workbookMeta = data.workbookMeta;
                     delete workbookMeta.__keepVba;
                     if (keepVba) workbookMeta.vbaProject = keepVba;
                 }
-            } else sheets = normalizeWorkbook(data);
+            } else { sheets = normalizeWorkbook(data); resetSpillState(); }
             selectedChart = null; closeDvDropdown();
         }
         function saveUndoState() {
@@ -6198,6 +6598,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 if (co.r >= TOTAL_ROWS || co.c >= TOTAL_COLS) continue;
                 maxR = Math.max(maxR, co.r); maxC = Math.max(maxC, co.c);
             }
+            const sheetName = Object.keys(sheets).find(n => sheets[n] === sheet);
+            const anchors = (sheetName && spillAnchors[sheetName]) || {};
+            for (const rec of Object.values(anchors)) {
+                if (rec.blocked) continue;
+                maxR = Math.max(maxR, rec.anchorR + rec.rows - 1);
+                maxC = Math.max(maxC, rec.anchorC + rec.cols - 1);
+            }
             return { maxR, maxC };
         }
         function uniqueExportSheetName(name, used) {
@@ -6218,6 +6625,117 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         const BUILTIN_NUMFMTS = {0:'General',1:'0',2:'0.00',3:'#,##0',4:'#,##0.00',9:'0%',10:'0.00%',11:'0.00E+00',12:'# ?/?',13:'# ??/??',14:'mm-dd-yy',15:'d-mmm-yy',16:'d-mmm',17:'mmm-yy',18:'h:mm AM/PM',19:'h:mm:ss AM/PM',20:'h:mm',21:'h:mm:ss',22:'m/d/yy h:mm',37:'#,##0 ;(#,##0)',38:'#,##0 ;[Red](#,##0)',39:'#,##0.00;(#,##0.00)',40:'#,##0.00;[Red](#,##0.00)',44:'_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)',45:'mm:ss',46:'[h]:mm:ss',47:'mmss.0',48:'##0.0E+0',49:'@'};
         const INDEXED_COLORS = ['000000','FFFFFF','FF0000','00FF00','0000FF','FFFF00','FF00FF','00FFFF','000000','FFFFFF','FF0000','00FF00','0000FF','FFFF00','FF00FF','00FFFF','800000','008000','000080','808000','800080','008080','C0C0C0','808080','9999FF','993366','FFFFCC','CCFFFF','660066','FF8080','0066CC','CCCCFF','000080','FF00FF','FFFF00','00FFFF','800080','800000','008080','0000FF','00CCFF','CCFFFF','CCFFCC','FFFF99','99CCFF','FF99CC','CC99FF','FFCC99','3366FF','33CCCC','99CC00','FFCC00','FF9900','FF6600','666699','969696','003366','339966','003300','333300','993300','993366','333399','333333'];
         let importThemeColors = ['FFFFFF','000000','EEECE1','1F497D','4F81BD','C0504D','9BBB59','8064A2','4BACC6','F79646'];
+
+        // --- XLSX FILTER VIEWS + DYNAMIC ARRAY HELPERS (v3.3) ---
+        // Filter views have no standard OOXML representation, so they are
+        // stored twice for round-tripping: a custom XML part
+        // (customXml/item1.xml) and hidden sheet-local defined names
+        // (ComfyFilterViews_<sheet>_<chunk>) holding base64url JSON in
+        // string-constant formulas, in case another app strips custom
+        // XML. Excel/LibreOffice ignore both and keep the active filter
+        // from the standard <autoFilter> element.
+        const FILTER_VIEWS_DN_PREFIX = 'ComfyFilterViews_';
+        function base64UrlEncodeText(text) {
+            const bytes = new TextEncoder().encode(text);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i += 0x8000)
+                bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+        function base64UrlDecodeText(text) {
+            const b64 = String(text).replace(/-/g, '+').replace(/_/g, '/');
+            const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
+            const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+            return new TextDecoder().decode(bytes);
+        }
+        function sanitizeAutoFilter(af) {
+            if (!af || typeof af.ref !== 'string' || !af.ref) return null;
+            const out = { ref: af.ref, filterColumns: [] };
+            for (const fc of af.filterColumns || []) {
+                if (!fc || !Number.isFinite(+fc.colId)) continue;
+                const col = { colId: +fc.colId };
+                if (fc.hiddenButton) col.hiddenButton = true;
+                if (Array.isArray(fc.filters)) {
+                    col.filters = fc.filters.map(v => String(v ?? ''));
+                    if (fc.blank) col.blank = true;
+                }
+                if (Array.isArray(fc.customFilters) && fc.customFilters.length) {
+                    col.customFilters = fc.customFilters.map(f => ({
+                        operator: String(f.operator || 'equal'), val: String(f.val ?? '') }));
+                    if (fc.customFiltersAnd) col.customFiltersAnd = true;
+                }
+                if (fc.dynamicFilter && fc.dynamicFilter.type)
+                    col.dynamicFilter = { type: String(fc.dynamicFilter.type),
+                        val: fc.dynamicFilter.val ?? null, maxVal: fc.dynamicFilter.maxVal ?? null };
+                if (fc.top10)
+                    col.top10 = { top: fc.top10.top !== false, percent: !!fc.top10.percent,
+                                  val: +fc.top10.val || 10 };
+                out.filterColumns.push(col);
+            }
+            if (af.sortState && af.sortState.ref)
+                out.sortState = { ref: String(af.sortState.ref),
+                    conditions: (af.sortState.conditions || []).map(c => ({
+                        ref: String(c.ref), descending: !!c.descending })) };
+            return out;
+        }
+        function sanitizeFilterViews(list) {
+            if (!Array.isArray(list)) return [];
+            const out = [];
+            for (const view of list) {
+                if (!view || typeof view.name !== 'string' || !view.name) continue;
+                const autoFilter = sanitizeAutoFilter(view.autoFilter);
+                if (autoFilter) out.push({ name: view.name, autoFilter });
+            }
+            return out;
+        }
+        function filterViewsPayloadForSheet(sheet, sheetName, sheetIndex) {
+            const filterViews = sanitizeFilterViews(sheet && sheet.filterViews);
+            const active = sheet && typeof sheet.activeFilterView === 'string'
+                ? sheet.activeFilterView : null;
+            if (!filterViews.length && !active) return null;
+            return { v: 1, sheet: sheetName, sheetIndex,
+                     activeFilterView: active, filterViews };
+        }
+        function applyFilterViewsPayloads(payloads, sheetsObj) {
+            if (!Array.isArray(payloads)) return;
+            const names = Object.keys(sheetsObj);
+            for (const payload of payloads) {
+                if (!payload || typeof payload !== 'object') continue;
+                let sheet = payload.sheet && sheetsObj[payload.sheet];
+                if (!sheet && Number.isFinite(payload.sheetIndex))
+                    sheet = sheetsObj[names[payload.sheetIndex]];
+                if (!sheet) continue;
+                const views = sanitizeFilterViews(payload.filterViews);
+                if (views.length) sheet.filterViews = views;
+                if (typeof payload.activeFilterView === 'string' && payload.activeFilterView)
+                    sheet.activeFilterView = payload.activeFilterView;
+            }
+        }
+        // Future-function prefixes in XLSX formulas: dynamic array
+        // functions are stored as _xlfn._xlws.NAME, other post-2007
+        // functions as _xlfn.NAME. Strip on import, add on export.
+        const XLWS_FUNCTIONS = ['SEQUENCE','RANDARRAY','UNIQUE','SORTBY','SORT','FILTER'];
+        const XLFN_FUNCTIONS = ['XLOOKUP','XMATCH','TEXTSPLIT','TEXTBEFORE','TEXTAFTER',
+            'ARRAYTOTEXT','VALUETOTEXT','TAKE','DROP','HSTACK','VSTACK','TOCOL','TOROW'];
+        function mapFormulaOutsideStrings(formula, fn) {
+            return String(formula).split(/("(?:[^"]|"")*")/)
+                .map(part => part.startsWith('"') ? part : fn(part)).join('');
+        }
+        function stripXlfnPrefixes(formula) {
+            return mapFormulaOutsideStrings(formula,
+                part => part.replace(/_xlfn\.(?:_xlws\.)?/gi, ''));
+        }
+        function addXlfnPrefixes(formula) {
+            return mapFormulaOutsideStrings(formula, part => {
+                let out = part.replace(
+                    new RegExp('(?<![A-Za-z0-9_.])(' + XLWS_FUNCTIONS.join('|') + ')(?=\\s*\\()', 'gi'),
+                    '_xlfn._xlws.$1');
+                out = out.replace(
+                    new RegExp('(?<![A-Za-z0-9_.])(' + XLFN_FUNCTIONS.join('|') + ')(?=\\s*\\()', 'gi'),
+                    '_xlfn.$1');
+                return out;
+            });
+        }
         function xmlEsc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
         function xmlAttr(s) { return xmlEsc(s).replace(/"/g,'&quot;'); }
         function parseXmlText(text) {
@@ -6639,10 +7157,46 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const wbPr = xKid(wbDoc.documentElement,'workbookPr');
             const date1904 = wbPr ? boolAttr(wbPr.getAttribute('date1904'), false) : false;
             const definedNames = xKids(xKid(wbDoc.documentElement,'definedNames'),'definedName').map(dn => ({
-                name: dn.getAttribute('name'), formula: dn.textContent,
+                name: dn.getAttribute('name'), formula: stripXlfnPrefixes(dn.textContent || ''),
                 localSheetId: dn.getAttribute('localSheetId') !== null ? +dn.getAttribute('localSheetId') : null,
                 hidden: boolAttr(dn.getAttribute('hidden'), false)
             }));
+            // Filter views stored as hidden defined names (fallback when
+            // the custom XML part was stripped by another app).
+            const filterViewPayloadsFromNames = [];
+            {
+                const chunksBySheet = new Map();
+                for (let i = definedNames.length - 1; i >= 0; i--) {
+                    const dn = definedNames[i];
+                    const m = String(dn.name || '').match(
+                        new RegExp('^' + FILTER_VIEWS_DN_PREFIX + '(\\d+)_(\\d+)$'));
+                    if (!m) continue;
+                    definedNames.splice(i, 1);
+                    const sheetIdx = +m[1], chunkIdx = +m[2];
+                    const chunk = String(dn.formula || '').trim()
+                        .replace(/^"/, '').replace(/"$/, '');
+                    if (!chunksBySheet.has(sheetIdx)) chunksBySheet.set(sheetIdx, []);
+                    chunksBySheet.get(sheetIdx)[chunkIdx] = chunk;
+                }
+                for (const chunks of chunksBySheet.values()) {
+                    try {
+                        filterViewPayloadsFromNames.push(
+                            JSON.parse(base64UrlDecodeText(chunks.join(''))));
+                    } catch (e) { /* unreadable filter view payload: ignore */ }
+                }
+            }
+            // Filter views stored in the custom XML part (primary).
+            let filterViewPayloadsFromCustomXml = null;
+            try {
+                for (const part of zip.file(/^customXml\/item\d+\.xml$/)) {
+                    const text = await part.async('string');
+                    const m = text.match(/<comfyOfficeFilterViews[^>]*>([A-Za-z0-9_-]+)<\/comfyOfficeFilterViews>/);
+                    if (!m) continue;
+                    const data = JSON.parse(base64UrlDecodeText(m[1]));
+                    if (data && Array.isArray(data.sheets))
+                        filterViewPayloadsFromCustomXml = data.sheets;
+                }
+            } catch (e) { /* custom XML optional */ }
             const calcPr = xKid(wbDoc.documentElement,'calcPr');
             const wbView = xKids(xKid(wbDoc.documentElement,'bookViews'),'workbookView')[0];
             const activeTab = wbView ? +(wbView.getAttribute('activeTab') || 0) : 0;
@@ -6841,7 +7395,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         const out = { ...style };
                         let hasValue = false;
                         if (fEl) {
-                            let formula = fEl.textContent;
+                            let formula = stripXlfnPrefixes(fEl.textContent || '');
                             const fType = fEl.getAttribute('t');
                             if (fType === 'shared') {
                                 const sIdx = fEl.getAttribute('si');
@@ -6884,6 +7438,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             else out.raw = String(num);
                             hasValue = true;
                         }
+                        // vm = value metadata: cached result of a spilled
+                        // dynamic array, not user content. Keep it as a
+                        // fallback but do not let it block the spill.
+                        if (!fEl && cEl.getAttribute('vm') !== null) out.spillCached = true;
                         if (hyperlinkMap[ref]) out.hyperlink = hyperlinkMap[ref];
                         if (!hasValue && !Object.keys(style).length && !out.hyperlink) continue;
                         if (out.raw === undefined) out.raw = '';
@@ -6902,7 +7460,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         if (filters) { col.blank = boolAttr(filters.getAttribute('blank'), false);
                             col.filters = xKids(filters,'filter').map(f => f.getAttribute('val')); }
                         const custom = xKid(fc,'customFilters');
-                        if (custom) col.customFilters = xKids(custom,'customFilter').map(f => ({ operator: f.getAttribute('operator') || 'equal', val: f.getAttribute('val') }));
+                        if (custom) col.customFilters = xKids(custom,'customFilter')
+                                .map(f => ({ operator: f.getAttribute('operator') || 'equal', val: f.getAttribute('val') }));
+                            if (custom) col.customFiltersAnd = boolAttr(custom.getAttribute('and'), false);
                         const dyn = xKid(fc,'dynamicFilter');
                         if (dyn) col.dynamicFilter = { type: dyn.getAttribute('type'), val: dyn.getAttribute('val'), maxVal: dyn.getAttribute('maxVal') };
                         const top = xKid(fc,'top10');
@@ -7056,7 +7616,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                                     col.filters = xKids(filters,'filter').map(f => f.getAttribute('val')); }
                                 const custom = xKid(fc,'customFilters');
                                 if (custom) col.customFilters = xKids(custom,'customFilter')
-                                    .map(f => ({ operator: f.getAttribute('operator') || 'equal', val: f.getAttribute('val') }));
+                                .map(f => ({ operator: f.getAttribute('operator') || 'equal', val: f.getAttribute('val') }));
+                            if (custom) col.customFiltersAnd = boolAttr(custom.getAttribute('and'), false);
                                 const dyn = xKid(fc,'dynamicFilter');
                                 if (dyn) col.dynamicFilter = { type: dyn.getAttribute('type'),
                                     val: dyn.getAttribute('val'), maxVal: dyn.getAttribute('maxVal') };
@@ -7222,11 +7783,34 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             }
             if (!Object.keys(newSheets).length) throw new Error('empty workbook');
             saveUndoState();
-            sheets = normalizeWorkbook(newSheets);
+            sheets = normalizeWorkbook(newSheets); resetSpillState();
             selectedChart = null; closeDvDropdown();
             workbookMeta = { definedNames, date1904,
                 calcMode: calcPr ? calcPr.getAttribute('calcMode') : null,
                 pivotCaches, slicerCaches, externalLinks, vbaProject };
+            applyFilterViewsPayloads(
+                filterViewPayloadsFromCustomXml || filterViewPayloadsFromNames, sheets);
+            // Cached results inside a dynamic array formula's ref range
+            // are spill output, not blockers (see vm handling above).
+            for (const sn of Object.keys(sheets)) {
+                const sh = sheets[sn];
+                for (const key of Object.keys(sh.cells)) {
+                    const cell = sh.cells[key];
+                    if (!cell.arrayFormula || cell.quotePrefix ||
+                        typeof cell.raw !== 'string' || !cell.raw.startsWith('=')) continue;
+                    const res = evaluateFormulaMatrix(cell.raw, key, new Set(), sn);
+                    if (!res.isArray || res.error) continue;
+                    const co = cellKeyToCoords(key);
+                    for (let r = 0; r < res.matrix.length; r++)
+                        for (let c = 0; c < res.matrix[0].length; c++) {
+                            if (r === 0 && c === 0) continue;
+                            const target = sh.cells[coordsToCellKey(co.r + r, co.c + c)];
+                            if (target && !(typeof target.raw === 'string' &&
+                                            target.raw.startsWith('=')))
+                                target.spillCached = true;
+                        }
+                }
+            }
             // Resolve slicer table/pivot references and item values now that
             // every sheet (and its tables/pivots) is known.
             for (const sn of Object.keys(sheets)) {
@@ -7743,6 +8327,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
         async function exportXlsxOoxml(baseTitle, opts = {}) {
             recalculateAllFormulas();
+            const hasDynamicArray = Object.values(spillAnchors).some(byKey =>
+                Object.values(byKey).some(rec => !rec.blocked));
+            const spillValueXml = v => {
+                if (typeof v === 'number' && isFinite(v)) return { attrs: '', inner: `<v>${v}</v>` };
+                if (typeof v === 'boolean') return { attrs: ' t="b"', inner: `<v>${v ? 1 : 0}</v>` };
+                if (isErrorValue(v)) return { attrs: ' t="e"', inner: `<v>${xmlEsc(v)}</v>` };
+                if (v === '' || v === undefined || v === null) return { attrs: '', inner: '' };
+                return { attrs: ' t="str"', inner: `<v>${xmlEsc(v)}</v>` };
+            };
             const zip = new JSZip();
             const usedNames = new Set();
             const sheetNames = Object.keys(sheets).map(n => uniqueExportSheetName(n, usedNames));
@@ -7861,15 +8454,25 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     const co = cellKeyToCoords(k);
                     if (co.r >= TOTAL_ROWS || co.c >= TOTAL_COLS) continue;
                     const hasRaw = cell.raw !== undefined && cell.raw !== null && cell.raw !== '';
+                    const spillEntry = spillCellAt(origName, k);
                     const sIdx = styleIndex(cell);
-                    if (!hasRaw && sIdx === 0 && !cell.hyperlink && !cell.comment) continue;
+                    if (!hasRaw && !spillEntry && sIdx === 0 && !cell.hyperlink && !cell.comment) continue;
                     let attrs = ` r="${k}"`;
                     if (sIdx) attrs += ` s="${sIdx}"`;
                     let inner = '';
-                    if (hasRaw && typeof cell.raw === 'string' && cell.raw.startsWith('=')) {
+                    if (spillEntry && (!hasRaw || cell.spillCached)) {
+                        const sv = spillValueXml(spillEntry.value);
+                        attrs += sv.attrs; inner += sv.inner;
+                    } else
+                    if (hasRaw && !cell.quotePrefix && typeof cell.raw === 'string' && cell.raw.startsWith('=')) {
                         let val = getCellValue(k, new Set(), origName);
-                        if (isErrorValue(val) && cell.cachedFor === cell.raw && cell.cachedVal !== undefined) val = cell.cachedVal;
-                        const fAttrs = cell.arrayFormula ? ` t="array" ref="${xmlAttr(cell.arrayFormula)}"` : '';
+                        if (isErrorValue(val) && val !== '#SPILL!' && cell.cachedFor === cell.raw && cell.cachedVal !== undefined) val = cell.cachedVal;
+                        const anchorRec = spillAnchorAt(origName, k);
+                        const isDynamic = anchorRec && !anchorRec.blocked;
+                        if (isDynamic) attrs += ' cm="1"';
+                        const fAttrs = isDynamic
+                            ? ` t="array" ref="${k}:${coordsToCellKey(anchorRec.anchorR + anchorRec.rows - 1, anchorRec.anchorC + anchorRec.cols - 1)}"`
+                            : cell.arrayFormula ? ` t="array" ref="${xmlAttr(cell.arrayFormula)}"` : '';
                         let formulaOut = cell.raw.slice(1);
                         for (const [old, neu] of Object.entries(exportNameMap)) {
                             if (old === neu) continue;
@@ -7877,7 +8480,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             formulaOut = formulaOut.split("'" + old.replace(/'/g, "''") + "'!").join(newRef)
                                                    .split(old + '!').join(newRef);
                         }
-                        inner += `<f${fAttrs}>${xmlEsc(formulaOut)}</f>`;
+                        inner += `<f${fAttrs}>${xmlEsc(addXlfnPrefixes(formulaOut))}</f>`;
                         if (typeof val === 'number' && isFinite(val)) inner += `<v>${val}</v>`;
                         else if (typeof val === 'boolean') { attrs += ' t="b"'; inner += `<v>${val ? 1 : 0}</v>`; }
                         else if (isErrorValue(val)) { attrs += ' t="e"'; inner += `<v>${xmlEsc(val)}</v>`; }
@@ -7902,6 +8505,23 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         hyperlinks.push(`<hyperlink ref="${k}"${rid ? ` r:id="${rid}"` : ''}${hl.location ? ` location="${xmlAttr(hl.location)}"` : ''}${hl.display ? ` display="${xmlAttr(hl.display)}"` : ''}${hl.tooltip ? ` tooltip="${xmlAttr(hl.tooltip)}"` : ''}/>`);
                     }
                     if (cell.comment) comments.push({ ref: k, ...cell.comment });
+                }
+                // Cached values for spilled cells that have no stored
+                // cell, so other apps show the spill result as-is.
+                for (const [anchorKey, rec] of Object.entries(spillAnchors[origName] || {})) {
+                    if (rec.blocked) continue;
+                    const anchorSIdx = styleIndex(sheet.cells[anchorKey] || {});
+                    for (let r = 0; r < rec.rows; r++) {
+                        for (let c = 0; c < rec.cols; c++) {
+                            if (r === 0 && c === 0) continue;
+                            const key2 = coordsToCellKey(rec.anchorR + r, rec.anchorC + c);
+                            if (sheet.cells[key2]) continue;
+                            const sv = spillValueXml(rec.matrix[r][c]);
+                            if (!rowsMap.has(rec.anchorR + r)) rowsMap.set(rec.anchorR + r, []);
+                            rowsMap.get(rec.anchorR + r).push({ c: rec.anchorC + c,
+                                xml: `<c r="${key2}"${anchorSIdx ? ` s="${anchorSIdx}"` : ''}${sv.attrs}>${sv.inner}</c>` });
+                        }
+                    }
                 }
                 // dimension
                 const bounds = sheetBounds(sheet);
@@ -7971,7 +8591,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     for (const fc of sheet.autoFilter.filterColumns || []) {
                         x += `<filterColumn colId="${fc.colId}"${fc.hiddenButton ? ' hiddenButton="1"' : ''}>`;
                         if (fc.filters) x += `<filters${fc.blank ? ' blank="1"' : ''}>` + fc.filters.map(v => `<filter val="${xmlAttr(v)}"/>`).join('') + '</filters>';
-                        if (fc.customFilters) x += '<customFilters>' + fc.customFilters.map(f => `<customFilter operator="${xmlAttr(f.operator)}" val="${xmlAttr(f.val)}"/>`).join('') + '</customFilters>';
+                        if (fc.customFilters) x += `<customFilters${fc.customFiltersAnd ? ' and="1"' : ''}>` + fc.customFilters.map(f => `<customFilter operator="${xmlAttr(f.operator)}" val="${xmlAttr(f.val)}"/>`).join('') + '</customFilters>';
                         if (fc.dynamicFilter) x += `<dynamicFilter type="${xmlAttr(fc.dynamicFilter.type)}"${fc.dynamicFilter.val ? ` val="${xmlAttr(fc.dynamicFilter.val)}"` : ''}${fc.dynamicFilter.maxVal ? ` maxVal="${xmlAttr(fc.dynamicFilter.maxVal)}"` : ''}/>`;
                         if (fc.top10) x += `<top10 top="${fc.top10.top ? 1 : 0}" percent="${fc.top10.percent ? 1 : 0}" val="${fc.top10.val}"/>`;
                         x += '</filterColumn>';
@@ -8192,7 +8812,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                                 ax += `<filterColumn colId="${fc.colId}"${fc.hiddenButton ? ' hiddenButton="1"' : ''}>`;
                                 if (fc.filters) ax += `<filters${fc.blank ? ' blank="1"' : ''}>` +
                                     fc.filters.map(v => `<filter val="${xmlAttr(v)}"/>`).join('') + '</filters>';
-                                if (fc.customFilters) ax += '<customFilters>' + fc.customFilters.map(f =>
+                                if (fc.customFilters) ax += `<customFilters${fc.customFiltersAnd ? ' and="1"' : ''}>` + fc.customFilters.map(f =>
                                     `<customFilter operator="${xmlAttr(f.operator)}" val="${xmlAttr(f.val)}"/>`).join('') + '</customFilters>';
                                 if (fc.dynamicFilter) ax += `<dynamicFilter type="${xmlAttr(fc.dynamicFilter.type)}"` +
                                     `${fc.dynamicFilter.val ? ` val="${xmlAttr(fc.dynamicFilter.val)}"` : ''}` +
@@ -8306,18 +8926,32 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const externalLinks = workbookMeta.externalLinks || [];
             const pivotCaches = workbookMeta.pivotCaches || [];
             const slicerCaches = workbookMeta.slicerCaches || [];
+            const filterViewPayloads = origNames
+                .map((n, i) => filterViewsPayloadForSheet(sheets[n], sheetNames[i], i))
+                .filter(Boolean);
             let wbRelSeq = sheetNames.length + 3;
             const externalLinkRels = externalLinks.map(() => 'rId' + (++wbRelSeq));
             const pivotCacheRels = pivotCaches.map(() => 'rId' + (++wbRelSeq));
             const slicerCacheRels = slicerCaches.map(() => 'rId' + (++wbRelSeq));
             const vbaRelId = opts.macro && workbookMeta.vbaProject ? 'rId' + (++wbRelSeq) : null;
+            const customXmlRelId = filterViewPayloads.length ? 'rId' + (++wbRelSeq) : null;
+            const metadataRelId = hasDynamicArray ? 'rId' + (++wbRelSeq) : null;
             if (externalLinks.length)
                 wbXml += '<externalReferences>' + externalLinkRels.map(id =>
                     `<externalReference r:id="${id}"/>`).join('') + '</externalReferences>';
-            const dns = (workbookMeta.definedNames || []).filter(dn => dn.name && dn.formula);
+            const dns = (workbookMeta.definedNames || [])
+                .filter(dn => dn.name && dn.formula &&
+                              !String(dn.name).startsWith(FILTER_VIEWS_DN_PREFIX));
+            for (const payload of filterViewPayloads) {
+                const encoded = base64UrlEncodeText(JSON.stringify(payload));
+                for (let i = 0, chunkIdx = 0; i < encoded.length; i += 180, chunkIdx++)
+                    dns.push({ name: FILTER_VIEWS_DN_PREFIX + payload.sheetIndex + '_' + chunkIdx,
+                               formula: '"' + encoded.slice(i, i + 180) + '"',
+                               localSheetId: payload.sheetIndex, hidden: true });
+            }
             if (dns.length) {
                 wbXml += '<definedNames>' + dns.map(dn =>
-                    `<definedName name="${xmlAttr(dn.name)}"${dn.localSheetId !== null && dn.localSheetId !== undefined ? ` localSheetId="${dn.localSheetId}"` : ''}${dn.hidden ? ' hidden="1"' : ''}>${xmlEsc(rewriteRefSheet(dn.formula, exportNameMap))}</definedName>`).join('') + '</definedNames>';
+                    `<definedName name="${xmlAttr(dn.name)}"${dn.localSheetId !== null && dn.localSheetId !== undefined ? ` localSheetId="${dn.localSheetId}"` : ''}${dn.hidden ? ' hidden="1"' : ''}>${xmlEsc(addXlfnPrefixes(rewriteRefSheet(dn.formula, exportNameMap)))}</definedName>`).join('') + '</definedNames>';
             }
             wbXml += `<calcPr calcId="191029"${workbookMeta.calcMode ? ` calcMode="${xmlAttr(workbookMeta.calcMode)}"` : ''}/>`;
             if (pivotCaches.length)
@@ -8340,7 +8974,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     `<Relationship Id="${pivotCacheRels[i]}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheDefinition" Target="pivotCache/pivotCacheDefinition${i+1}.xml"/>`).join('') +
                 slicerCaches.map((c, i) =>
                     `<Relationship Id="${slicerCacheRels[i]}" Type="http://schemas.microsoft.com/office/2007/relationships/slicerCache" Target="slicerCaches/slicerCache${i+1}.xml"/>`).join('') +
-                (vbaRelId ? `<Relationship Id="${vbaRelId}" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/>` : '');
+                (vbaRelId ? `<Relationship Id="${vbaRelId}" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/>` : '') +
+                (customXmlRelId ? `<Relationship Id="${customXmlRelId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml" Target="../customXml/item1.xml"/>` : '') +
+                (metadataRelId ? `<Relationship Id="${metadataRelId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sheetMetadata" Target="metadata.xml"/>` : '');
             const themeXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office Theme"><a:themeElements>' +
                 '<a:clrScheme name="Office"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="44546A"/></a:dk2><a:lt2><a:srgbClr val="E7E6E6"/></a:lt2><a:accent1><a:srgbClr val="4472C4"/></a:accent1><a:accent2><a:srgbClr val="ED7D31"/></a:accent2><a:accent3><a:srgbClr val="A5A5A5"/></a:accent3><a:accent4><a:srgbClr val="FFC000"/></a:accent4><a:accent5><a:srgbClr val="5B9BD5"/></a:accent5><a:accent6><a:srgbClr val="70AD47"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme>' +
                 '<a:fontScheme name="Office"><a:majorFont><a:latin typeface="Calibri Light"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme>' +
@@ -8380,6 +9016,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         ? 'application/vnd.ms-office.chartcolorstyle+xml'
                         : /chartStyle/.test(rp.type) ? 'application/vnd.ms-office.chartstyle+xml'
                         : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}"/>`).join('') +
+                (filterViewPayloads.length
+                    ? '<Override PartName="/customXml/itemProps1.xml" ContentType="application/vnd.openxmlformats-officedocument.customXmlProperties+xml"/>' : '') +
+                (hasDynamicArray
+                    ? '<Override PartName="/xl/metadata.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml"/>' : '') +
                 '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
                 '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>' +
                 '</Types>';
@@ -8451,6 +9091,37 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
                     `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLinkPath" Target="${xmlAttr(link.target || 'Book.xlsx')}" TargetMode="External"/></Relationships>`);
             });
+            if (filterViewPayloads.length) {
+                const encoded = base64UrlEncodeText(
+                    JSON.stringify({ v: 1, sheets: filterViewPayloads }));
+                zip.file('customXml/item1.xml',
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+                    '<comfyOfficeFilterViews xmlns="urn:comfyoffice:grids:filter-views" version="1" encoding="base64url">' +
+                    encoded + '</comfyOfficeFilterViews>');
+                zip.file('customXml/itemProps1.xml',
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+                    '<ds:datastoreItem xmlns:ds="http://schemas.openxmlformats.org/officeDocument/2006/customXml" ds:itemID="{43F2A1B4-7C3D-4E5F-9A1B-2C3D4E5F6A7B}">' +
+                    '<ds:schemaRefs><ds:schemaRef ds:uri="urn:comfyoffice:grids:filter-views"/></ds:schemaRefs></ds:datastoreItem>');
+                zip.file('customXml/_rels/item1.xml.rels',
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps" Target="itemProps1.xml"/></Relationships>');
+            }
+            if (hasDynamicArray) {
+                zip.file('xl/metadata.xml',
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+                    '<metadata xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+                    'xmlns:xda="http://schemas.microsoft.com/office/spreadsheetml/2017/dynamicarray">' +
+                    '<metadataTypes count="1">' +
+                    '<metadataType name="XLDAPR" minSupportedVersion="120000" copy="1" pasteAll="1" pasteValues="1" merge="1" splitFirst="1" rowColShift="1" clearFormats="1" clearComments="1" assign="1" coerce="1" cellMeta="1"/>' +
+                    '</metadataTypes>' +
+                    '<futureMetadata name="XLDAPR" count="1"><bk><extLst>' +
+                    '<ext uri="{bdbb8cdc-fa1e-496e-a857-3c3f30c029c3}">' +
+                    '<xda:dynamicArrayProperties fDynamic="1" fCollapsed="0"/>' +
+                    '</ext></extLst></bk></futureMetadata>' +
+                    '<cellMetadata count="1"><bk><rc t="1" v="0"/></bk></cellMetadata>' +
+                    '</metadata>');
+            }
             if (opts.macro && workbookMeta.vbaProject)
                 zip.file('xl/vbaProject.bin', workbookMeta.vbaProject, { base64: true });
             const ext = opts.macro ? 'xlsm' : 'xlsx';
@@ -8477,7 +9148,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 if (!rg) continue;
                 const area = (rg.maxR - rg.minR + 1) * (rg.maxC - rg.minC + 1);
                 if (area > 200000) {
-                    for (const key of Object.keys(sh.cells)) {
+                    for (const key of [...Object.keys(sh.cells),
+                                       ...Object.keys(spillState[sheetName] || {})]) {
                         const co = cellKeyToCoords(key);
                         if (co.r < rg.minR || co.r > rg.maxR || co.c < rg.minC || co.c > rg.maxC) continue;
                         const v = getCellValue(key, new Set(), sheetName);
@@ -9266,7 +9938,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     }
                     if (!Object.keys(newSheets).length) throw new Error('empty');
                     saveUndoState();
-                    sheets = normalizeWorkbook(newSheets);
+                    sheets = normalizeWorkbook(newSheets); resetSpillState();
                     workbookMeta = { definedNames: [], date1904: false, activeSheet: null, calcMode: null };
                     selectedChart = null; closeDvDropdown();
                     currentSheetName = Object.keys(sheets).find(n => sheets[n].state === 'visible')
@@ -9292,7 +9964,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function loadTemplate(type) {
             if (hasWorkbookData() && !confirm('Load this template and replace the current workbook?')) return;
             saveUndoState();
-            sheets = normalizeWorkbook({ 'Sheet1': { cells: {}, merges: [] } });
+            sheets = normalizeWorkbook({ 'Sheet1': { cells: {}, merges: [] } }); resetSpillState();
             workbookMeta = { definedNames: [], date1904: false, activeSheet: null, calcMode: null };
             selectedChart = null; closeDvDropdown();
             currentSheetName = 'Sheet1';
@@ -9438,8 +10110,25 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     return shifted ? prefix + rangeRefStr(shifted) : part;
                 }).join(' ');
             };
-            if (sheet.autoFilter && sheet.autoFilter.ref)
+            if (sheet.autoFilter && sheet.autoFilter.ref) {
                 sheet.autoFilter.ref = shiftRef(sheet.autoFilter.ref);
+                const ss = sheet.autoFilter.sortState;
+                if (ss) {
+                    if (ss.ref) ss.ref = shiftRef(ss.ref);
+                    for (const cond of ss.conditions || [])
+                        if (cond.ref) cond.ref = shiftRef(cond.ref);
+                }
+            }
+            for (const view of sheet.filterViews || []) {
+                const af = view && view.autoFilter;
+                if (!af) continue;
+                if (af.ref) af.ref = shiftRef(af.ref);
+                if (af.sortState) {
+                    if (af.sortState.ref) af.sortState.ref = shiftRef(af.sortState.ref);
+                    for (const cond of af.sortState.conditions || [])
+                        if (cond.ref) cond.ref = shiftRef(cond.ref);
+                }
+            }
             for (const cf of sheet.conditionalFormatting || []) cf.sqref = shiftRef(cf.sqref);
             for (const dv of sheet.dataValidations || []) dv.sqref = shiftRef(dv.sqref);
             for (const t of sheet.tables || []) {
@@ -9524,12 +10213,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function findMatches(query) {
             const sheet = sheets[currentSheetName];
             const q = query.toLowerCase();
-            return Object.keys(sheet.cells)
+            return [...Object.keys(sheet.cells),
+                    ...Object.keys(spillState[currentSheetName] || {})]
+                .filter((k, i, arr) => arr.indexOf(k) === i)
                 .filter(k => {
                     const cell = sheet.cells[k];
-                    if (!cell || !cell.raw) return false;
-                    return String(cell.raw).toLowerCase().includes(q) ||
-                           String(getCellValue(k, new Set())).toLowerCase().includes(q);
+                    if (cell && cell.raw)
+                        return String(cell.raw).toLowerCase().includes(q) ||
+                               String(getCellValue(k, new Set())).toLowerCase().includes(q);
+                    return String(getCellValue(k, new Set())).toLowerCase().includes(q) &&
+                           getCellValue(k, new Set()) !== '';
                 })
                 .sort((a, b) => {
                     const ca = cellKeyToCoords(a), cb = cellKeyToCoords(b);
@@ -9594,6 +10287,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         let dirtyGeneration = 0;
         let savedGeneration = 0;
         let saveFailureNotified = false;
+        let lastSavedAt = null; // epoch ms of the last successful local save
         function hasWorkbookData() {
             return Object.values(sheets).some(sh =>
                 Object.values(sh.cells || {}).some(c => c && c.raw !== undefined && c.raw !== ''));
@@ -9602,10 +10296,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const el = document.getElementById('save-status');
             if (el) el.textContent = text;
         }
-        function savedStatusText() {
-            return saveBackend === 'localstorage'
-                ? 'Saved locally (localStorage fallback)'
-                : 'Saved locally in this browser (IndexedDB)';
+        // Unified save message across ComfyOffice apps: "Save locally (HH:MM:SS)".
+        function savedStatusText(at) {
+            if (at) lastSavedAt = at;
+            if (!lastSavedAt) return 'Save locally (--:--:--)';
+            const t = new Date(lastSavedAt);
+            const pad = n => String(n).padStart(2, '0');
+            return 'Save locally (' + pad(t.getHours()) + ':' + pad(t.getMinutes()) +
+                   ':' + pad(t.getSeconds()) + ')';
         }
         function openAutosaveDB() {
             if (dbPromise) return dbPromise;
@@ -9660,7 +10358,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
         function autosavePayload() {
             return {
-                sheets, currentSheetName,
+                sheets, currentSheetName, savedAt: Date.now(),
                 title: document.getElementById('doc-title').value,
                 zoom: currentZoom, dark: isDarkMode, pageSetup, workbookMeta
             };
@@ -9709,7 +10407,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     saveFailureNotified = false;
                     if (dirtyGeneration === gen) {
                         isDirty = false;
-                        setSaveStatus(savedStatusText());
+                        setSaveStatus(savedStatusText(payload.savedAt || Date.now()));
                     }
                 } catch (e) {
                     setSaveStatus('Local autosave failed');
@@ -9733,10 +10431,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
         function applyAutosaveData(data) {
             if (!isValidAutosaveData(data)) return false;
-            sheets = normalizeWorkbook(data.sheets);
+            sheets = normalizeWorkbook(data.sheets); resetSpillState();
             if (data.workbookMeta && typeof data.workbookMeta === 'object') workbookMeta = data.workbookMeta;
             currentSheetName = Object.prototype.hasOwnProperty.call(sheets, data.currentSheetName)
                 ? data.currentSheetName : Object.keys(sheets)[0];
+            if (data.savedAt) lastSavedAt = data.savedAt;
             if (data.title) document.getElementById('doc-title').value = data.title;
             if (data.zoom) currentZoom = Math.max(50, Math.min(150, data.zoom));
             isDarkMode = !!data.dark;
@@ -10931,7 +11630,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const body = document.createElement('div');
             body.appendChild(v3El('p', 'v3-muted',
                 'Filter views save this sheet\'s filter (range + column filters) under a name. ' +
-                'They are stored with the workbook locally and in JSON export; XLSX keeps only the active filter.'));
+                'They are stored locally, in JSON export, and in XLSX (custom XML + hidden defined names); ' +
+                'Excel keeps the active filter and ignores the saved views.'));
             const nameInput = v3Input('', 'New view name (e.g. "Open orders")');
             nameInput.id = 'filter-view-name';
             nameInput.style.flex = '1';
@@ -11788,7 +12488,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             v3OpenDialog('History & Snapshots', body, [{ label: 'Close', primary: true }]);
         }
         function exportWorkbookJson(baseTitle) {
-            const data = { app: 'ComfyOffice Grids', version: '3.2',
+            const data = { app: 'ComfyOffice Grids', version: '3.3',
                            exportedAt: new Date().toISOString(), payload: autosavePayload() };
             downloadBlob(JSON.stringify(data, null, 2), baseTitle + '.json',
                 'application/json;charset=utf-8');
@@ -11822,7 +12522,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         // LWW-register CRDT sync + presence). No AI, no external requests
         // unless the user explicitly enables a public STUN server.
         // ============================================================
-        const APP_VERSION = '3.2';
+        const APP_VERSION = '3.3';
         Object.assign(FORMULA_CATALOG, {
             ACOS: ['ACOS(number)', 'Arccosine'], ASIN: ['ASIN(number)', 'Arcsine'],
             ATAN: ['ATAN(number)', 'Arctangent'], ATAN2: ['ATAN2(x_num, y_num)', 'Arctangent of x/y'],
@@ -12785,7 +13485,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "3.2";
+  var CURRENT_VERSION = "3.3";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
