@@ -9,7 +9,7 @@
 文書、表計算、プレゼンテーション、PDFをブラウザでそのまま。
 インストール不要。アカウント不要。サーバー不要。オフラインで動きます。
 
-[![Version](https://img.shields.io/badge/version-3.2-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v3.2)
+[![Version](https://img.shields.io/badge/version-3.3-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v3.3)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyOffice/)
 [![Offline](https://img.shields.io/badge/works-offline-success)](#始め方)
@@ -36,7 +36,7 @@
 - **P2P共同編集（v3.1で新規追加）:** 4アプリすべてで、手動のコード交換（シグナリングサーバーなし）とAES-GCM暗号化によるWebRTCのP2P共同編集ができます。実装はされていますが、**実機同士では未検証**です。v3.1の更新内容と「既知の制限」をご覧ください。
 - **AI機能はありません:** ComfyOfficeにはAIによる文章作成、生成、解析の機能はなく、文書をAIサービスへ送信することもありません。
 
-## v3.2の更新内容
+## v3.3の更新内容
 
 - **PDFメニュー画面:** ComfyOffice PDFもNotes、Grids、Slidesと同じバックステージメニューで起動するようになりました。赤いサイドバー、ダークな作業領域、カードとドラッグ＆ドロップ領域を備えています。FileタブまたはEscで開閉できます。
 - **デザイン統一:** PDFの開始画面がシリーズ全体と揃いました。
@@ -296,3 +296,11 @@ Copyright (c) 2026 TheComfyProject
 ComfyOfficeは独立した個人プロジェクトです。**Microsoftとは提携しておらず、承認も受けておらず、関係もありません。** Microsoft、Office、PowerPoint、Excel、WordはMicrosoftグループ各社の商標です。画面は、慣れやすさのために一般的なオフィスソフトの慣習に着想を得たものです。
 
 本ソフトウェアは、いかなる保証もなく「現状のまま」提供されます。大事な文書はファイルに書き出してバックアップを保持してください。
+
+## v3.3の更新内容
+
+- PDFアイコンSVG統一、注釈直接入力、日本語FreeText/CJKフォーム、XFAデータ編集、画像再圧縮。
+- Notesアイコン斜め修正、チャート/SmartArt描画、EMF/WMF描画、コード装飾DOCX保持。
+- Gridsスピル表示、フィルタビューXLSX保存。
+- Slides SmartArt/グループPPTX保持、マスター装飾取込。
+- 保存表示を全アプリ Save locally (時間) に統一。

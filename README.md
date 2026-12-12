@@ -9,7 +9,7 @@
 Documents, spreadsheets, presentations, and PDFs: right in your browser.
 No install. No account. No server. Works offline.
 
-[![Version](https://img.shields.io/badge/version-3.2-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v3.2)
+[![Version](https://img.shields.io/badge/version-3.3-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v3.3)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyOffice/)
 [![Offline](https://img.shields.io/badge/works-offline-success)](#getting-started)
@@ -36,7 +36,7 @@ No install. No account. No server. Works offline.
 - **P2P co-editing (new in v3.1):** all four apps can co-edit peer-to-peer over WebRTC with manual code exchange (no signaling server) and AES-GCM encryption. It is implemented but **not yet verified between real devices** — see the v3.1 notes and Known Limitations.
 - **No AI features:** ComfyOffice does not include AI writing, AI generation, or AI analysis features, and it does not send your documents to an AI service.
 
-## What is new in v3.2
+## What is new in v3.3
 
 - **PDF menu screen:** ComfyOffice PDF now opens with the same backstage menu as Notes, Grids and Slides, with a red sidebar, dark workspace, template-style cards and a drag and drop area. Press File or Esc to open and close it.
 - **Unified design:** the PDF start screen now matches the rest of the suite.
@@ -296,3 +296,11 @@ Embedded third-party libraries remain under their own licenses; see [THIRD-PARTY
 ComfyOffice is an independent personal project. It is **not affiliated with, endorsed by, or connected to Microsoft** in any way. Microsoft, Office, PowerPoint, Excel, and Word are trademarks of the Microsoft group of companies. The interface is inspired by common office-software conventions purely for familiarity.
 
 The software is provided "as is", without warranty of any kind. Keep backups of important documents by exporting them to files.
+
+## What is new in v3.3
+
+- PDF icons unified to SVG, inline text annotation editing, Japanese FreeText and CJK form appearance, XFA dataset editing, image recompression.
+- Notes icon skew fixed, chart and SmartArt rendering, EMF/WMF rendering, code/callout/to-do DOCX styling.
+- Grids dynamic array spill display and filter views saved into XLSX.
+- Slides SmartArt and group preservation in PPTX, master slide decoration import.
+- Save message unified as Save locally (time) in all apps.
