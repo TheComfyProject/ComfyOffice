@@ -301,7 +301,7 @@
                 </div>
                 <div>
                     <input type="text" id="presentation-title" value="Quarterly_Business_Deck.pptx" class="bg-transparent text-white text-sm font-semibold hover:bg-white/10 px-2 py-0.5 rounded focus:outline-none focus:bg-white focus:text-black transition" title="Click to rename presentation">
-                    <span id="save-status" class="text-xs text-red-200 block -mt-1 pl-2">Saved locally in this browser</span>
+                    <span id="save-status" class="text-xs text-red-200 block -mt-1 pl-2" role="status">Save locally (--:--)</span>
                 </div>
             </div>
 
@@ -769,7 +769,7 @@
 
             <div class="text-xs text-red-200">
                 <p class="font-semibold">ComfyOffice Slides</p>
-                <p>Version 3.2</p>
+                <p>Version 3.3</p>
             </div>
         </div>
 
@@ -1096,7 +1096,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         w:clampNum(g.w,0.005,2,0.2), h:clampNum(g.h,0.005,2,0.2),
                         prst:(typeof g.prst==='string'&&/^[a-zA-Z][a-zA-Z0-9]*$/.test(g.prst))?g.prst:'roundRect',
                         fill:safeHexColor(g.fill,''), line:safeHexColor(g.line,''),
-                        rot:clampNum(g.rot,-360,360,0) };
+                        rot:clampNum(g.rot,-360,360,0), flipH:!!g.flipH, flipV:!!g.flipV,
+                        adj:Array.isArray(g.adj)?g.adj.filter(a=>typeof a==='string'&&/^[a-zA-Z0-9 .+\/-]+$/.test(a)).slice(0,8):[],
+                        alpha:clampNum(g.alpha,0,1,1), lineAlpha:clampNum(g.lineAlpha,0,1,1),
+                        lineWidthPt:clampNum(g.lineWidthPt,0,20,0),
+                        fontPt:clampNum(g.fontPt,0,200,0) };
                 }
                 if(!text&&!geom) return null;
                 return { text, level:Math.round(clampNum(it.level,0,4,0)),
@@ -1107,7 +1111,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const lines=(Array.isArray(sm.lines)?sm.lines:[]).slice(0,60).map(l=>l&&typeof l==='object'?{
                 x1:clampNum(l.x1,-0.5,1.5,0),y1:clampNum(l.y1,-0.5,1.5,0),
                 x2:clampNum(l.x2,-0.5,1.5,0),y2:clampNum(l.y2,-0.5,1.5,0),
-                color:safeHexColor(l.color,'#a6a6a6'),arrow:!!l.arrow}:null).filter(Boolean);
+                color:safeHexColor(l.color,'#a6a6a6'),arrow:!!l.arrow,
+                widthPt:clampNum(l.widthPt,0,20,0)}:null).filter(Boolean);
             return { layout:SMARTART_LAYOUTS.includes(sm.layout)?sm.layout:'process', items, lines,
                 title:typeof sm.title==='string'?sm.title.slice(0,200):'' };
         }
@@ -1417,18 +1422,23 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             closeHistoryModal(); toggleBackstage(false);
             showToast('Restored '+(rec.kind==='named'?('snapshot "'+(rec.name||'')+'"'):'version'),'success');
         }
-        function savedStatusText(){
-            return storageMode==='localstorage'
-                ? 'Saved locally (localStorage fallback)'
-                : 'Saved locally in this browser';
+        let lastSavedAt = 0; // epoch ms of last successful autosave (0 = unknown)
+        function savedStatusText(at){
+            const ts = at || lastSavedAt;
+            if(!ts) return 'Save locally (--:--)';
+            const d = new Date(ts);
+            const hh = String(d.getHours()).padStart(2,'0');
+            const mm = String(d.getMinutes()).padStart(2,'0');
+            return 'Save locally (' + hh + ':' + mm + ')';
         }
         async function persistDeck(){
             if(!restoreComplete) return; // never overwrite saved data with initial state
             if(saveInFlight) return;     // completion handler reschedules if still dirty
             const gen = persistGeneration;
+            const savedAt = Date.now();
             const snapshot = {
                 title: document.getElementById('presentation-title').value,
-                currentSlideIndex, slides, deckMeta
+                currentSlideIndex, slides, deckMeta, savedAt
             };
             saveInFlight = true;
             try{
@@ -1437,6 +1447,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }else{
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
                 }
+                lastSavedAt = savedAt;
                 if(persistGeneration===gen){
                     deckDirty=false; setSaveStatus(savedStatusText());
                     maybeAutoSnapshot();
@@ -1520,6 +1531,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         alt: typeof el.alt==='string'?el.alt.slice(0,500):'',
                         hidden: !!el.hidden,
                         groupId: (typeof el.groupId==='string'&&/^[a-zA-Z0-9_-]{1,60}$/.test(el.groupId))?el.groupId:'',
+                        groupPath: (Array.isArray(el.groupPath)?el.groupPath:[]).slice(0,8)
+                            .filter(g=>g&&typeof g==='object'&&typeof g.id==='string'&&/^[a-zA-Z0-9_-]{1,60}$/.test(g.id))
+                            .map(g=>({id:g.id,name:typeof g.name==='string'?g.name.slice(0,200):'Group'})),
+                        masterDecor: !!el.masterDecor,
                         role: ['title','body','body2','caption'].includes(el.role)?el.role:'',
                         rotation: clampNum(el.rotation,-360,360,0),
                         flipH: !!el.flipH, flipV: !!el.flipV,
@@ -1542,6 +1557,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             Object.fromEntries(Object.entries(st).filter(([k,v])=>typeof v==='string'||typeof v==='number').map(([k,v])=>[k, typeof v==='string'?safeCssValue(v,''):v])))
                     });
                 }
+                elements.forEach(el=>{ if(el.groupPath.length) el.groupId=el.groupPath[el.groupPath.length-1].id; });
                 out.push({
                     id: uid('slide_'),
                     bgColor: safeCssValue(sl.bgColor,'#ffffff'),
@@ -1592,6 +1608,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     const valid=validateDeck(data);
                     if(valid){
                         slides=valid;
+                        if(isFinite(data.savedAt) && data.savedAt>0) lastSavedAt=data.savedAt;
                         if(data.deckMeta&&typeof data.deckMeta==='object') deckMeta=sanitizeDeckMeta(data.deckMeta);
                         currentSlideIndex=Math.min(Math.max(0,data.currentSlideIndex|0),slides.length-1);
                         if(typeof data.title==='string') document.getElementById('presentation-title').value=data.title.slice(0,200);
@@ -1762,6 +1779,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 content: content,
                 animation: '',
                 groupId: '',
+                groupPath: [],
+                masterDecor: false,
                 role: '',
                 rotation: 0,
                 style: Object.assign({
@@ -2148,12 +2167,24 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const items=sm.items, shapes=[], lines=[];
             const push=(it,i,x,y,w,h,prst)=>{
                 const fill=(it.geom&&it.geom.fill)||it.color||CHART_PALETTE[(i+it.level)%CHART_PALETTE.length];
-                shapes.push({x,y,w,h,prst:prst||'roundRect',fill,line:(it.geom&&it.geom.line)||'',
-                    text:it.text,textColor:it.textColor||luminanceText(fill),rot:(it.geom&&it.geom.rot)||0});
+                const g=it.geom||{};
+                shapes.push({x,y,w,h,prst:prst||'roundRect',fill,line:g.line||'',
+                    text:it.text,textColor:it.textColor||luminanceText(fill),rot:g.rot||0,
+                    flipH:!!g.flipH,flipV:!!g.flipV,adj:g.adj||[],alpha:g.alpha==null?1:g.alpha,
+                    lineAlpha:g.lineAlpha==null?1:g.lineAlpha,lineWidthPt:g.lineWidthPt||0,
+                    fontPt:g.fontPt||0,level:it.level});
             };
             if(items.some(it=>it.geom)){
-                items.forEach((it,i)=>{ if(it.geom) push(it,i,it.geom.x,it.geom.y,it.geom.w,it.geom.h,it.geom.prst); });
-                return {shapes,lines:(sm.lines||[]).map(l=>({x1:l.x1,y1:l.y1,x2:l.x2,y2:l.y2,color:l.color,arrow:l.arrow}))};
+                const extras=items.filter(it=>!it.geom&&it.text);
+                // Exact drawing geometry wins; data-only items (no drawing shape)
+                // get a bottom strip so their text is never dropped.
+                const yScale=extras.length?0.84:1;
+                items.forEach((it,i)=>{ if(it.geom) push(it,i,it.geom.x,it.geom.y*yScale,it.geom.w,it.geom.h*yScale,it.geom.prst); });
+                extras.forEach((it,k)=>{
+                    const w=0.94/extras.length;
+                    push(it,items.indexOf(it),0.03+k*w,0.865,w-0.015,0.115,'roundRect');
+                });
+                return {shapes,lines:(sm.lines||[]).map(l=>({x1:l.x1,y1:l.y1*yScale,x2:l.x2,y2:l.y2*yScale,color:l.color,arrow:l.arrow,widthPt:l.widthPt||0}))};
             }
             const n=items.length;
             if(sm.layout==='list'){
@@ -2272,11 +2303,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             });
             shapes.forEach(sh=>{
                 const x=sh.x*W,y=sh.y*H,w=sh.w*W,h=sh.h*H;
-                const rot=sh.rot?' transform="rotate('+sh.rot+' '+(x+w/2)+' '+(y+h/2)+')"':'';
+                const tf=[];
+                if(sh.rot) tf.push('rotate('+sh.rot+' '+(x+w/2)+' '+(y+h/2)+')');
+                if(sh.flipH||sh.flipV) tf.push('translate('+(x+w/2)+' '+(y+h/2)+') scale('+(sh.flipH?-1:1)+' '+(sh.flipV?-1:1)+') translate('+(-(x+w/2))+' '+(-(y+h/2))+')');
+                const rot=tf.length?' transform="'+tf.join(' ')+'"':'';
+                const fillOp=sh.alpha!=null&&sh.alpha<1?' fill-opacity="'+sh.alpha.toFixed(2)+'"':'';
                 if(sh.prst==='line'||sh.prst==='straightConnector1'){
                     out+='<line x1="'+x+'" y1="'+y+'" x2="'+(x+w)+'" y2="'+(y+h)+'" stroke="'+(sh.line||sh.fill)+'" stroke-width="2.5"'+rot+'/>';
                 }else{
-                    out+='<path d="'+shapePathD(sh.prst,x,y,w,h)+'" fill="'+sh.fill+'"'+
+                    out+='<path d="'+shapePathD(sh.prst,x,y,w,h)+'" fill="'+sh.fill+'"'+fillOp+
                         (sh.line?' stroke="'+sh.line+'" stroke-width="2"':' stroke="rgba(255,255,255,.65)" stroke-width="1.5"')+rot+'/>';
                 }
                 if(sh.text){
@@ -2315,7 +2350,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function renderElementsHTML(elements, isMainCanvas = false, animate = false) {
             return elements.map(el => {
                 const isSelected = isMainCanvas && selectedElementIds.has(el.id);
-                const isEditable = isMainCanvas && (el.type === 'text' || el.type === 'shape' || el.type === 'table');
+                const isEditable = isMainCanvas && !el.masterDecor && (el.type === 'text' || el.type === 'shape' || el.type === 'table');
                 let innerHtml = el.type==='chart' ? chartSvg(el)
                     : el.type==='smartart' ? smartArtSvg(el)
                     : el.type==='media' ? mediaHtml(el, isMainCanvas||animate)
@@ -2338,7 +2373,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 const grad=safeGradient(el.gradient);
                 const animCls=(animate&&!isSlideShowActive)?displayAnimClass(el):'';
                 return `
-                    <div data-element-id="${escapeHtml(el.id)}" data-element-type="${escapeHtml(el.type)}" class="slide-element ${isSelected ? 'selected' : ''} ${animCls}" style="
+                    <div data-element-id="${escapeHtml(el.id)}" data-element-type="${escapeHtml(el.type)}" ${el.masterDecor?'data-master-decor="1" title="Master/layout decoration (edit in the source master)"':''} class="slide-element ${el.masterDecor?'master-decor':''} ${isSelected ? 'selected' : ''} ${animCls}" style="
+                        ${isMainCanvas&&el.masterDecor?'pointer-events:none;':''}
                         left: ${clampNum(el.x,-100,200,0)}%;
                         top: ${clampNum(el.y,-100,200,0)}%;
                         width: ${clampNum(el.width,0.5,300,10)}%;
@@ -2423,7 +2459,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             clone.id = uid('slide_');
             const groupMap={};
             clone.elements.forEach(e=>{ e.id = uid('el_');
-                if(e.groupId){ if(!groupMap[e.groupId]) groupMap[e.groupId]=uid('grp_'); e.groupId=groupMap[e.groupId]; } });
+                const remap=gid=>{ if(!groupMap[gid]) groupMap[gid]=uid('grp_'); return groupMap[gid]; };
+                if(Array.isArray(e.groupPath)) e.groupPath=e.groupPath.map(g=>({id:remap(g.id),name:g.name}));
+                if(e.groupId) e.groupId=remap(e.groupId); });
             clearSelection();
             slides.splice(idx + 1, 0, clone);
             currentSlideIndex = idx + 1;
@@ -2609,7 +2647,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 if(!wasMoved||!rect) return;
                 suppressCanvasClick=true;
                 const slide=slides[currentSlideIndex]; if(!slide) return;
-                const hit=slide.elements.filter(el=>
+                const hit=slide.elements.filter(el=>!el.masterDecor&&
                     el.x<rect.right&&el.x+el.width>rect.x&&el.y<rect.bottom&&el.y+el.height>rect.y)
                     .map(el=>el.id);
                 const expanded=expandGroupIds(hit);
@@ -2669,8 +2707,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
         function selectAllElements(){
             const slide=slides[currentSlideIndex]; if(!slide) return;
-            setSelection(slide.elements.map(e=>e.id));
-            showToast(slide.elements.length+' element(s) selected','info');
+            const ids=slide.elements.filter(e=>!e.masterDecor).map(e=>e.id);
+            setSelection(ids);
+            showToast(ids.length+' element(s) selected','info');
         }
         function selectElement(id, event) {
             const slide=slides[currentSlideIndex];
@@ -2831,7 +2870,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const els=getSelectedElements();
             if(els.length<2){ showToast('Select 2 or more elements to group (Shift+click or drag)','warning'); return; }
             const gid=uid('grp_');
-            els.forEach(el=>el.groupId=gid);
+            els.forEach(el=>{ el.groupId=gid; el.groupPath=[{id:gid,name:'Group'}]; });
             afterArrange('Grouped '+els.length+' elements');
         }
         function ungroupSelected(){
@@ -2839,7 +2878,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const grouped=els.filter(el=>el.groupId);
             if(!grouped.length){ showToast('Selected element(s) are not grouped','warning'); return; }
             const gids=new Set(grouped.map(el=>el.groupId));
-            slides[currentSlideIndex].elements.forEach(el=>{ if(gids.has(el.groupId)) el.groupId=''; });
+            slides[currentSlideIndex].elements.forEach(el=>{
+                if(!gids.has(el.groupId)) return;
+                if(Array.isArray(el.groupPath)&&el.groupPath.length>1){
+                    el.groupPath=el.groupPath.slice(0,-1);
+                    el.groupId=el.groupPath[el.groupPath.length-1].id;
+                }else{ el.groupPath=[]; el.groupId=''; }
+            });
             afterArrange('Ungrouped '+grouped.length+' elements');
         }
         function moveSelectedZ(mode){
@@ -3279,8 +3324,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             src.forEach(item=>{
                 const clone = JSON.parse(JSON.stringify(item));
                 clone.id = uid('el_');
-                if(clone.groupId){ if(!groupMap[clone.groupId]) groupMap[clone.groupId]=uid('grp_');
-                    clone.groupId=groupMap[clone.groupId]; }
+                const remap=gid=>{ if(!groupMap[gid]) groupMap[gid]=uid('grp_'); return groupMap[gid]; };
+                if(Array.isArray(clone.groupPath)) clone.groupPath=clone.groupPath.map(g=>({id:remap(g.id),name:g.name}));
+                if(clone.groupId) clone.groupId=remap(clone.groupId);
                 clone.x = clampNum(clone.x+3,0,Math.max(0,100-clone.width),clone.x);
                 clone.y = clampNum(clone.y+3,0,Math.max(0,100-clone.height),clone.y);
                 clone.style.zIndex=(parseInt(clone.style.zIndex)||10)+1;
@@ -4424,6 +4470,40 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 rot: xf.getAttribute('rot') ? parseInt(xf.getAttribute('rot'), 10) / 60000 : 0,
                 flipH: xf.getAttribute('flipH') === '1', flipV: xf.getAttribute('flipV') === '1' };
         }
+        // p:style fillRef/lnRef scheme colors (SmartArt drawing + master decor
+        // often carry no explicit solidFill, only a style reference).
+        function styleRefColor(node, refName, theme){
+            const style=xKid(node,'style'); if(!style) return null;
+            const ref=xKid(style,refName); if(!ref) return null;
+            if(ref.getAttribute('idx')==='0') return null;
+            return pptxColor(xKids(ref).find(k=>['srgbClr','schemeClr','sysClr','prstClr','scrgbClr'].includes(k.localName)),theme);
+        }
+        // Affine transform [a,c,e;b,d,f]: x'=a*x+c*y+e, y'=b*x+d*y+f.
+        // Used to flatten grpSp children (scale/rotate/flip) without losing pose.
+        function matMul(m,n){ return { a:m.a*n.a+m.c*n.b, c:m.a*n.c+m.c*n.d, e:m.a*n.e+m.c*n.f+m.e,
+            b:m.b*n.a+m.d*n.b, d:m.b*n.c+m.d*n.d, f:m.b*n.e+m.d*n.f+m.f }; }
+        function matApply(m,x,y){ return [m.a*x+m.c*y+m.e, m.b*x+m.d*y+m.f]; }
+        function groupMatrix(xf,chOff,chExt){
+            const sx=xf.cx/(chExt.cx||xf.cx), sy=xf.cy/(chExt.cy||xf.cy);
+            // child -> group box (unrotated): translate/scale from chOff/chExt
+            let m={a:sx,c:0,e:xf.x-chOff.x*sx,b:0,d:sy,f:xf.y-chOff.y*sy};
+            if(xf.flipH||xf.flipV||xf.rot){
+                const cx=xf.x+xf.cx/2, cy=xf.y+xf.cy/2;
+                const rad=(xf.rot||0)*Math.PI/180, cos=Math.cos(rad), sin=Math.sin(rad);
+                const fx=xf.flipH?-1:1, fy=xf.flipV?-1:1;
+                // rotate/flip about the group centre
+                const r={a:cos*fx,c:-sin*fy,e:cx-(cos*fx*cx-sin*fy*cy),
+                         b:sin*fx,d:cos*fy,f:cy-(sin*fx*cx+cos*fy*cy)};
+                m=matMul(r,m);
+            }
+            return m;
+        }
+        function matPose(m){
+            const sx=Math.hypot(m.a,m.b)||1, sy=Math.hypot(m.c,m.d)||1;
+            const flip=(m.a*m.d-m.b*m.c)<0;
+            const rot=(flip?Math.atan2(-m.b,-m.a):Math.atan2(m.b,m.a))*180/Math.PI;
+            return {sx,sy,rot,flipH:flip};
+        }
         // Text body -> HTML + first-run style
         function txBodyToHtml(txBody, ctx){
             if (!txBody) return { html: '', first: {} };
@@ -4683,18 +4763,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         function smartArtLayoutKind(uniqueId){
             const id=String(uniqueId||'').toLowerCase();
             if(/cycle|radial/.test(id)) return 'cycle';
-            if(/hierarch|orgchart|hierarchy/.test(id)) return 'hierarchy';
+            if(/hierarch|orgchart|organization/.test(id)) return 'hierarchy';
             if(/pyramid/.test(id)) return 'pyramid';
             if(/matrix|grid/.test(id)) return 'matrix';
-            if(/relationship|venn|target|funnel/.test(id)) return 'relationship';
-            if(/chevron|process|arrow|bending|staggered|trapezoid/.test(id)) return 'chevron';
-            if(/list|vlist|hlist/.test(id)) return 'list';
+            if(/relationship|venn|target|funnel|converging|diverging/.test(id)) return 'relationship';
+            if(/chevron/.test(id)) return 'chevron';
+            if(/list|vlist|hlist|picture/.test(id)) return 'list';
+            // process / arrow / bending / staggered / trapezoid / timeline ...
             return 'process';
         }
         function parseDiagramData(dDoc){
             const pts=xDesc(dDoc,'pt').map(pt=>{
                 const t=xKid(pt,'t');
-                const text=t?xDesc(t,'t').map(n=>n.textContent).join(''):'';
+                // dgm:t is a txBody: keep paragraph breaks.
+                const text=t?xKids(t,'p').map(pp=>xDesc(pp,'t').map(n=>n.textContent).join(''))
+                    .filter(s=>s.trim()).join('\n'):'';
                 return {id:pt.getAttribute('modelId'),type:pt.getAttribute('type')||'node',text:text.trim()};
             }).filter(pt=>pt.id);
             const byId=new Map(pts.map(pt=>[pt.id,pt]));
@@ -4704,56 +4787,119 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 const src=cxn.getAttribute('srcId'), dest=cxn.getAttribute('destId');
                 if(!byId.has(src)||!byId.has(dest)) return;
                 if(!children.has(src)) children.set(src,[]);
-                children.get(src).push({id:dest,ord:parseInt(cxn.getAttribute('srcOrd')||'0',10)});
+                children.get(src).push({id:dest,ord:parseInt(cxn.getAttribute('srcOrd')||'0',10),
+                    destOrd:parseInt(cxn.getAttribute('destOrd')||'0',10)});
                 parentOf.set(dest,src);
             });
-            children.forEach(list=>list.sort((a,b)=>a.ord-b.ord));
+            children.forEach(list=>list.sort((a,b)=>(a.ord-b.ord)||(a.destOrd-b.destOrd)));
+            // Only real content points become items; doc / transition points
+            // (parTrans, sibTrans) and background points are structure, not text.
+            const isItem=pt=>!!pt.text&&!['doc','parTrans','sibTrans','bg'].includes(pt.type);
             const items=[], seen=new Set();
             const visit=(pt,level)=>{
                 if(!pt||seen.has(pt.id)) return;
                 seen.add(pt.id);
-                if(pt.text&&pt.type!=='doc') items.push({text:pt.text,level:Math.min(4,level)});
-                (children.get(pt.id)||[]).forEach(c=>visit(byId.get(c.id),level+(pt.text?1:0)));
+                if(isItem(pt)) items.push({text:pt.text,level:Math.min(4,level)});
+                (children.get(pt.id)||[]).forEach(c=>visit(byId.get(c.id),level+(isItem(pt)?1:0)));
             };
             const roots=pts.filter(pt=>!parentOf.has(pt.id));
             (roots.length?roots:pts).forEach(pt=>visit(pt,0));
-            pts.forEach(pt=>{ if(!seen.has(pt.id)&&pt.text) items.push({text:pt.text,level:0}); });
+            pts.forEach(pt=>{ if(!seen.has(pt.id)&&isItem(pt)) items.push({text:pt.text,level:0}); });
             return items;
         }
-        // Fallback/drawing shapes -> normalized geometry items (relative to frame).
+        // Drawing/fallback shapes -> normalized geometry items + connector lines
+        // (relative to the graphicFrame). Nested grpSp transforms are composed,
+        // connectors become lines, style-ref fills and text style are kept.
         function diagramDrawingItems(spTree,frame,theme){
-            if(!spTree||!frame||!frame.cx||!frame.cy) return [];
+            const empty={items:[],lines:[]};
+            if(!spTree||!frame||!frame.cx||!frame.cy) return empty;
             const grpPr=xKid(spTree,'grpSpPr');
-            const xf=grpPr?xKid(grpPr,'xfrm'):null;
-            const chOff=xf?xKid(xf,'chOff'):null, chExt=xf?xKid(xf,'chExt'):null;
+            const xfEl=grpPr?xKid(grpPr,'xfrm'):null;
+            const chOff=xfEl?xKid(xfEl,'chOff'):null, chExt=xfEl?xKid(xfEl,'chExt'):null;
             const baseX=chOff?+chOff.getAttribute('x'):frame.x;
             const baseY=chOff?+chOff.getAttribute('y'):frame.y;
             const baseW=chExt?+chExt.getAttribute('cx'):frame.cx;
             const baseH=chExt?+chExt.getAttribute('cy'):frame.cy;
-            if(!baseW||!baseH) return [];
-            const items=[];
-            const walk=(parent)=>{
+            if(!baseW||!baseH) return empty;
+            // child coords -> frame-normalized coords
+            const root={a:1/baseW,c:0,e:-baseX/baseW,b:0,d:1/baseH,f:-baseY/baseH};
+            const items=[], lines=[];
+            const walk=(parent,mat)=>{
                 [...parent.children].forEach(node=>{
-                    if(node.localName==='grpSp'){ walk(node); return; }
+                    if(node.localName==='grpSp'){
+                        const gPr=xKid(node,'grpSpPr');
+                        const gxf=gPr?xfrmOf(gPr):null;
+                        const gxEl=gPr?xKid(gPr,'xfrm'):null;
+                        const gChOff=gxEl?xKid(gxEl,'chOff'):null, gChExt=gxEl?xKid(gxEl,'chExt'):null;
+                        if(gxf&&gChOff&&gChExt){
+                            walk(node,matMul(mat,groupMatrix(gxf,
+                                {x:+gChOff.getAttribute('x'),y:+gChOff.getAttribute('y')},
+                                {cx:+gChExt.getAttribute('cx'),cy:+gChExt.getAttribute('cy')})));
+                        }else walk(node,mat);
+                        return;
+                    }
+                    if(node.localName==='AlternateContent'){
+                        const choice=xKid(node,'Choice'), fb=xKid(node,'Fallback');
+                        const inner=choice?[...choice.children].find(c=>['sp','cxnSp','grpSp','pic'].includes(c.localName)):null;
+                        if(inner) walk({children:[inner]},mat);
+                        else if(fb) walk(fb,mat);
+                        return;
+                    }
                     if(!['sp','cxnSp','pic'].includes(node.localName)) return;
                     const spPr=xKid(node,'spPr');
                     const shapeXf=spPr?xfrmOf(spPr):null;
                     if(!shapeXf) return;
-                    const geom=spPr?xKid(spPr,'prstGeom'):null;
-                    const fill=spPr?fillColorOf(spPr,theme):null;
+                    const pose=matPose(mat);
+                    const [ccx,ccy]=matApply(mat,shapeXf.x+shapeXf.cx/2,shapeXf.y+shapeXf.cy/2);
+                    const w=shapeXf.cx*pose.sx, h=shapeXf.cy*pose.sy;
+                    const geomEl=spPr?xKid(spPr,'prstGeom'):null;
+                    const fill=(spPr?fillColorOf(spPr,theme):null)||styleRefColor(node,'fillRef',theme);
+                    const grad=spPr?gradientOf(spPr,theme):null;
                     const line=spPr?lineOf(spPr,theme):null;
+                    const lineRef=line?null:styleRefColor(node,'lnRef',theme);
                     const tx=xKid(node,'txBody');
-                    const text=tx?xKids(tx,'p').map(p=>xDesc(p,'t').map(t=>t.textContent).join('')).filter(Boolean).join('\n'):'';
-                    if(!text&&!fill&&node.localName!=='cxnSp') return;
-                    items.push({text,level:0,color:fill?fill.hex:'',
-                        geom:{x:(shapeXf.x-baseX)/baseW,y:(shapeXf.y-baseY)/baseH,
-                            w:shapeXf.cx/baseW,h:shapeXf.cy/baseH,
-                            prst:geom?(geom.getAttribute('prst')||'roundRect'):(node.localName==='cxnSp'?'line':'roundRect'),
-                            fill:fill?fill.hex:'',line:line?line.color:'',rot:shapeXf.rot||0}});
+                    const text=tx?xKids(tx,'p').map(pp=>xDesc(pp,'t').map(n=>n.textContent).join('')).filter(s=>s.trim()).join('\n'):'';
+                    if(node.localName==='cxnSp'&&!text){
+                        // Connector -> line (endpoints honour flips/rotation pose).
+                        let [x1,y1]=matApply(mat,shapeXf.x,shapeXf.y);
+                        let [x2,y2]=matApply(mat,shapeXf.x+shapeXf.cx,shapeXf.y+shapeXf.cy);
+                        if(shapeXf.flipH){ const tmp=x1; x1=x2; x2=tmp; }
+                        if(shapeXf.flipV){ const tmp=y1; y1=y2; y2=tmp; }
+                        const lnEl=spPr?xKid(spPr,'ln'):null;
+                        const tail=lnEl?xKid(lnEl,'tailEnd'):null;
+                        lines.push({x1,y1,x2,y2,
+                            color:line?line.color:(lineRef?lineRef.hex:'#a6a6a6'),
+                            arrow:!!(tail&&tail.getAttribute('type')&&tail.getAttribute('type')!=='none'),
+                            widthPt:line?line.widthPt:0});
+                        return;
+                    }
+                    if(!text&&!fill&&!grad&&!line) return;
+                    // First run: text colour + size.
+                    let textColor='', fontPt=0;
+                    if(tx){
+                        const rPr=xFirst(tx,'rPr');
+                        if(rPr){
+                            const col=fillColorOf(rPr,theme);
+                            if(col) textColor=col.hex;
+                            if(rPr.getAttribute('sz')) fontPt=parseInt(rPr.getAttribute('sz'),10)/100;
+                        }
+                    }
+                    items.push({text,level:0,color:fill?fill.hex:(grad?grad.stops[0].color:''),textColor,
+                        geom:{x:ccx-w/2,y:ccy-h/2,w,h,
+                            prst:geomEl?(geomEl.getAttribute('prst')||'roundRect'):'roundRect',
+                            adj:geomEl?xDesc(xKid(geomEl,'avLst'),'gd').map(gd=>gd.getAttribute('fmla')||''):[],
+                            fill:fill?fill.hex:(grad?grad.stops[0].color:''),
+                            alpha:fill?fill.alpha:1,
+                            line:line?line.color:(lineRef?lineRef.hex:''),
+                            lineAlpha:line?line.alpha:1,
+                            lineWidthPt:line?line.widthPt:0,
+                            rot:(shapeXf.rot||0)+pose.rot,
+                            flipH:!!shapeXf.flipH!==pose.flipH, flipV:!!shapeXf.flipV,
+                            fontPt}});
                 });
             };
-            walk(spTree);
-            return items.slice(0,40);
+            walk(spTree,root);
+            return {items:items.slice(0,40),lines:lines.slice(0,60)};
         }
         async function importPPTXFile(file){
             if (typeof JSZip === 'undefined') throw new Error('JSZip unavailable');
@@ -4798,6 +4944,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 const b64 = await f.async('base64');
                 return mediaCache[part] = 'data:' + mime + ';base64,' + b64;
             }
+            // Layout/master parts repeat across slides: parse each once.
+            const partCache = new Map();
+            async function loadPart(part){
+                if(partCache.has(part)) return partCache.get(part);
+                let out=null;
+                try{
+                    if(part && zip.file(part))
+                        out={ doc:parseXml(await zip.file(part).async('string')),
+                              rels:await readRels(zip, part) };
+                }catch(e){ out=null; }
+                partCache.set(part,out);
+                return out;
+            }
             const newSlides = [];
             for (const sldId of sldIds){
                 const rel = presRels[xRelId(sldId)];
@@ -4806,20 +4965,35 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 const doc = parseXml(await zip.file(slidePart).async('string'));
                 const rels = await readRels(zip, slidePart);
                 const ctx = { theme, themeFonts, rels, slideWIn: deckMeta.widthIn, isBody: false, defaultPt: 18 };
-                // Layout placeholders for inheritance
-                const layoutPh = {};
+                // Layout + master (placeholders, background, decor shapes)
+                const layoutPh = {}, masterPh = {};
                 const layoutRel = Object.values(rels).find(r => /slideLayout/.test(r.type));
-                if (layoutRel && zip.file(layoutRel.part)){
-                    try {
-                        const lDoc = parseXml(await zip.file(layoutRel.part).async('string'));
-                        xDesc(lDoc, 'sp').forEach(sp => {
-                            const ph = xFirst(xFirst(sp, 'nvPr'), 'ph');
-                            if (!ph) return;
-                            const key = (ph.getAttribute('type') || 'body') + ':' + (ph.getAttribute('idx') || '');
-                            layoutPh[key] = { xfrm: xfrmOf(xKid(sp, 'spPr')), txBody: xKid(sp, 'txBody') };
-                        });
-                    } catch(e){}
-                }
+                const layoutPart = layoutRel ? await loadPart(layoutRel.part) : null;
+                const layoutDoc = layoutPart ? layoutPart.doc : null;
+                const layoutRels = layoutPart ? layoutPart.rels : {};
+                const masterRel = Object.values(layoutRels).find(r => /slideMaster/.test(r.type));
+                const masterPart = masterRel ? await loadPart(masterRel.part) : null;
+                const masterDoc = masterPart ? masterPart.doc : null;
+                const masterRels = masterPart ? masterPart.rels : {};
+                const collectPh = (partDoc, into) => {
+                    if(!partDoc) return;
+                    xDesc(partDoc, 'sp').forEach(sp => {
+                        const ph = xFirst(xFirst(sp, 'nvPr'), 'ph');
+                        if (!ph) return;
+                        const key = (ph.getAttribute('type') || 'body') + ':' + (ph.getAttribute('idx') || '');
+                        if(!into[key]) into[key] = { xfrm: xfrmOf(xKid(sp, 'spPr')), txBody: xKid(sp, 'txBody') };
+                    });
+                };
+                collectPh(layoutDoc, layoutPh);
+                collectPh(masterDoc, masterPh);
+                // showMasterSp="0" on the slide hides master+layout decor;
+                // on the layout it hides master decor for slides using it.
+                const showMasterOf = (partDoc) => {
+                    const cSld = partDoc ? xFirst(partDoc, 'cSld') : null;
+                    return !cSld || cSld.getAttribute('showMasterSp') !== '0';
+                };
+                const slideShowMaster = showMasterOf(doc);
+                const layoutShowMaster = showMasterOf(layoutDoc);
                 // Background: slide, else layout, else master
                 let bgColor = theme.lt1 || '#ffffff', bgGradient = null, bgImage = null;
                 async function extractBg(partDoc, partRels){
@@ -4842,60 +5016,72 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     return (out.color || out.gradient || out.image) ? out : null;
                 }
                 let bgInfo = await extractBg(doc, rels);
-                if (!bgInfo && layoutRel && zip.file(layoutRel.part)){
-                    try {
-                        const lDoc2 = parseXml(await zip.file(layoutRel.part).async('string'));
-                        const lRels = await readRels(zip, layoutRel.part);
-                        bgInfo = await extractBg(lDoc2, lRels);
-                        if (!bgInfo){
-                            const masterRel = Object.values(lRels).find(r => /slideMaster/.test(r.type));
-                            if (masterRel && zip.file(masterRel.part)){
-                                const mDoc = parseXml(await zip.file(masterRel.part).async('string'));
-                                bgInfo = await extractBg(mDoc, await readRels(zip, masterRel.part));
-                            }
-                        }
-                    } catch(e){}
-                }
+                if (!bgInfo) bgInfo = await extractBg(layoutDoc, layoutRels);
+                if (!bgInfo) bgInfo = await extractBg(masterDoc, masterRels);
                 if (bgInfo){
                     if (bgInfo.color) bgColor = bgInfo.color;
                     bgGradient = bgInfo.gradient; bgImage = bgInfo.image;
                 }
                 const elements = [];
                 const idToElement = {};
-                async function convertShape(node, transform, fallbackTree){
+                async function convertShape(node, transform, fallbackTree, opts){
+                    opts = opts || {};
+                    const nodeRels = opts.rels || rels;
+                    const nodeCtx = Object.assign({}, ctx, { rels: nodeRels });
+                    const groupPath = Array.isArray(opts.groupPath) ? opts.groupPath : [];
                     const nv = xFirst(node, 'nvPr');
                     const cNvPr = xFirst(node, 'cNvPr');
                     const ph = nv ? xKid(nv, 'ph') : null;
                     const phType = ph ? (ph.getAttribute('type') || 'body') : null;
                     if (phType && ['sldNum','dt','ftr','hdr'].includes(phType)) return;
+                    // Master/layout decor: placeholders are prompts, not decor.
+                    if (opts.masterDecor && phType) return;
                     const spPr = xKid(node, 'spPr');
                     let xf = spPr ? xfrmOf(spPr) : null;
                     if (!xf && xKid(node, 'xfrm')) xf = xfrmOf(node);
                     if (!xf && phType){
-                        const lp = layoutPh[phType + ':' + (ph.getAttribute('idx') || '')] || layoutPh[phType + ':'];
+                        const key = phType + ':' + (ph.getAttribute('idx') || '');
+                        const lp = layoutPh[key] || layoutPh[phType + ':'] ||
+                            masterPh[key] || masterPh[phType + ':'];
                         if (lp) xf = lp.xfrm;
                     }
                     if (!xf) xf = { x: slideW*0.08, y: slideH*0.08, cx: slideW*0.84, cy: slideH*0.2, rot: 0 };
                     let gx = xf.x, gy = xf.y, gw = xf.cx, gh = xf.cy;
-                    if (transform){ gx = transform.x + (xf.x - transform.chX) * transform.sx; gy = transform.y + (xf.y - transform.chY) * transform.sy;
-                        gw = xf.cx * transform.sx; gh = xf.cy * transform.sy; }
+                    let rot = xf.rot || 0, flipH = !!xf.flipH, flipV = !!xf.flipV;
+                    if (transform){
+                        // Affine group pose: centre maps exactly, size scales,
+                        // rotation/flip compose (baked into the element).
+                        const pose = matPose(transform);
+                        const [ccx, ccy] = matApply(transform, xf.x + xf.cx/2, xf.y + xf.cy/2);
+                        gw = xf.cx * pose.sx; gh = xf.cy * pose.sy;
+                        gx = ccx - gw/2; gy = ccy - gh/2;
+                        rot = (xf.rot || 0) + pose.rot;
+                        flipH = flipH !== pose.flipH;
+                    }
                     const base = { id: uid('el_'), animation: '',
                         name: cNvPr ? (cNvPr.getAttribute('name') || '') : '',
                         alt: cNvPr ? (cNvPr.getAttribute('descr') || '') : '',
-                        hidden: cNvPr && cNvPr.getAttribute('hidden') === '1',
-                        rotation: Math.round((xf.rot || 0) * 10) / 10, flipH: !!xf.flipH, flipV: !!xf.flipV,
+                        hidden: !!(cNvPr && cNvPr.getAttribute('hidden') === '1'),
+                        groupPath: groupPath.slice(),
+                        groupId: groupPath.length ? groupPath[groupPath.length-1].id : '',
+                        masterDecor: !!opts.masterDecor,
+                        rotation: Math.round(rot * 10) / 10, flipH, flipV,
                         x: gx / slideW * 100, y: gy / slideH * 100,
                         width: Math.max(0.5, gw / slideW * 100), height: Math.max(0.5, gh / slideH * 100) };
                     const hlinkEl = cNvPr ? xKid(cNvPr, 'hlinkClick') : null;
-                    if (hlinkEl){ const r = rels[xRelId(hlinkEl)]; if (r && r.mode === 'External') base.hyperlink = r.target; }
+                    if (hlinkEl){ const r = nodeRels[xRelId(hlinkEl)]; if (r && r.mode === 'External') base.hyperlink = r.target; }
                     const style = { fontSize:'18px', fontFamily: themeFonts.minor || 'Segoe UI', color: theme.dk1 || '#111111',
                         backgroundColor:'transparent', borderColor:'transparent', borderWidth:'0px', textAlign:'left',
                         fontWeight:'normal', fontStyle:'normal', textDecoration:'none', zIndex: 10 + elements.length,
                         borderRadius:'0px', padding:'8px' };
-                    const finish = (el) => { elements.push(el); if (cNvPr && cNvPr.getAttribute('id')) idToElement[cNvPr.getAttribute('id')] = el; };
+                    const finish = (el) => { elements.push(el);
+                        // Decor ids live in the master/layout id space and would
+                        // collide with slide shape ids used by animation timing.
+                        if (!opts.masterDecor && cNvPr && cNvPr.getAttribute('id'))
+                            idToElement[cNvPr.getAttribute('id')] = el; };
                     if (node.localName === 'pic'){
                         const blip = xFirst(node, 'blip');
-                        const r = blip ? rels[xRelId(blip)] : null;
+                        const r = blip ? nodeRels[xRelId(blip)] : null;
                         let src = null;
                         if (r && r.mode === 'External' && /^https?:/i.test(r.target)) src = r.target;
                         else if (r) src = await mediaDataUrl(r.part);
@@ -4904,12 +5090,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         if (videoFile || audioFile){
                             let kind = audioFile && !videoFile ? 'audio' : 'video';
                             // Embedded media: a:videoFile r:link, plus p14:media r:embed extension.
-                            let mediaRel = rels[xRelId(videoFile || audioFile)];
+                            let mediaRel = nodeRels[xRelId(videoFile || audioFile)];
                             if (!mediaRel){
                                 const extMedia = xDesc(node, 'media').find(n => xRelId(n));
-                                if (extMedia) mediaRel = rels[xRelId(extMedia)];
+                                if (extMedia) mediaRel = nodeRels[xRelId(extMedia)];
                             }
-                            if (!mediaRel) mediaRel = Object.values(rels).find(rr =>
+                            if (!mediaRel) mediaRel = Object.values(nodeRels).find(rr =>
                                 /\/(video|audio|media)$/.test(rr.type||''));
                             let mediaSrc = null, mediaName = base.name || (kind === 'audio' ? 'Audio' : 'Video'), mediaExt = '';
                             if (mediaRel && mediaRel.mode === 'External' && /^https?:/i.test(mediaRel.target)){
@@ -4960,12 +5146,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     if (node.localName === 'graphicFrame'){
                         const tbl = xFirst(node, 'tbl');
                         if (tbl){
-                            finish(Object.assign(base, { type:'table', shapeType:'rect', style, content: tableToHtml(tbl, ctx) }));
+                            finish(Object.assign(base, { type:'table', shapeType:'rect', style, content: tableToHtml(tbl, nodeCtx) }));
                             return;
                         }
                         // Chart: native chart element (rendered + re-exported as a real chart)
                         const chartRelId = (() => { const ch = xDesc(node, 'chart')[0]; return ch ? xRelId(ch) : null; })();
-                        const chartRel = chartRelId && rels[chartRelId];
+                        const chartRel = chartRelId && nodeRels[chartRelId];
                         if (chartRel && zip.file(chartRel.part)){
                             try {
                                 const cDoc = parseXml(await zip.file(chartRel.part).async('string'));
@@ -4978,13 +5164,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                                 }
                             } catch(e){}
                         }
-                        // SmartArt: diagram data + layout, with drawing/fallback geometry when present
+                        // SmartArt: diagram data (text/levels) merged with the
+                        // drawing/fallback geometry (exact shapes/connectors).
                         const relIds = xFirst(node, 'relIds');
-                        const dmRel = (relIds && rels[relIds.getAttributeNS(PPTX_NS_R, 'dm') || relIds.getAttribute('r:dm')]) ||
-                            Object.values(rels).find(rr => /diagramData/.test(rr.type));
-                        const loRel = (relIds && rels[relIds.getAttributeNS(PPTX_NS_R, 'lo') || relIds.getAttribute('r:lo')]) ||
-                            Object.values(rels).find(rr => /diagramLayout/.test(rr.type));
-                        let layout = 'process', items = [];
+                        const relAttr = (name) => relIds ?
+                            (relIds.getAttributeNS(PPTX_NS_R, name) || relIds.getAttribute('r:' + name)) : null;
+                        // Fall back to a part-type search only when it is
+                        // unambiguous (a slide can hold several diagrams).
+                        const soleRel = (re) => {
+                            const m = Object.values(nodeRels).filter(rr => re.test(rr.type || ''));
+                            return m.length === 1 ? m[0] : null;
+                        };
+                        const dmRel = nodeRels[relAttr('dm')] || soleRel(/diagramData/);
+                        const loRel = nodeRels[relAttr('lo')] || soleRel(/diagramLayout/);
+                        let layout = 'process';
                         if (loRel && zip.file(loRel.part)){
                             try {
                                 const lDoc = parseXml(await zip.file(loRel.part).async('string'));
@@ -4992,29 +5185,68 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                                 layout = smartArtLayoutKind(def ? (def.getAttribute('uniqueId') || '') : '');
                             } catch(e){}
                         }
+                        // Data part: authoritative text + hierarchy levels.
+                        let dataItems = [];
+                        if (dmRel && zip.file(dmRel.part)){
+                            try {
+                                const dDoc = parseXml(await zip.file(dmRel.part).async('string'));
+                                dataItems = parseDiagramData(dDoc);
+                            } catch(e){}
+                        }
                         // Drawing part (rendered shapes) gives exact geometry/fills.
-                        const drawingRel = Object.values(rels).find(rr => /diagramDrawing/.test(rr.type) ||
-                            /diagrams\/drawing\d*\.xml$/.test(rr.part || ''));
+                        // It is referenced from the frame's extension list; fall
+                        // back to the sole diagramDrawing rel, then mc:Fallback.
+                        let drawingRel = null;
+                        [...node.getElementsByTagName('*')].forEach(n => {
+                            if (drawingRel) return;
+                            const rid = xRelId(n);
+                            const r = rid && nodeRels[rid];
+                            if (r && /diagramDrawing/.test(r.type || '')) drawingRel = r;
+                        });
+                        if (!drawingRel && dmRel){
+                            // PowerPoint numbers diagram parts in parallel
+                            // (data1/layout1/drawing1), which disambiguates
+                            // slides holding several diagrams.
+                            const m = String(dmRel.part || '').match(/^(.*\/)data(\d+)\.xml$/);
+                            if (m){
+                                const cand = m[1] + 'drawing' + m[2] + '.xml';
+                                if (zip.file(cand))
+                                    drawingRel = Object.values(nodeRels)
+                                        .find(rr => rr.part === cand) || { part: cand, type: 'diagramDrawing' };
+                            }
+                        }
+                        if (!drawingRel) drawingRel = soleRel(/diagramDrawing/);
+                        let drawn = { items: [], lines: [] };
                         if (drawingRel && zip.file(drawingRel.part)){
                             try {
                                 const dDoc = parseXml(await zip.file(drawingRel.part).async('string'));
-                                items = diagramDrawingItems(xFirst(dDoc, 'spTree'), xf, theme);
+                                drawn = diagramDrawingItems(xFirst(dDoc, 'spTree'), xf, theme);
                             } catch(e){}
                         }
-                        if (!items.length && fallbackTree){
-                            items = diagramDrawingItems(fallbackTree, xf, theme);
-                        }
-                        if (!items.length && dmRel && zip.file(dmRel.part)){
-                            try {
-                                const dDoc = parseXml(await zip.file(dmRel.part).async('string'));
-                                items = parseDiagramData(dDoc);
-                            } catch(e){}
+                        if (!drawn.items.length && fallbackTree)
+                            drawn = diagramDrawingItems(fallbackTree, xf, theme);
+                        let items, lines = drawn.lines || [];
+                        if (drawn.items.length){
+                            // Inherit hierarchy levels from the data part by
+                            // matching text; data items with no drawn shape are
+                            // appended (rendered in a strip) instead of dropped.
+                            const norm = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+                            const pool = dataItems.map(it => ({ it, used: false }));
+                            items = drawn.items.map(di => {
+                                const hit = pool.find(q => !q.used && norm(q.it.text) === norm(di.text) && norm(di.text));
+                                if (hit){ hit.used = true; return Object.assign({}, di, { level: hit.it.level }); }
+                                return di;
+                            });
+                            pool.filter(q => !q.used).forEach(q => items.push(q.it));
+                        } else {
+                            items = dataItems;
+                            lines = [];
                         }
                         if (!items.length){
-                            const texts = xDesc(node, 't').map(t => t.textContent.trim()).filter(Boolean);
+                            const texts = xDesc(node, 't').map(n => n.textContent.trim()).filter(Boolean);
                             items = texts.map(text => ({ text, level: 0 }));
                         }
-                        const smartart = items.length ? safeSmartArt({ layout, items }) : null;
+                        const smartart = items.length ? safeSmartArt({ layout, items, lines }) : null;
                         if (smartart){
                             style.padding = '0px';
                             finish(Object.assign(base, { type:'smartart', shapeType:'rect', style,
@@ -5030,17 +5262,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     const prstGeom = spPr ? xKid(spPr, 'prstGeom') : null;
                     const prst = prstGeom ? prstGeom.getAttribute('prst') : (node.localName === 'cxnSp' ? 'line' : 'rect');
                     const adj = prstGeom ? xDesc(xKid(prstGeom,'avLst'), 'gd').map(gd => gd.getAttribute('fmla') || '') : [];
-                    const fill = spPr ? fillColorOf(spPr, theme) : null;
+                    const fill = (spPr ? fillColorOf(spPr, theme) : null) || styleRefColor(node, 'fillRef', theme);
                     const grad = spPr ? gradientOf(spPr, theme) : null;
                     const line = spPr ? lineOf(spPr, theme) : null;
+                    const lineRef = line ? null : styleRefColor(node, 'lnRef', theme);
                     if (fill) style.backgroundColor = fill.alpha < 1 ? 'rgba(' + hexToRgb(fill.hex).join(',') + ',' + fill.alpha.toFixed(2) + ')' : fill.hex;
                     if (line){ style.borderColor = line.color; style.borderWidth = Math.max(1, Math.round(line.widthPt)) + 'px';
                         style.borderStyle = /dot/i.test(line.dash) ? 'dotted' : /dash/i.test(line.dash) ? 'dashed' : 'solid'; }
+                    else if (lineRef && fill){ style.borderColor = lineRef.hex; style.borderWidth = '1px'; style.borderStyle = 'solid'; }
                     if (prst === 'roundRect' || prst === 'roundSameRect') style.borderRadius = '12px';
                     if (prst === 'ellipse') style.borderRadius = '50%';
                     const defaultPt = phType === 'title' || phType === 'ctrTitle' ? 40 : phType === 'subTitle' ? 24 : 18;
                     const tx = txBodyToHtml(xKid(node, 'txBody'),
-                        Object.assign({}, ctx, { defaultPt, isBody: phType === 'body' || phType === 'subTitle' }));
+                        Object.assign({}, nodeCtx, { defaultPt, isBody: phType === 'body' || phType === 'subTitle' }));
                     if (tx.first.color) style.color = tx.first.color;
                     if (tx.first.fontFamily) style.fontFamily = tx.first.fontFamily;
                     if (tx.first.fontSizePx) style.fontSize = tx.first.fontSizePx + 'px';
@@ -5050,7 +5284,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     let fillImage = '';
                     if (blipFill){
                         const fb = xFirst(blipFill, 'blip');
-                        const fr = fb ? rels[xRelId(fb)] : null;
+                        const fr = fb ? nodeRels[xRelId(fb)] : null;
                         if (fr && fr.mode === 'External' && /^https?:/i.test(fr.target)) fillImage = fr.target;
                         else if (fr) fillImage = (await mediaDataUrl(fr.part)) || '';
                     }
@@ -5062,70 +5296,75 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     if (tx.anchor === 'ctr') el.valign = 'middle'; else if (tx.anchor === 'b') el.valign = 'bottom';
                     finish(el);
                 }
-                // A group we exported from SmartArt (or any group of named SmartArt
-                // shapes) comes back as a SmartArt element with exact geometry.
+                // A group we exported from SmartArt (or any group of named
+                // SmartArt shapes) comes back as a SmartArt element with exact
+                // geometry. Our export also embeds layout/levels in an
+                // nvPr extension so the round-trip keeps them.
                 function smartArtGroupInfo(node){
                     const cNvPr = xFirst(xKid(node,'nvGrpSpPr'), 'cNvPr');
+                    const name = cNvPr ? (cNvPr.getAttribute('name') || '') : '';
                     const kids = [...node.children].filter(c => c.localName === 'sp');
                     const named = kids.filter(c => {
                         const cn = xFirst(c, 'cNvPr');
                         return cn && cn.getAttribute('name') === 'SmartArt Shape';
                     });
-                    if ((cNvPr && cNvPr.getAttribute('name') === 'SmartArt') || named.length >= 2)
-                        return { cNvPr, shapes: named.length ? named : kids };
+                    // Only this group's own nvPr extension counts; a plain
+                    // group that merely contains a SmartArt group must not
+                    // be mistaken for one.
+                    const nvPr = xKid(xKid(node,'nvGrpSpPr'), 'nvPr');
+                    const ext = nvPr ? (xDesc(nvPr, 'smartart')[0] || null) : null;
+                    if (ext || name === 'SmartArt' || /^SmartArt\b/.test(name) || named.length >= 2)
+                        return { cNvPr, ext };
                     return null;
                 }
-                function convertSmartArtGroup(node, transform, info){
+                function convertSmartArtGroup(node, transform, info, opts){
+                    opts = opts || {};
                     const grpPr = xKid(node, 'grpSpPr');
                     const xf = grpPr ? xfrmOf(grpPr) : null;
                     if (!xf) return false;
                     const xfrmEl = grpPr ? xKid(grpPr, 'xfrm') : null;
                     const chOff = xfrmEl ? xKid(xfrmEl, 'chOff') : null;
                     const chExt = xfrmEl ? xKid(xfrmEl, 'chExt') : null;
-                    const baseX = chOff ? +chOff.getAttribute('x') : 0;
-                    const baseY = chOff ? +chOff.getAttribute('y') : 0;
-                    const baseW = chExt ? +chExt.getAttribute('cx') : xf.cx;
-                    const baseH = chExt ? +chExt.getAttribute('cy') : xf.cy;
-                    if (!baseW || !baseH) return false;
-                    const items = info.shapes.map(sp => {
-                        const spPr = xKid(sp, 'spPr');
-                        const sxf = spPr ? xfrmOf(spPr) : null;
-                        if (!sxf) return null;
-                        const geom = spPr ? xKid(spPr, 'prstGeom') : null;
-                        const fill = spPr ? fillColorOf(spPr, theme) : null;
-                        const line = spPr ? lineOf(spPr, theme) : null;
-                        const tx = xKid(sp, 'txBody');
-                        const text = tx ? xKids(tx,'p').map(pp =>
-                            xDesc(pp,'t').map(t => t.textContent).join('')).filter(Boolean).join('\n') : '';
-                        return { text, level: 0, color: fill ? fill.hex : '',
-                            geom: { x:(sxf.x-baseX)/baseW, y:(sxf.y-baseY)/baseH,
-                                w:sxf.cx/baseW, h:sxf.cy/baseH,
-                                prst: geom ? (geom.getAttribute('prst')||'roundRect') : 'roundRect',
-                                fill: fill ? fill.hex : '', line: line ? line.color : '',
-                                rot: sxf.rot || 0 } };
-                    }).filter(Boolean);
-                    const lines = [...node.children].filter(c => c.localName === 'cxnSp').map(cxn => {
-                        const spPr = xKid(cxn, 'spPr');
-                        const cxf = spPr ? xfrmOf(spPr) : null;
-                        if (!cxf) return null;
-                        const line = spPr ? lineOf(spPr, theme) : null;
-                        let x1=(cxf.x-baseX)/baseW, y1=(cxf.y-baseY)/baseH;
-                        let x2=x1+cxf.cx/baseW, y2=y1+cxf.cy/baseH;
-                        if (cxf.flipH){ const t=x1; x1=x2; x2=t; }
-                        if (cxf.flipV){ const t=y1; y1=y2; y2=t; }
-                        return { x1, y1, x2, y2, color: line ? line.color : '#a6a6a6' };
-                    }).filter(Boolean);
-                    const smartart = safeSmartArt({ layout:'process', items, lines });
+                    const frame = { x: chOff ? +chOff.getAttribute('x') : 0,
+                        y: chOff ? +chOff.getAttribute('y') : 0,
+                        cx: chExt ? +chExt.getAttribute('cx') : xf.cx,
+                        cy: chExt ? +chExt.getAttribute('cy') : xf.cy };
+                    if (!frame.cx || !frame.cy) return false;
+                    const drawn = diagramDrawingItems(node, frame, theme);
+                    let layout = 'process';
+                    const items = drawn.items;
+                    if (info.ext){
+                        const lo = info.ext.getAttribute('layout');
+                        if (SMARTART_LAYOUTS.includes(lo)) layout = lo;
+                        const levels = String(info.ext.getAttribute('levels') || '')
+                            .split(',').map(v => parseInt(v, 10));
+                        items.forEach((it, i) => { if (isFinite(levels[i])) it.level = levels[i]; });
+                        const title = info.ext.getAttribute('title');
+                        if (title) items.title = title;
+                    }
+                    const smartart = safeSmartArt({ layout, items, lines: drawn.lines,
+                        title: items.title || '' });
                     if (!smartart) return false;
-                    let gx=xf.x, gy=xf.y, gw=xf.cx, gh=xf.cy;
-                    if (transform){ gx=transform.x+(xf.x-transform.chX)*transform.sx;
-                        gy=transform.y+(xf.y-transform.chY)*transform.sy;
-                        gw=xf.cx*transform.sx; gh=xf.cy*transform.sy; }
+                    let gx = xf.x, gy = xf.y, gw = xf.cx, gh = xf.cy;
+                    let rot = xf.rot || 0, flipH = !!xf.flipH, flipV = !!xf.flipV;
+                    if (transform){
+                        const pose = matPose(transform);
+                        const [ccx, ccy] = matApply(transform, xf.x + xf.cx/2, xf.y + xf.cy/2);
+                        gw = xf.cx * pose.sx; gh = xf.cy * pose.sy;
+                        gx = ccx - gw/2; gy = ccy - gh/2;
+                        rot = (xf.rot || 0) + pose.rot;
+                        flipH = flipH !== pose.flipH;
+                    }
+                    const groupPath = Array.isArray(opts.groupPath) ? opts.groupPath : [];
+                    const rawName = info.cNvPr ? (info.cNvPr.getAttribute('name') || 'SmartArt') : 'SmartArt';
                     const el = { id: uid('el_'), type:'smartart', shapeType:'rect', animation:'',
-                        name: info.cNvPr ? (info.cNvPr.getAttribute('name')||'SmartArt') : 'SmartArt',
-                        alt: info.cNvPr ? (info.cNvPr.getAttribute('descr')||'') : '',
+                        name: /^SmartArt\b/.test(rawName) ? 'SmartArt' : rawName,
+                        alt: info.cNvPr ? (info.cNvPr.getAttribute('descr') || '') : '',
                         hidden: !!(info.cNvPr && info.cNvPr.getAttribute('hidden') === '1'),
-                        rotation: Math.round((xf.rot||0)*10)/10, flipH: !!xf.flipH, flipV: !!xf.flipV,
+                        groupPath: groupPath.slice(),
+                        groupId: groupPath.length ? groupPath[groupPath.length-1].id : '',
+                        masterDecor: !!opts.masterDecor,
+                        rotation: Math.round(rot*10)/10, flipH, flipV,
                         x: gx/slideW*100, y: gy/slideH*100,
                         width: Math.max(0.5, gw/slideW*100), height: Math.max(0.5, gh/slideH*100),
                         smartart, content:'',
@@ -5135,42 +5374,79 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             fontWeight:'normal', fontStyle:'normal', textDecoration:'none',
                             zIndex: 10 + elements.length, borderRadius:'0px', padding:'0px' } };
                     elements.push(el);
-                    if (info.cNvPr && info.cNvPr.getAttribute('id'))
+                    if (!opts.masterDecor && info.cNvPr && info.cNvPr.getAttribute('id'))
                         idToElement[info.cNvPr.getAttribute('id')] = el;
                     return true;
                 }
-                async function walkTree(parent, transform){
+                // Walk a shape tree. grpSp children keep their group identity
+                // (groupPath, outer -> inner) so export can re-emit grpSp;
+                // the affine transform bakes group scale/rotate/flip into
+                // each child's pose for display.
+                async function walkTree(parent, transform, opts){
+                    if (!parent) return;
+                    opts = opts || {};
                     for (const node of [...parent.children]){
+                        if (elements.length >= 500) return;
                         if (node.localName === 'grpSp'){
                             const saInfo = smartArtGroupInfo(node);
-                            if (saInfo && convertSmartArtGroup(node, transform, saInfo)) continue;
+                            if (saInfo && convertSmartArtGroup(node, transform, saInfo, opts)) continue;
                             const grpPr = xKid(node, 'grpSpPr');
                             const xf = grpPr ? xfrmOf(grpPr) : null;
-                            const chOff = grpPr && xFirst(xKid(grpPr,'xfrm'), 'chOff'), chExt = grpPr && xFirst(xKid(grpPr,'xfrm'), 'chExt');
+                            const xfrmEl = grpPr ? xKid(grpPr, 'xfrm') : null;
+                            const chOff = xfrmEl ? xKid(xfrmEl, 'chOff') : null;
+                            const chExt = xfrmEl ? xKid(xfrmEl, 'chExt') : null;
                             let t = transform;
                             if (xf && chOff && chExt){
-                                t = { x: xf.x, y: xf.y, chX: +chOff.getAttribute('x'), chY: +chOff.getAttribute('y'),
-                                    sx: xf.cx / (+chExt.getAttribute('cx') || xf.cx), sy: xf.cy / (+chExt.getAttribute('cy') || xf.cy) };
-                                if (transform){ t.x = transform.x + (xf.x - transform.chX) * transform.sx;
-                                    t.y = transform.y + (xf.y - transform.chY) * transform.sy; t.sx *= transform.sx; t.sy *= transform.sy; }
+                                const gm = groupMatrix(xf,
+                                    { x:+chOff.getAttribute('x'), y:+chOff.getAttribute('y') },
+                                    { cx:+chExt.getAttribute('cx'), cy:+chExt.getAttribute('cy') });
+                                t = transform ? matMul(transform, gm) : gm;
                             }
-                            await walkTree(node, t);
+                            const cNvPr = xFirst(xKid(node, 'nvGrpSpPr'), 'cNvPr');
+                            const gname = cNvPr ? (cNvPr.getAttribute('name') || 'Group') : 'Group';
+                            const groupPath = (Array.isArray(opts.groupPath) ? opts.groupPath : [])
+                                .concat([{ id: uid('grp_'), name: gname.slice(0, 200) }]).slice(-8);
+                            await walkTree(node, t, Object.assign({}, opts, { groupPath }));
                         } else if (node.localName === 'AlternateContent'){
                             const choice = xKid(node, 'Choice');
                             const fallback = xKid(node, 'Fallback');
                             const inner = choice ? [...choice.children].find(c =>
                                 ['sp','pic','graphicFrame','cxnSp','grpSp'].includes(c.localName)) : null;
                             const fallbackTree = fallback ? (xFirst(fallback, 'spTree') || fallback) : null;
-                            if (inner && inner.localName === 'grpSp') await walkTree(inner, transform);
-                            else if (inner) await convertShape(inner, transform, fallbackTree);
-                            else if (fallbackTree) await walkTree(fallbackTree, transform);
+                            if (inner && inner.localName === 'grpSp')
+                                await walkTree({ children:[inner] }, transform, opts);
+                            else if (inner) await convertShape(inner, transform, fallbackTree, opts);
+                            else if (fallbackTree) await walkTree(fallbackTree, transform, opts);
                         } else if (['sp','pic','graphicFrame','cxnSp'].includes(node.localName)){
-                            await convertShape(node, transform);
+                            await convertShape(node, transform, null, opts);
                         }
                     }
                 }
+                // Master/layout decor first (behind slide shapes), honouring
+                // showMasterSp. Placeholders are skipped inside convertShape;
+                // empty shapes are dropped so no invisible boxes remain.
+                if (slideShowMaster && (masterDoc || layoutDoc)){
+                    const decorStart = elements.length;
+                    if (masterDoc && layoutShowMaster)
+                        await walkTree(xFirst(masterDoc, 'spTree'), null,
+                            { rels: masterRels, masterDecor: true });
+                    if (layoutDoc)
+                        await walkTree(xFirst(layoutDoc, 'spTree'), null,
+                            { rels: layoutRels, masterDecor: true });
+                    const hasText = el => /[^\s<>]/.test(String(el.content || '')
+                        .replace(/<[^>]*>/g, ''));
+                    const kept = elements.slice(decorStart).filter(el =>
+                        ['image','table','chart','smartart','media'].includes(el.type) ||
+                        hasText(el) || el.gradient || el.fillImage ||
+                        (el.style && el.style.backgroundColor &&
+                            el.style.backgroundColor !== 'transparent') ||
+                        (el.style && el.style.borderWidth && el.style.borderWidth !== '0px'))
+                        .slice(0, 120);
+                    elements.splice(decorStart, elements.length - decorStart, ...kept);
+                    elements.forEach((el, i) => { el.style.zIndex = 10 + i; });
+                }
                 const spTree = xFirst(doc, 'spTree');
-                if (spTree) await walkTree(spTree, null);
+                if (spTree) await walkTree(spTree, null, { rels });
                 // Transition (incl. morph inside mc:AlternateContent, duration, auto-advance)
                 let transition = 'trans-fade', transitionName = '', transitionDur = 0,
                     transitionAdvance = 0, transitionAdvClick = true;
@@ -5459,52 +5735,77 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             return '<a:gradFill rotWithShape="1"><a:gsLst>' + stops + '</a:gsLst><a:lin ang="' +
                 Math.round((grad.angle || 0) * 60000) + '" scaled="1"/></a:gradFill>';
         }
-        // SmartArt -> grouped native shapes (editable in PowerPoint, no repair risk
-        // from hand-written diagram layout parts).
-        function smartArtGroupXml(el, off, ext, spid){
+        // SmartArt -> grouped native shapes (editable in PowerPoint, no repair
+        // risk from hand-written diagram layout parts). Layout/levels/title
+        // ride in an nvPr extension so re-import restores the SmartArt data,
+        // not just its shapes; geometry/fill/line/flip/adj/alpha/font size
+        // are written per shape.
+        function smartArtGroupXml(el, xf, spid){
+            const sm=safeSmartArt(el.smartart);
             const {shapes,lines}=smartArtShapes(el);
-            let childId=1000+spid*100;
+            const off={x:xf.x,y:xf.y}, ext={cx:xf.cx,cy:xf.cy};
+            let childId=10000+spid*200;
             const emu=(frac,total)=>Math.round(frac*total);
+            const alphaXml=a=>(a!=null&&a<1)?'<a:alpha val="'+Math.round(a*100000)+'"/>':'';
             const shapeXml=(sh)=>{
                 const id=childId++;
                 const x=emu(sh.x,ext.cx), y=emu(sh.y,ext.cy);
                 const cx=Math.max(12700,emu(sh.w,ext.cx)), cy=Math.max(12700,emu(sh.h,ext.cy));
                 const rot=sh.rot?' rot="'+Math.round(sh.rot*60000)+'"':'';
-                const xfrm='<a:xfrm'+rot+'><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>';
+                const flip=(sh.flipH?' flipH="1"':'')+(sh.flipV?' flipV="1"':'');
+                const xfrm='<a:xfrm'+rot+flip+'><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>';
                 if(sh.prst==='line'||sh.prst==='straightConnector1'){
+                    const lw=sh.lineWidthPt?Math.round(sh.lineWidthPt*12700):19050;
                     return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="'+id+'" name="Connector"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>'+
                         '<p:spPr>'+xfrm+'<a:prstGeom prst="straightConnector1"><a:avLst/></a:prstGeom>'+
-                        '<a:ln w="19050"><a:solidFill><a:srgbClr val="'+pptxHex(sh.line||sh.fill,'A6A6A6')+'"/></a:solidFill></a:ln></p:spPr></p:cxnSp>';
+                        '<a:ln w="'+lw+'"><a:solidFill><a:srgbClr val="'+pptxHex(sh.line||sh.fill,'A6A6A6')+'">'+
+                        alphaXml(sh.lineAlpha)+'</a:srgbClr></a:solidFill></a:ln></p:spPr></p:cxnSp>';
                 }
-                const fill=sh.fill?'<a:solidFill><a:srgbClr val="'+pptxHex(sh.fill,'C43E1C')+'"/></a:solidFill>':'<a:noFill/>';
-                const ln=sh.line?'<a:ln w="12700"><a:solidFill><a:srgbClr val="'+pptxHex(sh.line,'FFFFFF')+'"/></a:solidFill></a:ln>'
+                const fill=sh.fill?'<a:solidFill><a:srgbClr val="'+pptxHex(sh.fill,'C43E1C')+'">'+
+                    alphaXml(sh.alpha)+'</a:srgbClr></a:solidFill>':'<a:noFill/>';
+                const ln=sh.line?'<a:ln w="'+(sh.lineWidthPt?Math.round(sh.lineWidthPt*12700):12700)+'">'+
+                    '<a:solidFill><a:srgbClr val="'+pptxHex(sh.line,'FFFFFF')+'">'+alphaXml(sh.lineAlpha)+
+                    '</a:srgbClr></a:solidFill></a:ln>'
                     :'<a:ln><a:noFill/></a:ln>';
-                const fontPt=Math.max(8,Math.min(32,(cy/914400)*72*0.3));
+                const fontPt=sh.fontPt?Math.max(6,Math.min(96,sh.fontPt))
+                    :Math.max(8,Math.min(32,(cy/914400)*72*0.3));
                 const paras=String(sh.text||'').split('\n').map(line=>
                     '<a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-US" sz="'+Math.round(fontPt*100)+'" b="1">'+
                     '<a:solidFill><a:srgbClr val="'+pptxHex(sh.textColor,'FFFFFF')+'"/></a:solidFill>'+
                     '<a:latin typeface="Calibri"/></a:rPr><a:t>'+xmlEsc(line)+'</a:t></a:r>'+
                     '<a:endParaRPr lang="en-US"/></a:p>').join('')||'<a:p/>';
                 const prst=/^[a-zA-Z][a-zA-Z0-9]*$/.test(sh.prst)?sh.prst:'roundRect';
+                const avLst=(sh.adj&&sh.adj.length)
+                    ? '<a:avLst>'+sh.adj.map((fmla,ai)=>'<a:gd name="adj'+(ai?ai+1:'')+
+                        '" fmla="'+xmlEsc(fmla)+'"/>').join('')+'</a:avLst>'
+                    : '<a:avLst/>';
                 return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="SmartArt Shape"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'+
-                    '<p:spPr>'+xfrm+'<a:prstGeom prst="'+prst+'"><a:avLst/></a:prstGeom>'+fill+ln+'</p:spPr>'+
+                    '<p:spPr>'+xfrm+'<a:prstGeom prst="'+prst+'">'+avLst+'</a:prstGeom>'+fill+ln+'</p:spPr>'+
                     '<p:txBody><a:bodyPr wrap="square" anchor="ctr"><a:normAutofit/></a:bodyPr><a:lstStyle/>'+paras+'</p:txBody></p:sp>';
             };
             const lineXml=(l)=>{
                 const id=childId++;
                 const x1=emu(l.x1,ext.cx), y1=emu(l.y1,ext.cy), x2=emu(l.x2,ext.cx), y2=emu(l.y2,ext.cy);
                 const flip=(x2<x1?' flipH="1"':'')+(y2<y1?' flipV="1"':'');
+                const lw=l.widthPt?Math.round(l.widthPt*12700):(l.arrow?38100:19050);
                 return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="'+id+'" name="Connector"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>'+
                     '<p:spPr><a:xfrm'+flip+'><a:off x="'+Math.min(x1,x2)+'" y="'+Math.min(y1,y2)+'"/>'+
                     '<a:ext cx="'+Math.max(1,Math.abs(x2-x1))+'" cy="'+Math.max(1,Math.abs(y2-y1))+'"/></a:xfrm>'+
                     '<a:prstGeom prst="straightConnector1"><a:avLst/></a:prstGeom>'+
-                    '<a:ln w="'+(l.arrow?38100:19050)+'"><a:solidFill><a:srgbClr val="'+pptxHex(l.color,'A6A6A6')+'"/></a:solidFill>'+
+                    '<a:ln w="'+lw+'"><a:solidFill><a:srgbClr val="'+pptxHex(l.color,'A6A6A6')+'"/></a:solidFill>'+
                     (l.arrow?'<a:tailEnd type="arrow"/>':'')+'</a:ln></p:spPr></p:cxnSp>';
             };
+            const gRot=xf.rot?' rot="'+Math.round(xf.rot*60000)+'"':'';
+            const gFlip=(xf.flipH?' flipH="1"':'')+(xf.flipV?' flipV="1"':'');
+            const extXml=sm?'<p:nvPr><p:extLst><p:ext uri="{8F3A2C41-6B7D-4E2A-9C15-3D5E7A1B2046}">'+
+                '<comfy:smartart xmlns:comfy="https://comfyoffice.example/slides" layout="'+xmlEsc(sm.layout)+
+                '" levels="'+shapes.map(sh=>sh.level||0).join(',')+'"'+
+                (sm.title?' title="'+xmlEsc(sm.title)+'"':'')+'/>'+
+                '</p:ext></p:extLst></p:nvPr>':'<p:nvPr/>';
             return '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="'+spid+'" name="'+xmlEsc(el.name||'SmartArt')+'"'+
                 (el.alt?' descr="'+xmlEsc(el.alt)+'"':'')+(el.hidden?' hidden="1"':'')+'/>'+
-                '<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'+
-                '<p:grpSpPr><a:xfrm><a:off x="'+off.x+'" y="'+off.y+'"/><a:ext cx="'+ext.cx+'" cy="'+ext.cy+'"/>'+
+                '<p:cNvGrpSpPr/>'+extXml+'</p:nvGrpSpPr>'+
+                '<p:grpSpPr><a:xfrm'+gRot+gFlip+'><a:off x="'+off.x+'" y="'+off.y+'"/><a:ext cx="'+ext.cx+'" cy="'+ext.cy+'"/>'+
                 '<a:chOff x="0" y="0"/><a:chExt cx="'+ext.cx+'" cy="'+ext.cy+'"/></a:xfrm></p:grpSpPr>'+
                 lines.map(lineXml).join('')+shapes.map(shapeXml).join('')+'</p:grpSp>';
         }
@@ -5569,6 +5870,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 shapeNodes.forEach((node, idx) => {
                     const m = manifest[idx];
                     if (!m) return;
+                    m.node = node;
                     const cNvPr = xFirst(node, 'cNvPr');
                     if (cNvPr){
                         m.spid = cNvPr.getAttribute('id');
@@ -5581,9 +5883,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         const xf = phSpPr ? xfrmOf(phSpPr) : null;
                         if (xf && spTree){
                             const grp = doc.importNode(parseFrag(
-                                smartArtGroupXml(m.el, {x:xf.x,y:xf.y}, {cx:xf.cx,cy:xf.cy},
-                                    parseInt(m.spid||'2',10))), true);
+                                smartArtGroupXml(m.el, xf, parseInt(m.spid||'2',10))), true);
                             spTree.replaceChild(grp, node);
+                            m.node = grp;
                             return;
                         }
                     }
@@ -5686,6 +5988,63 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                             } });
                     }
                 });
+                // Re-emit grpSp for grouped elements (groupPath outer->inner,
+                // or a plain UI groupId). Only consecutive runs are wrapped,
+                // so z-order is never changed; a group split by other shapes
+                // becomes several same-named groups. Child coordinates stay
+                // in slide space via chOff/chExt = the group bbox.
+                if (spTree){
+                    const pathOf = (el) => {
+                        if (Array.isArray(el.groupPath) && el.groupPath.length) return el.groupPath;
+                        if (el.groupId) return [{ id: el.groupId, name: 'Group' }];
+                        return [];
+                    };
+                    const slideWEmu = Math.round((deckMeta.widthIn || 13.333) * 914400);
+                    const slideHEmu = Math.round((deckMeta.heightIn || 7.5) * 914400);
+                    let groupSpid = 700000;
+                    const wrapGroups = (entries, depth) => {
+                        let i = 0;
+                        while (i < entries.length){
+                            const path = pathOf(entries[i].el);
+                            if (path.length <= depth){ i++; continue; }
+                            const gid = path[depth].id;
+                            let j = i;
+                            while (j < entries.length){
+                                const pp = pathOf(entries[j].el);
+                                if (pp.length <= depth || pp[depth].id !== gid) break;
+                                j++;
+                            }
+                            const run = entries.slice(i, j);
+                            if (run.length >= 2){
+                                let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                                run.forEach(m => {
+                                    const x = m.el.x/100*slideWEmu, y = m.el.y/100*slideHEmu;
+                                    const w = Math.max(1, m.el.width/100*slideWEmu);
+                                    const h = Math.max(1, m.el.height/100*slideHEmu);
+                                    minX = Math.min(minX, x); minY = Math.min(minY, y);
+                                    maxX = Math.max(maxX, x + w); maxY = Math.max(maxY, y + h);
+                                });
+                                const bx = Math.round(minX), by = Math.round(minY);
+                                const bw = Math.max(1, Math.round(maxX - minX));
+                                const bh = Math.max(1, Math.round(maxY - minY));
+                                const grp = doc.importNode(parseFrag(
+                                    '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="' + (groupSpid++) +
+                                    '" name="' + xmlEsc(path[depth].name || 'Group') + '"/>' +
+                                    '<p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
+                                    '<p:grpSpPr><a:xfrm><a:off x="' + bx + '" y="' + by + '"/>' +
+                                    '<a:ext cx="' + bw + '" cy="' + bh + '"/>' +
+                                    '<a:chOff x="' + bx + '" y="' + by + '"/>' +
+                                    '<a:chExt cx="' + bw + '" cy="' + bh + '"/></a:xfrm></p:grpSpPr></p:grpSp>'), true);
+                                const firstNode = run[0].node;
+                                firstNode.parentNode.insertBefore(grp, firstNode);
+                                run.forEach(m => grp.appendChild(m.node));
+                                wrapGroups(run, depth + 1);
+                            }
+                            i = j;
+                        }
+                    };
+                    wrapGroups(manifest.filter(m => m && m.node && m.el), 0);
+                }
                 if (relAdditions.length){
                     const relPath = 'ppt/slides/_rels/slide' + (i + 1) + '.xml.rels';
                     const relFile = zip.file(relPath);
@@ -6029,7 +6388,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     </script>
 
 <!-- comfy-update-check -->
-<!-- ComfyOffice Slides v3.2: rulers, zoom, context menu, icons, slide background,
+<!-- ComfyOffice Slides v3.3: Save locally (HH:MM) status, SmartArt PPTX
+     round-trip, grpSp group preservation, master/layout decor import.
+     v3.2: rulers, zoom, context menu, icons, slide background,
      animation timeline, laser pointer, PDF export, P2P collaboration.
      Single-file / offline: no external requests are added by this module
      (optional STUN only if the user explicitly enables it for P2P). -->
@@ -7687,7 +8048,7 @@ function injectUi(){
     laserBtn.parentElement.appendChild(holder);
   }
 }
-/* wrap core functions so v3.2 surfaces stay in sync */
+/* wrap core functions so v3.2/v3.3 surfaces stay in sync */
 var origRenderActive=renderActiveSlide;
 renderActiveSlide=function(){
   origRenderActive();
@@ -7725,7 +8086,7 @@ window.ComfySlidesV31={
 
 <script>
 (function () {
-  var CURRENT_VERSION = "3.2";
+  var CURRENT_VERSION = "3.3";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
