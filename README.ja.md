@@ -9,7 +9,7 @@
 文書、表計算、プレゼンテーション、PDFをブラウザでそのまま。
 インストール不要。アカウント不要。サーバー不要。オフラインで動きます。
 
-[![Version](https://img.shields.io/badge/version-3.1-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v3.1)
+[![Version](https://img.shields.io/badge/version-3.2-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v3.2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyOffice/)
 [![Offline](https://img.shields.io/badge/works-offline-success)](#始め方)
@@ -35,6 +35,11 @@
 - **慣れた画面**: 多くの人がすでに知っているオフィスソフトをモデルにしたリボン形式のツールバーなので、覚えることはほとんどありません。
 - **P2P共同編集（v3.1で新規追加）:** 4アプリすべてで、手動のコード交換（シグナリングサーバーなし）とAES-GCM暗号化によるWebRTCのP2P共同編集ができます。実装はされていますが、**実機同士では未検証**です。v3.1の更新内容と「既知の制限」をご覧ください。
 - **AI機能はありません:** ComfyOfficeにはAIによる文章作成、生成、解析の機能はなく、文書をAIサービスへ送信することもありません。
+
+## v3.2の更新内容
+
+- **PDFメニュー画面:** ComfyOffice PDFもNotes、Grids、Slidesと同じバックステージメニューで起動するようになりました。赤いサイドバー、ダークな作業領域、カードとドラッグ＆ドロップ領域を備えています。FileタブまたはEscで開閉できます。
+- **デザイン統一:** PDFの開始画面がシリーズ全体と揃いました。
 
 ## v3.1の更新内容
 

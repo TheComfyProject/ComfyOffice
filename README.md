@@ -9,7 +9,7 @@
 Documents, spreadsheets, presentations, and PDFs: right in your browser.
 No install. No account. No server. Works offline.
 
-[![Version](https://img.shields.io/badge/version-3.1-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v3.1)
+[![Version](https://img.shields.io/badge/version-3.2-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v3.2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyOffice/)
 [![Offline](https://img.shields.io/badge/works-offline-success)](#getting-started)
@@ -36,7 +36,12 @@ No install. No account. No server. Works offline.
 - **P2P co-editing (new in v3.1):** all four apps can co-edit peer-to-peer over WebRTC with manual code exchange (no signaling server) and AES-GCM encryption. It is implemented but **not yet verified between real devices** — see the v3.1 notes and Known Limitations.
 - **No AI features:** ComfyOffice does not include AI writing, AI generation, or AI analysis features, and it does not send your documents to an AI service.
 
-## What is new in v3.1
+## What is new in v3.2
+
+- **PDF menu screen:** ComfyOffice PDF now opens with the same backstage menu as Notes, Grids and Slides, with a red sidebar, dark workspace, template-style cards and a drag and drop area. Press File or Esc to open and close it.
+- **Unified design:** the PDF start screen now matches the rest of the suite.
+
+## What was new in v3.1
 
 ### Notes
 
