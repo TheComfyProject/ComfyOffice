@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ComfyOffice PDF v3.1</title>
+<title>ComfyOffice PDF v3.2</title>
 <!-- Self-contained: PDF.js 3.11.174 (Apache-2.0) + @cantoo/pdf-lib 2.11.1 (MIT) embedded. No CDN, works offline. -->
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAC3ElEQVR4nO2bX0hTURzHP+6Pqzath/7qhgplKVlQj4GIIJFmEhQIFkNJCHwNhN6DosBI6qWnIHsIHxKZPvQXn4VKe2g91JZ7sodoCsJyrpd2mdvdnHXOzu7d+cBgf87O+f4+93cvd3cbaCqbqu0Mftp8PCUriEiufPlUdF1FDbRK4dkUI6LgAKsWnk0hEY58L9ileChci6kAOxWfJl9NOQLsWHwas9ry7gKVwiYBdt76abJrdIleYCC8KGSe1bk5poZHhMxVCKMDynHr9z1+KGXezFrL/hggS0KashcAciVYQgDIk2AZASBHgqUEgHgJlhMAYiVYUgCIkyD8REgUvvb2kqxj2Q4QhRagOoBqtADVAVSjBagOoBotQHUA1WgBqgOoRgtQHUA1FS9A+MfhiaNtxn3nDg/eujqaLpyn9dogDrcbgJm+S/z8HAagyunE7fXiC/jxd3ZwLHgVd40vZ1wme0+e4OzzCSF5pXRAY28PA+FFul9M8ju+wsf747y/O2Y6rn9hnq5nT9h18AAL44+YuXiZteVl0/nSN1HFg+RdoLapEX9XJwDR0Kx5AJeLPUcO0z4+Rk1DA6tLMeZv3ZEZa/P60ldIFfeFU5XTSeCvrNibd2ysr8tMZSD1klg8EiX26i0ADT3nthy/c/8+ADYSCRK/4sbzkekQkemQ8bhlKMip0RtCMkoRkA7s9Hjw1h2ieaCf1uGhLd+3tvwDAEd1NdW7a43nG3t7OHPvtoyocgT8S+BUMsnSy9cA+Ds7cLhKc71W+VXhVDJJ/Os3Pow9YCX6HV/Az+mboyVbX6mAyHSIaGgWt8+Lt76etpHrtAwGjfOAUqDkBxLdU5NFzVXsuP+h4k+FtQDVAVSjBagOoBotQHUA1WgBqgOoxhCwnb+ZWJ3MWiu+A3K2ejn+Zlgk2Z1e8R2QI8DOxwKz2kw7wI4S8tWUdxewk4RCteg/Tm5nQquIsFP3amTzB9WhzAGdN5a0AAAAAElFTkSuQmCC">
 <style>
@@ -133,18 +133,39 @@ footer .spacer{flex:1}
 footer button{padding:2px 7px;border-radius:3px;color:var(--text)}
 footer button:hover{background:var(--hover)}
 footer input[type=number]{width:48px;border:1px solid var(--border);border-radius:3px;padding:2px 4px;text-align:center}
-#backstage{position:fixed;inset:0;background:#fff;z-index:100;display:none}
+#backstage{position:fixed;inset:0;background:rgba(17,24,39,.95);color:#fff;z-index:100;display:none;font-size:14px}
 #backstage.open{display:flex}
-#backstage .bs-side{width:220px;background:var(--pdf-dark);color:#fff;padding:18px 0;display:flex;flex-direction:column;gap:2px}
-#backstage .bs-side button{color:#fff;text-align:left;padding:11px 22px;font-size:14px}
-#backstage .bs-side button:hover{background:rgba(255,255,255,.14)}
-#backstage .bs-main{flex:1;padding:36px 44px;overflow-y:auto}
-#backstage h2{font-weight:300;font-size:30px;margin-bottom:18px}
-.bs-actions{display:flex;gap:14px;flex-wrap:wrap}
-.bs-card{width:200px;border:1px solid var(--border);border-radius:6px;padding:18px;cursor:pointer;text-align:left;background:#fff}
-.bs-card:hover{border-color:var(--pdf);box-shadow:0 2px 10px rgba(0,0,0,.12)}
-.bs-card h3{font-size:15px;margin-bottom:6px;color:var(--pdf-dark)}
-.bs-card p{font-size:12px;color:var(--muted);line-height:1.5}
+#backstage .bs-side{width:256px;flex:none;background:#a4262c;color:#fff;padding:24px;display:flex;flex-direction:column;justify-content:space-between;border-right:1px solid #7f1d1d}
+#backstage .bs-side nav{display:flex;flex-direction:column;gap:8px}
+#backstage .bs-side button{color:#fee2e2;text-align:left;padding:8px 12px;font-size:14px;font-weight:500;border-radius:4px;display:flex;align-items:center;gap:12px;width:100%}
+#backstage .bs-side button:hover{background:rgba(255,255,255,.1);color:#fff}
+#backstage .bs-side button.bs-active{background:rgba(255,255,255,.1);color:#fff}
+#backstage #bs-back{color:#fecaca;font-weight:600;font-size:14px;padding:0;margin-bottom:32px;width:auto}
+#backstage #bs-back:hover{background:none;color:#fff}
+#backstage .bs-side .bs-icon{width:20px;text-align:center;flex:none;font-size:15px}
+#backstage .bs-version{font-size:12px;color:#fca5a5;line-height:1.5}
+#backstage .bs-version strong{font-weight:600;color:#fecaca}
+#backstage .bs-main{flex:1;min-width:0;padding:32px;overflow-y:auto;background:#111827;color:#f3f4f6}
+#backstage .bs-inner{max-width:896px}
+#backstage h2{font-weight:300;font-size:24px;margin-bottom:24px;padding-bottom:8px;border-bottom:1px solid #374151}
+.bs-actions{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:24px}
+.bs-card{border:1px solid #374151;border-radius:8px;padding:16px;cursor:pointer;text-align:left;background:#1f2937;color:#f3f4f6;transition:border-color .15s}
+.bs-card:hover{border-color:#ef4444}
+.bs-card .bs-preview{height:144px;background:#fff;border-radius:4px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:36px;overflow:hidden;position:relative}
+.bs-card:hover .bs-preview{background:#fef2f2}
+.bs-card .bs-preview .bs-lines{position:absolute;left:14px;right:14px;top:16px}
+.bs-card .bs-preview .bs-lines i{display:block;height:5px;background:#e5e7eb;margin-bottom:7px;border-radius:2px}
+.bs-card .bs-preview .bs-lines i:first-child{height:7px;background:#a4262c;width:55%}
+.bs-card h3{font-size:14px;font-weight:500;margin-bottom:4px;text-align:center;color:#f3f4f6}
+.bs-card p{font-size:12px;color:#9ca3af;line-height:1.5;text-align:center}
+.bs-drop{margin-top:32px;border:2px dashed #374151;border-radius:8px;background:#1f2937;padding:32px;text-align:center;color:#d1d5db}
+.bs-drop .bs-drop-icon{font-size:34px;color:#ef4444;margin-bottom:10px}
+.bs-drop strong{display:block;font-size:16px;color:#fff;margin-bottom:6px}
+.bs-drop p{font-size:13px;color:#9ca3af;margin-bottom:16px}
+.bs-drop button{background:#a4262c;color:#fff;font-weight:600;padding:8px 18px;border-radius:4px;font-size:14px}
+.bs-drop button:hover{background:#c0392b}
+#backstage .bs-note{margin-top:26px;color:#9ca3af;line-height:1.6;max-width:640px;font-size:13px}
+@media (max-width:768px){#backstage.open{flex-direction:column}#backstage .bs-side{width:100%;padding:16px}#backstage #bs-back{margin-bottom:14px}#backstage .bs-version{display:none}#backstage .bs-main{padding:20px}}
 dialog{border:none;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.35);padding:0;max-width:min(92vw,560px);width:100%}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 .dlg-head{background:var(--pdf-dark);color:#fff;padding:13px 18px;font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
@@ -238,7 +259,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div id="empty-state">
       <svg class="big-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5"/></svg>
       <h2>ComfyOffice PDF</h2>
-      <p>Open a PDF to view, annotate, fill forms and organize pages. v3.1 adds bookmarks, text/image extraction, form-field editing and P2P co-editing.<br>Everything runs locally in your browser — files are never uploaded.</p>
+      <p>Open a PDF to view, annotate, fill forms and organize pages. Bookmarks, text/image extraction, form-field editing and P2P co-editing included.<br>Everything runs locally in your browser — files are never uploaded.</p>
       <div style="display:flex;gap:10px">
         <button class="btn" id="empty-open">Open PDF</button>
         <button class="btn secondary" id="empty-new">New blank PDF</button>
@@ -262,29 +283,38 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <button id="fit-width" title="Fit width">Fit width</button>
   <button id="fit-page" title="Fit page">Fit page</button>
 </footer>
-<div id="backstage">
+<div id="backstage" class="open">
   <div class="bs-side">
-    <button id="bs-back">&#8592; Back</button>
-    <button data-bs="open">Open</button>
-    <button data-bs="new">New blank</button>
-    <button data-bs="save">Save</button>
-    <button data-bs="saveas">Save As</button>
-    <button data-bs="encrypt">Save with password</button>
-    <button data-bs="compress">Compress &amp; save</button>
-    <button data-bs="print">Print</button>
-    <button data-bs="info">Document info</button>
-  </div>
-  <div class="bs-main">
-    <h2>ComfyOffice PDF</h2>
-    <div class="bs-actions">
-      <button class="bs-card" data-bs="open"><h3>Open</h3><p>Open a PDF from this device. Password-protected PDFs are supported.</p></button>
-      <button class="bs-card" data-bs="new"><h3>New blank</h3><p>Start with a blank page you can annotate and save as PDF.</p></button>
-      <button class="bs-card" data-bs="save"><h3>Save</h3><p>Download the PDF with annotations and form values included.</p></button>
-      <button class="bs-card" data-bs="encrypt"><h3>Save with password</h3><p>Encrypt the exported PDF (AES-256) with permissions.</p></button>
-      <button class="bs-card" data-bs="info"><h3>Document info</h3><p>Metadata, security and permissions of the open document.</p></button>
+    <div>
+      <button id="bs-back">&#8592;&nbsp; Back to Document</button>
+      <nav>
+        <button data-bs="new" class="bs-active"><span class="bs-icon">+</span><span>New blank PDF</span></button>
+        <button data-bs="open"><span class="bs-icon">&#128193;</span><span>Open</span></button>
+        <button data-bs="save"><span class="bs-icon">&#128190;</span><span>Save / Export As...</span></button>
+        <button data-bs="encrypt"><span class="bs-icon">&#128274;</span><span>Save with password</span></button>
+        <button data-bs="compress"><span class="bs-icon">&#128230;</span><span>Compress &amp; save</span></button>
+        <button data-bs="print"><span class="bs-icon">&#128424;</span><span>Print</span></button>
+        <button data-bs="info"><span class="bs-icon">&#8505;</span><span>Document info</span></button>
+      </nav>
     </div>
-    <p style="margin-top:26px;color:#605e5c;line-height:1.6;max-width:560px">ComfyOffice PDF is part of the ComfyOffice suite (Notes, Grids, Slides, PDF). v3.1 — bookmarks, text/image extraction, form-field &amp; annotation editing, and encrypted P2P co-editing. It runs entirely offline in a single HTML file. Your document is autosaved locally in this browser (IndexedDB) and never sent anywhere.</p>
+    <div class="bs-version"><strong>ComfyOffice PDF</strong><br>Version 3.2</div>
   </div>
+  <div class="bs-main"><div class="bs-inner">
+    <h2>Create New PDF</h2>
+    <div class="bs-actions">
+      <button class="bs-card" data-bs="new"><div class="bs-preview">+</div><h3>Blank PDF</h3><p>Start with a blank page you can annotate and save.</p></button>
+      <button class="bs-card" data-bs="open"><div class="bs-preview"><div class="bs-lines"><i></i><i></i><i></i><i style="width:70%"></i></div></div><h3>Open PDF</h3><p>Open a PDF from this device. Password-protected PDFs are supported.</p></button>
+      <button class="bs-card" data-bs="save"><div class="bs-preview"><div class="bs-lines"><i></i><i style="width:80%"></i><i></i><i style="width:60%"></i></div></div><h3>Save</h3><p>Download the PDF with annotations and form values included.</p></button>
+      <button class="bs-card" data-bs="encrypt"><div class="bs-preview" style="font-size:30px">&#128274;</div><h3>Save with password</h3><p>Encrypt the exported PDF (AES-256) with permissions.</p></button>
+    </div>
+    <div class="bs-drop">
+      <div class="bs-drop-icon">&#9729;</div>
+      <strong>Drag and Drop PDF file here</strong>
+      <p>View, annotate, fill forms and organize pages. Everything runs locally in your browser.</p>
+      <button data-bs="open">Browse Local Computer</button>
+    </div>
+    <p class="bs-note">ComfyOffice PDF is part of the ComfyOffice suite (Notes, Grids, Slides, PDF). It runs entirely offline in a single HTML file. Your document is autosaved locally in this browser (IndexedDB) and never sent anywhere.</p>
+  </div></div>
 </div>
 <dialog id="dlg"><div class="dlg-head"><span id="dlg-title"></span><button id="dlg-close" aria-label="Close">&times;</button></div><div class="dlg-body" id="dlg-body"></div><div class="dlg-foot" id="dlg-foot"></div></dialog>
 <input type="file" id="file-open" accept="application/pdf,.pdf" hidden>
@@ -2923,7 +2953,7 @@ async function handleAction(act) {
 }
 
 
-/* ---------- v3.1: bookmarks, extraction, form-field editing,
+/* ---------- v3.2: bookmarks, extraction, form-field editing,
    annotation editing, P2P co-editing (manual WebRTC signaling) ---------- */
 function downloadBlob(blob, name) {
   const url = URL.createObjectURL(blob);
@@ -4062,7 +4092,7 @@ function init() {
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && !typing && S.selectedId) { e.preventDefault(); duplicateAnnot(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b" && !typing) { e.preventDefault(); await addBookmarkDialog(); }
     else if ((e.key === "Delete" || e.key === "Backspace") && !typing && S.selectedId) { e.preventDefault(); deleteSelectedAnnot(); }
-    else if (e.key === "Escape" && !typing) { setTool("select"); selectAnnot(null); }
+    else if (e.key === "Escape" && !typing) { if ($("#backstage").classList.contains("open")) $("#backstage").classList.remove("open"); else { setTool("select"); selectAnnot(null); } }
     else if (e.key === "PageDown" && !typing) { e.preventDefault(); gotoPage(S.currentPage + 1); }
     else if (e.key === "PageUp" && !typing) { e.preventDefault(); gotoPage(S.currentPage - 1); }
   });
@@ -4086,12 +4116,12 @@ function init() {
 }
 document.addEventListener("DOMContentLoaded", init);
 // hooks for automated verification
-window.__comfyPdf = { S, openBytes, buildBytes, saveDocument, gotoPage, setTool, addAnnot, defaultAnnot, setFormValue, runSearch, insertPdfFiles, rotatePage, deletePage, duplicatePage, movePage, undo, redo, printDocument, addBookmark, extractText, extractImages, createFormField, deleteFormField, duplicateAnnot, editAnnotDialog, formFieldDialog, p2pCreateOffer, p2pJoinWithOffer, p2pAcceptAnswer, p2pDisconnect, p2pSend, p2pHandleWire, p2pDeriveKey, P2P, version: "3.1" };
+window.__comfyPdf = { S, openBytes, buildBytes, saveDocument, gotoPage, setTool, addAnnot, defaultAnnot, setFormValue, runSearch, insertPdfFiles, rotatePage, deletePage, duplicatePage, movePage, undo, redo, printDocument, addBookmark, extractText, extractImages, createFormField, deleteFormField, duplicateAnnot, editAnnotDialog, formFieldDialog, p2pCreateOffer, p2pJoinWithOffer, p2pAcceptAnswer, p2pDisconnect, p2pSend, p2pHandleWire, p2pDeriveKey, P2P, version: "3.2" };
 </script>
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "3.1";
+  var CURRENT_VERSION = "3.2";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
