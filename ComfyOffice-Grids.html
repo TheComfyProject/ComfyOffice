@@ -607,7 +607,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 
             <div class="text-xs text-emerald-300">
                 <p class="font-semibold">ComfyOffice Grids</p>
-                <p>Version 3.1</p>
+                <p>Version 3.2</p>
             </div>
         </div>
 
@@ -840,7 +840,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 <script>/* JSZip 3.10.1 (MIT) - embedded for offline XLSX support */
 /*!
 
-JSZip v3.10.1 - A JavaScript class for generating and reading zip files
+JSZip v3.20.1 - A JavaScript class for generating and reading zip files
 <http://stuartk.com/jszip>
 
 (c) 2009-2016 Stuart Knightley <stuart [at] stuartk.com>
@@ -2499,7 +2499,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 }
                 throw formulaError('#NUM!');
             }
-            // --- v3.1 functions ---
+            // --- v3.2 functions ---
             if (name === 'TEXTSPLIT') {
                 need(2, 3);
                 const text = toText(ev(0));
@@ -11788,7 +11788,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             v3OpenDialog('History & Snapshots', body, [{ label: 'Close', primary: true }]);
         }
         function exportWorkbookJson(baseTitle) {
-            const data = { app: 'ComfyOffice Grids', version: '3.1',
+            const data = { app: 'ComfyOffice Grids', version: '3.2',
                            exportedAt: new Date().toISOString(), payload: autosavePayload() };
             downloadBlob(JSON.stringify(data, null, 2), baseTitle + '.json',
                 'application/json;charset=utf-8');
@@ -11816,13 +11816,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         }
 
         // ============================================================
-        // v3.1 additions: completed function catalog, circular-reference
+        // v3.2 additions: completed function catalog, circular-reference
         // checker, chart editor dialog, pivot show-as, and P2P co-editing
         // (WebRTC manual signaling, AES-GCM encrypted data channel,
         // LWW-register CRDT sync + presence). No AI, no external requests
         // unless the user explicitly enables a public STUN server.
         // ============================================================
-        const APP_VERSION = '3.1';
+        const APP_VERSION = '3.2';
         Object.assign(FORMULA_CATALOG, {
             ACOS: ['ACOS(number)', 'Arccosine'], ASIN: ['ASIN(number)', 'Arcsine'],
             ATAN: ['ATAN(number)', 'Arctangent'], ATAN2: ['ATAN2(x_num, y_num)', 'Arctangent of x/y'],
@@ -11874,7 +11874,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             'ERROR.TYPE': ['ERROR.TYPE(error_val)', 'Code for an error value'],
             N: ['N(value)', 'Value converted to a number'], T: ['T(value)', 'Value converted to text'],
             SLN: ['SLN(cost, salvage, life)', 'Straight-line depreciation'],
-            // v3.1 new functions
+            // v3.2 new functions
             TEXTSPLIT: ['TEXTSPLIT(text, col_delimiter, [row_delimiter])', 'Splits text into an array'],
             TEXTBEFORE: ['TEXTBEFORE(text, delimiter, [instance_num])', 'Text before a delimiter'],
             TEXTAFTER: ['TEXTAFTER(text, delimiter, [instance_num])', 'Text after a delimiter'],
@@ -12716,7 +12716,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             v3OpenDialog('P2P Co-editing', body, [{ label: 'Close', primary: true }]);
         }
 
-        // --- v3.1 SETUP: ribbon buttons + presence hooks ---
+        // --- v3.2 SETUP: ribbon buttons + presence hooks ---
         function v31RibbonButton(ribbonId, label, title, onClick) {
             const ribbon = document.getElementById(ribbonId);
             if (!ribbon || document.getElementById('v31-' + label.replace(/\W+/g, '-'))) return;
@@ -12785,7 +12785,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "3.1";
+  var CURRENT_VERSION = "3.2";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
