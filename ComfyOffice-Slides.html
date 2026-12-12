@@ -769,7 +769,7 @@
 
             <div class="text-xs text-red-200">
                 <p class="font-semibold">ComfyOffice Slides</p>
-                <p>Version 3.3</p>
+                <p>Version 3.4</p>
             </div>
         </div>
 
@@ -6388,12 +6388,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     </script>
 
 <!-- comfy-update-check -->
-<!-- ComfyOffice Slides v3.3: Save locally (HH:MM) status, SmartArt PPTX
-     round-trip, grpSp group preservation, master/layout decor import.
-     v3.2: rulers, zoom, context menu, icons, slide background,
+<!-- ComfyOffice Slides v3.4: P2P collaboration hardening (operation log
+     with Lamport/vector clocks, atomic transactions, tombstones, IndexedDB
+     offline queue, reconnect backoff, invite links, diagnostics, optional
+     WebSocket signaling / TURN off by default). Save locally (HH:MM) status.
+     v3.3: SmartArt PPTX round-trip, grpSp group preservation, master/layout
+     decor import. v3.2: rulers, zoom, context menu, icons, slide background,
      animation timeline, laser pointer, PDF export, P2P collaboration.
      Single-file / offline: no external requests are added by this module
-     (optional STUN only if the user explicitly enables it for P2P). -->
+     (optional STUN/TURN/WebSocket signaling only if the user enables it). -->
 <style id="v31-style">
 .v31-btn{padding:8px;border:1px solid #e5e7eb;border-radius:6px;font-size:12px;font-weight:500;color:#374151;background:#fff;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .v31-btn:hover{background:#f3f4f6}.v31-btn.primary{background:#c43e1c;color:#fff;border-color:#c43e1c}.v31-btn.primary:hover{background:#a93218}
@@ -6442,17 +6445,24 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 .v31-remote-cursor .tag{position:absolute;left:14px;top:12px;color:#fff;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;white-space:nowrap}
 .v31-remote-laser{position:absolute;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
 .v31-peer-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.v34-state-badge{font-size:11px;font-weight:700;padding:2px 10px;border-radius:99px;background:#e5e7eb;color:#374151;text-transform:capitalize}
+.v34-state-badge[data-state="connected"]{background:#d1fae5;color:#065f46}
+.v34-state-badge[data-state="signaling"],.v34-state-badge[data-state="connecting"]{background:#dbeafe;color:#1e40af}
+.v34-state-badge[data-state="reconnecting"],.v34-state-badge[data-state="offline"]{background:#fef3c7;color:#92400e}
+.v34-state-badge[data-state="failed"]{background:#fee2e2;color:#991b1b}
+.v34-diagnostics{background:#111827;color:#d1fae5;border-radius:8px;padding:10px;font-size:11px;line-height:1.5;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.v34-thumb-badge{position:absolute;right:4px;bottom:4px;z-index:5;color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:99px;max-width:80%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
 @media print{#v31-ruler-h,#v31-ruler-v,#v31-ruler-corner,.v31-guide,#v31-context,#v31-timeline,#v31-laser-trail,.v31-modal{display:none!important}}
 </style>
 <script>
 (function(){
 'use strict';
-var V31='3.1';
+var V31='3.4';
 function $(id){return document.getElementById(id);}
 function el(tag,cls,html){var n=document.createElement(tag);if(cls)n.className=cls;if(html!=null)n.innerHTML=html;return n;}
 function esc(s){return escapeHtml(String(s==null?'':s));}
 function toast(m,t){try{showToast(m,t||'info');}catch(e){}}
-var prefs={rulers:true,laserColor:'#ef4444',laserSize:16,name:'',color:'#2563eb',iconColor:'#c43e1c',iconSize:64};
+var prefs={rulers:true,laserColor:'#ef4444',laserSize:16,name:'',color:'#2563eb',iconColor:'#c43e1c',iconSize:64,signalMode:'manual',signalUrl:'',turnEnabled:false,turnUrl:'',turnUser:''};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('comfyoffice-slides-v31-prefs')||'{}'));}catch(e){}
 function savePrefs(){try{localStorage.setItem('comfyoffice-slides-v31-prefs',JSON.stringify(prefs));}catch(e){}}
 function currentSlide(){return slides[currentSlideIndex]||null;}
@@ -7467,37 +7477,88 @@ async function exportPdfBlob(opts){
 }
 window.exportPdfBlob=exportPdfBlob;
 
-/* ================= P2P collaboration =================
-   WebRTC data channels with manual (copy/paste) signaling: no server.
-   - Host creates an offer code, guest pastes it and returns an answer code.
+/* ================= P2P collaboration (v3.4) =================
+   WebRTC data channels. Manual copy/paste signaling is the default and
+   needs no server; an optional WebSocket signaling relay and optional
+   TURN/STUN are off unless the user explicitly enables them.
    - Every message is AES-GCM encrypted (PBKDF2 key from the room password,
-     or from a secret inside the offer code when no password is set), on top
-     of WebRTC's own DTLS encryption.
-   - Sync is CRDT-like: last-writer-wins registers per slide / element /
-     ordering, stamped with a Lamport clock + actor id, with tombstones for
-     deletions. Concurrent edits to different elements merge; concurrent
-     edits to the same element resolve to the later stamp on every peer.
-   - Presence: name, color, current slide, selection, cursor and laser. */
+     or from a secret inside the manual offer code when no password is set),
+     on top of WebRTC's own DTLS encryption.
+   - Sync is an operation log over last-writer-wins registers (deck / slide
+     meta / element / slide position / element layer position), stamped
+     with a Lamport clock + site id, with tombstones for deletions.
+     Each edit batch is one atomic transaction: unique op id, site id,
+     per-site sequence, Lamport time, vector-clock parents (causal
+     metadata). Receivers deduplicate by op id / sequence, buffer
+     out-of-order transactions until their causal parents arrive, and
+     validate the whole transaction before applying any of it, so a
+     slide add/delete/reorder or element move/edit/layer change never
+     applies partially. Slide/element order uses fractional positions
+     (only the moved item gets a new position), so a reorder merges with
+     a concurrent edit instead of overwriting it.
+   - Unacknowledged transactions persist in IndexedDB (offline queue +
+     op log + session), survive reloads, and are resent on reconnect.
+     Presence (name, color, current slide, selection, cursor, laser) is
+     throttled and never persisted or queued.
+   - Invite links carry only the room id in the URL hash: no secret,
+     password, or SDP. */
+var COLLAB_STATES=['disconnected','signaling','connecting','connected','reconnecting','offline','failed'];
+function persistentSiteId(){
+  try{
+    var v=localStorage.getItem('comfyoffice-slides-site-id');
+    if(!v||!/^site_[A-Za-z0-9_-]{8,60}$/.test(v)){v=uid('site_');localStorage.setItem('comfyoffice-slides-site-id',v);}
+    return v;
+  }catch(e){return uid('site_');}
+}
 var collab={
-  actorId:uid('actor_'),lamport:0,registers:new Map(),snapshot:new Map(),
-  peers:new Map(),presence:new Map(),role:null,room:null,salt:null,key:null,
-  joined:false,applying:false,lastPresenceSent:0,cursor:null,pendingPeer:null
+  actorId:persistentSiteId()+'.'+uid('tab_'),lamport:0,seq:0,vector:{},
+  registers:new Map(),snapshot:new Map(),posCache:new Map(),
+  peers:new Map(),presence:new Map(),presenceSeq:0,presenceSeen:new Map(),
+  role:null,room:null,salt:null,secret:null,key:null,
+  joined:false,everJoined:false,applying:false,lastPresenceSent:0,cursor:null,pendingPeer:null,
+  state:'disconnected',queue:[],opLog:[],seenOps:new Set(),buffered:new Map(),
+  seenMsgs:new Map(),lastOpId:null,storage:'indexeddb',intentionalClose:false,
+  signaling:{mode:'manual',ws:null,url:'',turnEnabled:false,turnUrl:'',turnUser:''},
+  reconnect:{attempt:0,timer:null,nextDelayMs:0},
+  stats:{sent:0,received:0,applied:0,duplicates:0,buffered:0,rejected:0,replayDropped:0,
+    rateLimited:0,acks:0,syncs:0,reconnects:0,lastError:null}
 };
+function collabStatError(e){collab.stats.lastError=String(e&&e.message?e.message:e).slice(0,200);}
+function setCollabState(state,msg,kind){
+  if(COLLAB_STATES.indexOf(state)<0)state='failed';
+  collab.state=state;
+  if(msg)setCollabStatus(msg,kind);
+  updateCollabPeers();renderDiagnostics();
+}
+function connectedPeers(){
+  return [...collab.peers.values()].filter(function(p){return p.dc&&p.dc.readyState==='open';});
+}
+function refreshCollabState(msg,kind){
+  if(connectedPeers().length)setCollabState('connected',msg,kind);
+  else if(collab.reconnect.timer)setCollabState('reconnecting',msg,kind);
+  else if(collab.room&&(collab.joined||collab.everJoined))setCollabState('offline',msg,kind);
+  else if(collab.state!=='failed')setCollabState('disconnected',msg,kind);
+  else if(msg)setCollabStatus(msg,kind);
+  updateCollabPeers();
+}
+/* ---- encoding / crypto ---- */
 function b64urlEncode(bytes){
   var bin='';bytes.forEach(function(b){bin+=String.fromCharCode(b);});
   return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 function b64urlDecode(str){
-  str=str.replace(/-/g,'+').replace(/_/g,'/');
+  str=String(str).replace(/-/g,'+').replace(/_/g,'/');
   while(str.length%4)str+='=';
   var bin=atob(str),out=new Uint8Array(bin.length);
   for(var i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
   return out;
 }
-function encodeCode(obj){return 'CS31.'+b64urlEncode(new TextEncoder().encode(JSON.stringify(obj)));}
+function encodeCode(obj){return 'CS34.'+b64urlEncode(new TextEncoder().encode(JSON.stringify(obj)));}
 function decodeCode(code){
   code=String(code||'').trim();
-  if(code.startsWith('CS31.'))code=code.slice(5);
+  if(code.startsWith('CS34.'))code=code.slice(5);
+  else if(code.startsWith('CS31.'))code=code.slice(5);
+  if(code.length>200000)throw new Error('code too large');
   return JSON.parse(new TextDecoder().decode(b64urlDecode(code)));
 }
 async function deriveKey(password,saltB64,secret){
@@ -7507,6 +7568,12 @@ async function deriveKey(password,saltB64,secret){
     {name:'PBKDF2',salt:b64urlDecode(saltB64),iterations:150000,hash:'SHA-256'},
     material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 }
+async function roomSalt(room){
+  // Deterministic public salt for WebSocket mode (password stays secret);
+  // unique per room, so PBKDF2 output differs between rooms.
+  var digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('comfyoffice-slides-salt:'+room));
+  return b64urlEncode(new Uint8Array(digest).slice(0,16));
+}
 async function encryptMsg(obj){
   var iv=crypto.getRandomValues(new Uint8Array(12));
   var ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},collab.key,
@@ -7514,89 +7581,341 @@ async function encryptMsg(obj){
   return {t:'enc',iv:b64urlEncode(iv),ct:b64urlEncode(new Uint8Array(ct))};
 }
 async function decryptMsg(env){
+  if(typeof env.iv!=='string'||typeof env.ct!=='string'||env.iv.length>64||env.ct.length>16000000)
+    throw new Error('bad envelope');
   var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64urlDecode(env.iv)},collab.key,b64urlDecode(env.ct));
   return JSON.parse(new TextDecoder().decode(pt));
 }
-/* ---- deck <-> registers ---- */
-function collectLocal(){
-  var map=new Map();
-  map.set('deck',{title:($('presentation-title')||{}).value||'',meta:deckMeta,order:slides.map(function(s){return s.id;})});
-  slides.forEach(function(s){
-    var meta=Object.assign({},s);delete meta.elements;
-    map.set('slide:'+s.id,meta);
-    map.set('order:'+s.id,s.elements.map(function(e2){return e2.id;}));
-    s.elements.forEach(function(e2){map.set('el:'+s.id+':'+e2.id,e2);});
+/* ---- IndexedDB offline queue / op log / session ---- */
+var collabIdbPromise=null;
+function collabIdbOpen(){
+  if(collabIdbPromise)return collabIdbPromise;
+  collabIdbPromise=new Promise(function(resolve,reject){
+    if(!window.indexedDB)return reject(new Error('IndexedDB unavailable'));
+    var req=indexedDB.open('comfyoffice-slides-collab',1);
+    req.onupgradeneeded=function(){req.result.createObjectStore('kv');};
+    req.onsuccess=function(){resolve(req.result);};
+    req.onerror=function(){reject(req.error||new Error('IndexedDB open failed'));};
+    req.onblocked=function(){reject(new Error('IndexedDB blocked'));};
   });
-  return map;
+  collabIdbPromise.catch(function(){collabIdbPromise=null;collab.storage='memory';});
+  return collabIdbPromise;
 }
-function hashOf(v){return JSON.stringify(v);}
-function stampGreater(a,b){return a[0]!==b[0]?a[0]>b[0]:a[1]>b[1];}
-function setRegister(key,value,deleted,stamp){
-  var cur=collab.registers.get(key);
-  if(cur&&!stampGreater(stamp,cur.stamp))return false;
-  collab.registers.set(key,{stamp:stamp,value:deleted?null:value,deleted:!!deleted});
-  collab.lamport=Math.max(collab.lamport,stamp[0]);
-  return true;
+function collabIdb(mode,run){
+  return collabIdbOpen().then(function(db){return new Promise(function(resolve,reject){
+    var tx=db.transaction('kv',mode),req=run(tx.objectStore('kv'));
+    tx.oncomplete=function(){resolve(req?req.result:undefined);};
+    tx.onerror=function(){reject(tx.error||new Error('IndexedDB transaction failed'));};
+    tx.onabort=function(){reject(tx.error||new Error('IndexedDB transaction aborted'));};
+  });});
 }
-function initRegistersFromLocal(){
-  collab.registers.clear();
-  collectLocal().forEach(function(v,k){collab.registers.set(k,{stamp:[0,collab.actorId],value:JSON.parse(JSON.stringify(v)),deleted:false});});
-  refreshSnapshot();
+var persistCollabTimer=null;
+function persistCollabSession(){
+  if(!collab.room)return;
+  clearTimeout(persistCollabTimer);
+  persistCollabTimer=setTimeout(function(){
+    if(!collab.room)return;
+    var room=collab.room;
+    var data={
+      queue:collab.queue.slice(-500),opLog:collab.opLog.slice(-1000),
+      meta:{room:room,role:collab.role,everJoined:collab.everJoined,
+        vector:collab.vector,lamport:collab.lamport,seq:collab.seq,
+        seenOps:[...collab.seenOps].slice(-2000),
+        registers:[...collab.registers.entries()],
+        snapshot:[...collab.snapshot.entries()],savedAt:Date.now()}
+    };
+    collabIdb('readwrite',function(s){s.put(data.queue,'queue:'+room);s.put(data.opLog,'oplog:'+room);return s.put(data.meta,'meta:'+room);})
+      .then(function(){collab.storage='indexeddb';})
+      .catch(function(e){collab.storage='memory';collabStatError(e);renderDiagnostics();});
+    try{localStorage.setItem('comfyoffice-slides-collab-last-room',JSON.stringify({room:room,role:collab.role}));}catch(e){}
+  },150);
 }
-function refreshSnapshot(){
-  collab.snapshot=new Map();
-  collectLocal().forEach(function(v,k){collab.snapshot.set(k,hashOf(v));});
+async function loadCollabSession(room){
+  try{
+    var vals=await Promise.all([
+      collabIdb('readonly',function(s){return s.get('queue:'+room);}),
+      collabIdb('readonly',function(s){return s.get('oplog:'+room);}),
+      collabIdb('readonly',function(s){return s.get('meta:'+room);})]);
+    collab.storage='indexeddb';
+    if(!vals[2]||vals[2].room!==room)return false;
+    collab.queue=Array.isArray(vals[0])?vals[0].filter(function(tx){return validateTx(tx);}):[];
+    collab.opLog=Array.isArray(vals[1])?vals[1].filter(function(tx){return validateTx(tx);}):[];
+    collab.vector=(vals[2].vector&&typeof vals[2].vector==='object')?vals[2].vector:{};
+    collab.lamport=vals[2].lamport|0;collab.seq=Math.max(collab.seq,vals[2].seq|0, collab.vector[collab.actorId]|0);
+    collab.seenOps=new Set(Array.isArray(vals[2].seenOps)?vals[2].seenOps:[]);
+    collab.registers=new Map(Array.isArray(vals[2].registers)?vals[2].registers:[]);
+    collab.everJoined=!!vals[2].everJoined;collab.joined=collab.everJoined;
+    if(vals[2].role)collab.role=vals[2].role;
+    syncPosCache();
+    // Restore the diff snapshot so reconcile only emits real local edits,
+    // not sanitization differences between registers and the local deck.
+    if(Array.isArray(vals[2].snapshot)&&vals[2].snapshot.length)
+      collab.snapshot=new Map(vals[2].snapshot);
+    else refreshSnapshot();
+    return true;
+  }catch(e){collab.storage='memory';collabStatError(e);return false;}
+}
+async function clearCollabSession(room){
+  try{await collabIdb('readwrite',function(s){s.delete('queue:'+room);s.delete('oplog:'+room);return s.delete('meta:'+room);});}catch(e){}
+  try{localStorage.removeItem('comfyoffice-slides-collab-last-room');}catch(e){}
+}
+function resetCollabSessionState(){
+  collab.queue=[];collab.opLog=[];collab.seenOps=new Set();collab.buffered=new Map();
+  collab.vector={};collab.lamport=0;collab.registers=new Map();collab.snapshot=new Map();
+  collab.posCache=new Map();collab.joined=false;collab.everJoined=false;collab.lastOpId=null;
+  // collab.seq stays monotonic for this site across rooms.
+}
+/* ---- input validation (remote data is untrusted) ---- */
+var ID_RE=/^[A-Za-z0-9_-]{1,80}$/;
+var SITE_RE=/^[A-Za-z0-9_.-]{1,120}$/;
+var KEY_RE=/^(deck|slide:[A-Za-z0-9_-]{1,80}|spos:[A-Za-z0-9_-]{1,80}|order:[A-Za-z0-9_-]{1,80}|el:[A-Za-z0-9_-]{1,80}:[A-Za-z0-9_-]{1,80}|epos:[A-Za-z0-9_-]{1,80}:[A-Za-z0-9_-]{1,80})$/;
+function isPlainObject(v){return !!v&&typeof v==='object'&&!Array.isArray(v);}
+function deepCheck(v,depth){
+  if(depth>14)return false;
+  if(v==null||typeof v==='number'||typeof v==='boolean')return typeof v!=='number'||isFinite(v);
+  if(typeof v==='string')return v.length<=8000000;
+  if(Array.isArray(v)){
+    if(v.length>5000)return false;
+    for(var i=0;i<v.length;i++)if(!deepCheck(v[i],depth+1))return false;
+    return true;
+  }
+  if(isPlainObject(v)){
+    var keys=Object.keys(v);
+    if(keys.length>300)return false;
+    for(var j=0;j<keys.length;j++){
+      if(keys[j]==='__proto__'||keys[j]==='constructor'||keys[j]==='prototype')return false;
+      if(!deepCheck(v[keys[j]],depth+1))return false;
+    }
+    return true;
+  }
+  return false;
+}
+function validStamp(stamp){
+  return Array.isArray(stamp)&&stamp.length===2&&Number.isInteger(stamp[0])&&
+    stamp[0]>=0&&stamp[0]<=1000000000&&typeof stamp[1]==='string'&&SITE_RE.test(stamp[1]);
+}
+function validVector(vec){
+  if(!isPlainObject(vec))return false;
+  var keys=Object.keys(vec);
+  if(keys.length>128)return false;
+  return keys.every(function(k){return SITE_RE.test(k)&&Number.isInteger(vec[k])&&vec[k]>=0&&vec[k]<=1000000000;});
 }
 function sanitizeSlidePreservingIds(raw){
   var valid=validateDeck([raw]);
   if(!valid||!valid.length)return null;
   var s=valid[0];
-  if(typeof raw.id==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(raw.id))s.id=raw.id;
+  if(typeof raw.id==='string'&&ID_RE.test(raw.id))s.id=raw.id;
   var rawEls=Array.isArray(raw.elements)?raw.elements:[];
-  if(s.elements.length===rawEls.length){
-    s.elements.forEach(function(e2,i){
-      if(typeof rawEls[i].id==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(rawEls[i].id))e2.id=rawEls[i].id;
-    });
+  if(s.elements.length!==rawEls.length)return null; // an element was invalid: reject, never drop silently
+  var ok=true;
+  s.elements.forEach(function(e2,i){
+    if(typeof rawEls[i].id==='string'&&ID_RE.test(rawEls[i].id))e2.id=rawEls[i].id;
+    else ok=false;
+  });
+  return ok?s:null;
+}
+function validateRegisterValue(key,value){
+  if(!deepCheck(value,0))return false;
+  try{if(JSON.stringify(value).length>10000000)return false;}catch(e){return false;}
+  if(key==='deck'){
+    return isPlainObject(value)&&typeof value.title==='string'&&value.title.length<=200&&
+      (value.meta==null||isPlainObject(value.meta))&&
+      (value.order==null||(Array.isArray(value.order)&&value.order.length<=500&&value.order.every(function(id){return ID_RE.test(id);})));
   }
-  return s;
+  if(key.startsWith('slide:')){
+    if(!isPlainObject(value))return false;
+    var meta=Object.assign({},value,{id:key.slice(6),elements:[]});
+    return !!sanitizeSlidePreservingIds(meta);
+  }
+  if(key.startsWith('el:')){
+    if(!isPlainObject(value)||value.id!==key.split(':')[2])return false;
+    return !!sanitizeSlidePreservingIds({id:'slide_check',elements:[value]});
+  }
+  if(key.startsWith('spos:')||key.startsWith('epos:')){
+    return isPlainObject(value)&&typeof value.pos==='number'&&isFinite(value.pos)&&Math.abs(value.pos)<1e12;
+  }
+  if(key.startsWith('order:')){
+    return Array.isArray(value)&&value.length<=500&&value.every(function(id){return ID_RE.test(id);});
+  }
+  return false;
+}
+function validateChange(ch){
+  return isPlainObject(ch)&&typeof ch.key==='string'&&KEY_RE.test(ch.key)&&validStamp(ch.stamp)&&
+    typeof ch.deleted==='boolean'&&(ch.deleted||validateRegisterValue(ch.key,ch.value));
+}
+function validateTx(tx){
+  if(!isPlainObject(tx)||tx.v!==34||tx.kind!=='tx')return false;
+  if(typeof tx.id!=='string'||!/^[A-Za-z0-9_.:-]{1,160}$/.test(tx.id))return false;
+  if(typeof tx.site!=='string'||!SITE_RE.test(tx.site))return false;
+  if(!Number.isInteger(tx.seq)||tx.seq<1||tx.seq>1000000000)return false;
+  if(!Number.isInteger(tx.lamport)||tx.lamport<1||tx.lamport>1000000000)return false;
+  if(!validVector(tx.parents)||tx.parents[tx.site]!==tx.seq-1)return false;
+  if(typeof tx.ts!=='number'||!isFinite(tx.ts))return false;
+  if(!Array.isArray(tx.changes)||!tx.changes.length||tx.changes.length>2500)return false;
+  var seen=new Set();
+  for(var i=0;i<tx.changes.length;i++){
+    var ch=tx.changes[i];
+    if(!validateChange(ch))return false;
+    if(ch.stamp[0]!==tx.lamport||ch.stamp[1]!==tx.site)return false;
+    if(seen.has(ch.key))return false;
+    seen.add(ch.key);
+  }
+  try{if(JSON.stringify(tx).length>12000000)return false;}catch(e){return false;}
+  return true;
+}
+/* ---- deck <-> registers, fractional ordering ---- */
+function lisIndices(values){
+  var n=values.length,dp=new Array(n).fill(0),prev=new Array(n).fill(-1),best=-1;
+  for(var i=0;i<n;i++){
+    if(values[i]==null)continue;
+    dp[i]=1;
+    for(var j=0;j<i;j++){
+      if(values[j]!=null&&values[j]<values[i]&&dp[j]+1>dp[i]){dp[i]=dp[j]+1;prev[i]=j;}
+    }
+    if(best<0||dp[i]>dp[best])best=i;
+  }
+  var out=[];
+  while(best>=0){out.push(best);best=prev[best];}
+  return out.reverse();
+}
+function assignPositions(ids,prefix){
+  var known=ids.map(function(id){
+    var v=collab.posCache.get(prefix+id);
+    return (typeof v==='number'&&isFinite(v))?v:null;
+  });
+  var result=new Array(ids.length).fill(null);
+  lisIndices(known).forEach(function(i){result[i]=known[i];});
+  var i=0;
+  while(i<ids.length){
+    if(result[i]!=null){i++;continue;}
+    var j=i;while(j<ids.length&&result[j]==null)j++;
+    var before=i>0?result[i-1]:null,after=j<ids.length?result[j]:null,count=j-i;
+    if(before!=null&&after!=null&&after-before<count*1e-6){
+      for(var m=0;m<ids.length;m++)result[m]=m*1024; // renormalize, still one atomic tx
+      break;
+    }
+    for(var k=0;k<count;k++){
+      if(before==null&&after==null)result[i+k]=(i+k)*1024;
+      else if(before==null)result[i+k]=after-(count-k)*1024;
+      else if(after==null)result[i+k]=before+(k+1)*1024;
+      else result[i+k]=before+(after-before)*(k+1)/(count+1);
+    }
+    i=j;
+  }
+  ids.forEach(function(id,idx){collab.posCache.set(prefix+id,result[idx]);});
+  return result;
+}
+function collectLocal(){
+  var map=new Map();
+  map.set('deck',{title:($('presentation-title')||{}).value||'',meta:deckMeta});
+  var slidePos=assignPositions(slides.map(function(s){return s.id;}),'spos:');
+  slides.forEach(function(s,si){
+    var meta=Object.assign({},s);delete meta.elements;
+    map.set('slide:'+s.id,meta);
+    map.set('spos:'+s.id,{pos:slidePos[si]});
+    var elPos=assignPositions(s.elements.map(function(e2){return e2.id;}),'epos:'+s.id+':');
+    s.elements.forEach(function(e2,ei){
+      map.set('el:'+s.id+':'+e2.id,e2);
+      map.set('epos:'+s.id+':'+e2.id,{pos:elPos[ei]});
+    });
+  });
+  return map;
+}
+function hashOf(v){return JSON.stringify(v);}
+function stampGreater(a,b){return a[0]!==b[0]?a[0]>b[0]:a[1]>b[1];}
+function setRegisterIn(regs,key,value,deleted,stamp){
+  var cur=regs.get(key);
+  if(cur&&!stampGreater(stamp,cur.stamp))return false;
+  regs.set(key,{stamp:stamp,value:deleted?null:value,deleted:!!deleted});
+  return true;
+}
+function syncPosCache(){
+  collab.posCache=new Map();
+  collab.registers.forEach(function(r,k){
+    if(!r.deleted&&(k.startsWith('spos:')||k.startsWith('epos:'))&&r.value&&isFinite(r.value.pos))
+      collab.posCache.set(k,r.value.pos);
+  });
+}
+function initRegistersFromLocal(){
+  collab.registers.clear();collab.posCache.clear();
+  collectLocal().forEach(function(v,k){
+    collab.registers.set(k,{stamp:[0,collab.actorId],value:JSON.parse(JSON.stringify(v)),deleted:false});
+  });
+  syncPosCache();refreshSnapshot();
+}
+function refreshSnapshot(){
+  collab.snapshot=new Map();
+  collectLocal().forEach(function(v,k){collab.snapshot.set(k,hashOf(v));});
+}
+function posOf(regs,key,fallback){
+  var r=regs.get(key);
+  if(r&&!r.deleted&&r.value&&isFinite(r.value.pos))
+    return {pos:r.value.pos,stamp:r.stamp};
+  return {pos:fallback,stamp:[0,'']};
+}
+function buildDeckFromRegisters(regs){
+  var deckReg=regs.get('deck');
+  var deckValue=(deckReg&&!deckReg.deleted)?deckReg.value:null;
+  if(deckValue&&!validateRegisterValue('deck',deckValue))return null;
+  var legacyOrder=(deckValue&&Array.isArray(deckValue.order))?deckValue.order:[];
+  var slideIds=[];
+  regs.forEach(function(r,k){
+    if(k.startsWith('slide:')&&!r.deleted)slideIds.push(k.slice(6));
+  });
+  slideIds.sort(function(a,b){
+    var pa=posOf(regs,'spos:'+a,legacyOrder.indexOf(a)>=0?legacyOrder.indexOf(a)*1024:1e12);
+    var pb=posOf(regs,'spos:'+b,legacyOrder.indexOf(b)>=0?legacyOrder.indexOf(b)*1024:1e12);
+    if(pa.pos!==pb.pos)return pa.pos-pb.pos;
+    if(pa.stamp[0]!==pb.stamp[0])return pa.stamp[0]-pb.stamp[0];
+    if(pa.stamp[1]!==pb.stamp[1])return pa.stamp[1]<pb.stamp[1]?-1:1;
+    return a<b?-1:a>b?1:0;
+  });
+  var newSlides=[];
+  for(var si=0;si<slideIds.length;si++){
+    var sid=slideIds[si];
+    var meta=regs.get('slide:'+sid).value;
+    if(!isPlainObject(meta))return null;
+    var legacyElOrder=[];
+    var orderReg=regs.get('order:'+sid);
+    if(orderReg&&!orderReg.deleted&&Array.isArray(orderReg.value))legacyElOrder=orderReg.value;
+    var elIds=[];
+    regs.forEach(function(r,k){
+      if(k.startsWith('el:'+sid+':')&&!r.deleted)elIds.push(k.slice(sid.length+4));
+    });
+    elIds.sort(function(a,b){
+      var pa=posOf(regs,'epos:'+sid+':'+a,legacyElOrder.indexOf(a)>=0?legacyElOrder.indexOf(a)*1024:1e12);
+      var pb=posOf(regs,'epos:'+sid+':'+b,legacyElOrder.indexOf(b)>=0?legacyElOrder.indexOf(b)*1024:1e12);
+      if(pa.pos!==pb.pos)return pa.pos-pb.pos;
+      if(pa.stamp[0]!==pb.stamp[0])return pa.stamp[0]-pb.stamp[0];
+      if(pa.stamp[1]!==pb.stamp[1])return pa.stamp[1]<pb.stamp[1]?-1:1;
+      return a<b?-1:a>b?1:0;
+    });
+    var els=elIds.map(function(eid){return regs.get('el:'+sid+':'+eid).value;});
+    var clean=sanitizeSlidePreservingIds(Object.assign({},meta,{id:sid,elements:els}));
+    if(!clean)return null;
+    newSlides.push(clean);
+  }
+  if(!newSlides.length){
+    // Concurrent deletions removed every slide: converge on one
+    // deterministic recovery slide instead of diverging or crashing.
+    var recovery=sanitizeSlidePreservingIds({id:'slide_recovery',bgColor:'#ffffff',elements:[]});
+    if(!recovery)return null;
+    newSlides=[recovery];
+  }
+  return {slides:newSlides,deck:deckValue};
 }
 function rebuildFromRegisters(){
-  var deckReg=collab.registers.get('deck');
-  var order=(deckReg&&!deckReg.deleted&&deckReg.value.order)||[];
-  var slideIds=order.filter(function(id){
-    var r=collab.registers.get('slide:'+id);return r&&!r.deleted;
-  });
-  collab.registers.forEach(function(r,k){
-    if(k.startsWith('slide:')&&!r.deleted&&!slideIds.includes(k.slice(6)))slideIds.push(k.slice(6));
-  });
-  if(!slideIds.length)return false;
-  var newSlides=[];
-  slideIds.forEach(function(sid){
-    var meta=collab.registers.get('slide:'+sid).value;
-    var orderReg=collab.registers.get('order:'+sid);
-    var elOrder=(orderReg&&!orderReg.deleted&&orderReg.value)||[];
-    var els=[];
-    elOrder.forEach(function(eid){
-      var r=collab.registers.get('el:'+sid+':'+eid);
-      if(r&&!r.deleted)els.push(r.value);
-    });
-    collab.registers.forEach(function(r,k){
-      if(k.startsWith('el:'+sid+':')&&!r.deleted&&!elOrder.includes(k.slice(sid.length+4)))els.push(r.value);
-    });
-    var raw=Object.assign({},meta,{id:sid,elements:els});
-    var clean=sanitizeSlidePreservingIds(raw);
-    if(clean)newSlides.push(clean);
-  });
-  if(!newSlides.length)return false;
+  var built=buildDeckFromRegisters(collab.registers);
+  if(!built)return false;
   collab.applying=true;
   try{
     var curId=slides[currentSlideIndex]&&slides[currentSlideIndex].id;
-    slides=newSlides;
-    if(deckReg&&deckReg.value){
-      if(deckReg.value.meta)deckMeta=sanitizeDeckMeta(deckReg.value.meta);
+    slides=built.slides;
+    if(built.deck){
+      if(built.deck.meta)deckMeta=sanitizeDeckMeta(built.deck.meta);
       var titleEl=$('presentation-title');
-      if(titleEl&&typeof deckReg.value.title==='string'&&document.activeElement!==titleEl)
-        titleEl.value=deckReg.value.title.slice(0,200);
+      if(titleEl&&typeof built.deck.title==='string'&&document.activeElement!==titleEl)
+        titleEl.value=built.deck.title.slice(0,200);
     }
     var idx=slides.findIndex(function(s){return s.id===curId;});
     currentSlideIndex=idx>=0?idx:Math.min(currentSlideIndex,slides.length-1);
@@ -7610,108 +7929,350 @@ function rebuildFromRegisters(){
     if(historyStack.length>50)historyStack.shift();
     historyStep=historyStack.length-1;
   }finally{collab.applying=false;}
-  refreshSnapshot();
-  renderPresence();renderTimeline();
+  syncPosCache();refreshSnapshot();
+  renderPresence();renderTimeline();updateCollabPeers();
   return true;
 }
+/* ---- operation log: atomic transactions ---- */
+function makeTransaction(changes){
+  collab.lamport+=1;collab.seq+=1;
+  var parents=Object.assign({},collab.vector);
+  parents[collab.actorId]=collab.seq-1;
+  var stamp=[collab.lamport,collab.actorId];
+  changes.forEach(function(ch){ch.stamp=stamp;});
+  var tx={v:34,kind:'tx',id:collab.actorId+':'+collab.seq+':'+uid('op_'),
+    site:collab.actorId,seq:collab.seq,lamport:collab.lamport,parents:parents,
+    deps:collab.lastOpId?[collab.lastOpId]:[],ts:Date.now(),changes:changes};
+  collab.vector[collab.actorId]=collab.seq;
+  collab.lastOpId=tx.id;
+  return tx;
+}
+function recordLocalTx(tx){
+  collab.seenOps.add(tx.id);
+  collab.opLog.push(tx);
+  if(collab.opLog.length>1000)collab.opLog=collab.opLog.slice(-1000);
+  collab.queue.push(tx);
+  if(collab.queue.length>500)collab.queue=collab.queue.slice(-500);
+  persistCollabSession();updateCollabPeers();renderDiagnostics();
+}
 function diffAndSend(){
-  if(collab.applying||!collab.peers.size)return;
-  var local=collectLocal(),ops=[];
+  if(collab.applying||!collab.room||!(collab.joined||collab.everJoined))return null;
+  var local=collectLocal(),changes=[];
   local.forEach(function(v,k){
-    if(collab.snapshot.get(k)!==hashOf(v)){
-      var stamp=[++collab.lamport,collab.actorId];
-      setRegister(k,JSON.parse(JSON.stringify(v)),false,stamp);
-      ops.push({key:k,value:v,stamp:stamp});
-    }
+    if(collab.snapshot.get(k)!==hashOf(v))
+      changes.push({key:k,value:JSON.parse(JSON.stringify(v)),deleted:false});
   });
   collab.snapshot.forEach(function(_,k){
-    if(!local.has(k)){
-      var stamp=[++collab.lamport,collab.actorId];
-      setRegister(k,null,true,stamp);
-      ops.push({key:k,deleted:true,stamp:stamp});
-    }
+    if(!local.has(k))changes.push({key:k,deleted:true});
   });
   refreshSnapshot();
-  if(ops.length)broadcast({type:'ops',ops:ops});
+  if(!changes.length)return null;
+  var tx=makeTransaction(changes);
+  tx.changes.forEach(function(ch){setRegisterIn(collab.registers,ch.key,ch.value,ch.deleted,ch.stamp);});
+  recordLocalTx(tx);
+  broadcast({type:'ops',tx:tx});
+  flushQueue();
+  return tx;
+}
+function reconcileLocalToRegisters(){
+  // Emit one tx for local edits made since the last snapshot (e.g. while
+  // disconnected or before a reload). Comparing against the snapshot, not
+  // the registers, avoids re-stamping stale values over concurrent edits
+  // just because sanitization normalized the local deck.
+  if(!collab.room||!collab.everJoined||collab.applying)return null;
+  return diffAndSend();
 }
 var diffTimer=null;
 function scheduleDiff(){
-  if(!collab.peers.size||collab.applying)return;
+  if(collab.applying||!collab.room||!(collab.joined||collab.everJoined))return;
   clearTimeout(diffTimer);diffTimer=setTimeout(diffAndSend,350);
 }
-/* ---- transport ---- */
-async function sendToPeer(peer,obj){
-  if(!peer.dc||peer.dc.readyState!=='open'||!collab.key)return;
-  var env=JSON.stringify(await encryptMsg(obj));
-  peer.lastEnvelope=env;
-  var CHUNK=14000;
-  if(env.length<=CHUNK){peer.dc.send(env);return;}
-  var id=uid('msg_'),n=Math.ceil(env.length/CHUNK);
-  for(var i=0;i<n;i++){
-    while(peer.dc.bufferedAmount>4*1024*1024)await new Promise(function(r){setTimeout(r,60);});
-    peer.dc.send(JSON.stringify({t:'chunk',id:id,i:i,n:n,data:env.slice(i*CHUNK,(i+1)*CHUNK)}));
+function txReady(tx){
+  if(tx.seq!==(collab.vector[tx.site]||0)+1)return false;
+  return Object.keys(tx.parents).every(function(site){
+    return (collab.vector[site]||0)>=tx.parents[site];
+  });
+}
+function applyTransaction(tx,sourcePeer){
+  if(!validateTx(tx)){collab.stats.rejected++;renderDiagnostics();return 'invalid';}
+  if(collab.seenOps.has(tx.id)||tx.seq<=(collab.vector[tx.site]||0)){
+    collab.stats.duplicates++;
+    if(sourcePeer)sendToPeer(sourcePeer,{type:'ack',opIds:[tx.id],vector:collab.vector});
+    renderDiagnostics();return 'duplicate';
   }
+  if(collab.buffered.has(tx.id)){collab.stats.duplicates++;return 'duplicate';}
+  if(!txReady(tx)){
+    if(collab.buffered.size>=500){collab.stats.rejected++;return 'invalid';}
+    collab.buffered.set(tx.id,tx);collab.stats.buffered++;
+    if(sourcePeer)requestSync(sourcePeer);
+    renderDiagnostics();updateCollabPeers();
+    return 'buffered';
+  }
+  // Atomic: validate the result on a clone before committing anything.
+  var clone=new Map(collab.registers);
+  tx.changes.forEach(function(ch){setRegisterIn(clone,ch.key,ch.value,ch.deleted,ch.stamp);});
+  if(!buildDeckFromRegisters(clone)){
+    collab.stats.rejected++;
+    // Advance causal state so one poison op cannot stall the log forever;
+    // a full sync from the peer heals the register state.
+    collab.seenOps.add(tx.id);
+    collab.vector[tx.site]=tx.seq;
+    collab.lamport=Math.max(collab.lamport,tx.lamport);
+    if(sourcePeer)requestSync(sourcePeer,true);
+    persistCollabSession();renderDiagnostics();
+    drainBuffered(sourcePeer);
+    return 'invalid';
+  }
+  collab.registers=clone;
+  collab.seenOps.add(tx.id);
+  collab.vector[tx.site]=tx.seq;
+  collab.lamport=Math.max(collab.lamport,tx.lamport);
+  collab.lastOpId=tx.id;
+  collab.opLog.push(tx);
+  if(collab.opLog.length>1000)collab.opLog=collab.opLog.slice(-1000);
+  collab.stats.applied++;
+  rebuildFromRegisters();
+  persistCollabSession();
+  if(sourcePeer)sendToPeer(sourcePeer,{type:'ack',opIds:[tx.id],vector:collab.vector});
+  broadcast({type:'ops',tx:tx},sourcePeer?sourcePeer.id:null);
+  drainBuffered(sourcePeer);
+  renderDiagnostics();
+  return 'applied';
+}
+function drainBuffered(sourcePeer){
+  var progress=true,guard=0;
+  while(progress&&guard++<1000){
+    progress=false;
+    var pending=[...collab.buffered.values()].sort(function(a,b){
+      return a.lamport-b.lamport||(a.site<b.site?-1:1)||a.seq-b.seq;
+    });
+    for(var i=0;i<pending.length;i++){
+      var tx=pending[i];
+      if(tx.seq<=(collab.vector[tx.site]||0)){collab.buffered.delete(tx.id);progress=true;continue;}
+      if(txReady(tx)){
+        collab.buffered.delete(tx.id);
+        applyTransaction(tx,sourcePeer);
+        progress=true;
+      }
+    }
+  }
+  updateCollabPeers();
+}
+var lastSyncRequestAt=0;
+function requestSync(peer,force){
+  var now=Date.now();
+  if(!force&&now-lastSyncRequestAt<2000)return;
+  lastSyncRequestAt=now;
+  sendToPeer(peer,{type:'sync-request',vector:collab.vector});
+}
+function missingOpsFor(peerVector){
+  if(!validVector(peerVector))peerVector={};
+  return collab.opLog.filter(function(tx){return tx.seq>(peerVector[tx.site]||0);}).slice(-500);
+}
+function sendSyncTo(peer){
+  sendToPeer(peer,{type:'sync',registers:[...collab.registers.entries()],
+    vector:collab.vector,lamport:collab.lamport,site:collab.actorId});
+  collab.stats.syncs++;
+}
+function applySync(msg,sourcePeer){
+  if(!Array.isArray(msg.registers)||msg.registers.length>20000||!validVector(msg.vector||{})){
+    collab.stats.rejected++;return false;
+  }
+  var entries=[];
+  for(var i=0;i<msg.registers.length;i++){
+    var pair=msg.registers[i];
+    if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||!KEY_RE.test(pair[0])||
+       !isPlainObject(pair[1])||!validStamp(pair[1].stamp)||typeof pair[1].deleted!=='boolean'||
+       (!pair[1].deleted&&!validateRegisterValue(pair[0],pair[1].value))){
+      collab.stats.rejected++;renderDiagnostics();return false;
+    }
+    entries.push(pair);
+  }
+  var adopt=collab.role==='guest'&&!collab.everJoined&&!collab.queue.length;
+  var clone=adopt?new Map():new Map(collab.registers);
+  entries.forEach(function(pair){setRegisterIn(clone,pair[0],pair[1].value,pair[1].deleted,pair[1].stamp);});
+  if(!buildDeckFromRegisters(clone)){collab.stats.rejected++;renderDiagnostics();return false;}
+  collab.registers=clone;
+  Object.keys(msg.vector||{}).forEach(function(site){
+    collab.vector[site]=Math.max(collab.vector[site]||0,msg.vector[site]);
+  });
+  collab.seq=Math.max(collab.seq,collab.vector[collab.actorId]||0);
+  collab.vector[collab.actorId]=collab.seq;
+  collab.lamport=Math.max(collab.lamport,msg.lamport|0);
+  collab.registers.forEach(function(r){collab.lamport=Math.max(collab.lamport,r.stamp[0]);});
+  var wasJoined=collab.everJoined;
+  collab.joined=true;collab.everJoined=true;
+  collab.stats.syncs++;
+  rebuildFromRegisters();
+  persistCollabSession();
+  if(adopt&&!wasJoined)toast('Joined shared deck ('+slides.length+' slides)','success');
+  drainBuffered(sourcePeer);
+  flushQueue();
+  refreshCollabState();
+  renderDiagnostics();
+  return true;
+}
+function flushQueue(){
+  var peers=connectedPeers();
+  if(!peers.length||!collab.queue.length){updateCollabPeers();return;}
+  collab.queue.slice().forEach(function(tx){
+    peers.forEach(function(peer){sendToPeer(peer,{type:'ops',tx:tx});});
+  });
+  updateCollabPeers();
+}
+function handleAck(msg){
+  if(!Array.isArray(msg.opIds))return;
+  var ids=new Set(msg.opIds.filter(function(id){return typeof id==='string';}).slice(0,1000));
+  var before=collab.queue.length;
+  collab.queue=collab.queue.filter(function(tx){return !ids.has(tx.id);});
+  if(collab.queue.length!==before){collab.stats.acks+=before-collab.queue.length;persistCollabSession();}
+  updateCollabPeers();renderDiagnostics();
+}
+/* ---- transport: envelope replay guard, rate limit, chunking ---- */
+async function sendToPeer(peer,obj){
+  if(!peer.dc||peer.dc.readyState!=='open'||!collab.key)return false;
+  try{
+    var wire=Object.assign({},obj,{_mid:uid('msg_'),_from:collab.actorId,_room:collab.room,_ts:Date.now()});
+    var env=JSON.stringify(await encryptMsg(wire));
+    peer.lastEnvelope=env;
+    collab.stats.sent++;
+    var CHUNK=14000;
+    if(env.length<=CHUNK){peer.dc.send(env);return true;}
+    var id=uid('msg_'),n=Math.ceil(env.length/CHUNK);
+    for(var i=0;i<n;i++){
+      var guard=0;
+      while(peer.dc.bufferedAmount>4*1024*1024&&guard++<200)
+        await new Promise(function(r){setTimeout(r,60);});
+      if(peer.dc.readyState!=='open')return false;
+      peer.dc.send(JSON.stringify({t:'chunk',id:id,i:i,n:n,data:env.slice(i*CHUNK,(i+1)*CHUNK)}));
+    }
+    return true;
+  }catch(e){collabStatError(e);return false;}
 }
 function broadcast(obj,exceptPeerId){
   collab.peers.forEach(function(peer,id){if(id!==exceptPeerId)sendToPeer(peer,obj);});
 }
+function rateLimitOk(peer,msgType){
+  var now=Date.now();
+  peer.rate=peer.rate||{tokens:300,last:now,presence:[]};
+  var refill=(now-peer.rate.last)/1000*150;
+  peer.rate.tokens=Math.min(300,peer.rate.tokens+refill);
+  peer.rate.last=now;
+  if(peer.rate.tokens<1)return false;
+  peer.rate.tokens-=1;
+  if(msgType==='presence'){
+    peer.rate.presence=peer.rate.presence.filter(function(t){return now-t<1000;});
+    if(peer.rate.presence.length>=40)return false;
+    peer.rate.presence.push(now);
+  }
+  return true;
+}
 async function handlePeerMessage(peer,raw){
   var msg;
   try{
+    if(typeof raw!=='string'||raw.length>200000){collab.stats.rejected++;return;}
     var parsed=JSON.parse(raw);
     if(parsed.t==='chunk'){
+      if(typeof parsed.id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(parsed.id)||
+         !Number.isInteger(parsed.i)||!Number.isInteger(parsed.n)||
+         parsed.n<1||parsed.n>1000||parsed.i<0||parsed.i>=parsed.n||
+         typeof parsed.data!=='string'||parsed.data.length>20000){
+        collab.stats.rejected++;return;
+      }
       peer.chunks=peer.chunks||{};
-      var buf=peer.chunks[parsed.id]||(peer.chunks[parsed.id]={parts:[],n:parsed.n});
+      if(Object.keys(peer.chunks).length>8&&!peer.chunks[parsed.id]){collab.stats.rejected++;return;}
+      var buf=peer.chunks[parsed.id]||(peer.chunks[parsed.id]={parts:[],n:parsed.n,at:Date.now()});
+      if(buf.n!==parsed.n){collab.stats.rejected++;return;}
       buf.parts[parsed.i]=parsed.data;
       if(buf.parts.filter(Boolean).length<buf.n)return;
       delete peer.chunks[parsed.id];
-      parsed=JSON.parse(buf.parts.join(''));
+      var joined=buf.parts.join('');
+      if(joined.length>16000000){collab.stats.rejected++;return;}
+      parsed=JSON.parse(joined);
     }
     if(parsed.t!=='enc')return;
     msg=await decryptMsg(parsed);
   }catch(err){
+    collabStatError(err);
     setCollabStatus('Could not decrypt a message — the room password probably does not match.','warning');
     return;
   }
+  collab.stats.received++;
+  // Replay guard: unique envelope id + room + freshness window.
+  var now=Date.now();
+  if(!isPlainObject(msg)||typeof msg._mid!=='string'||msg._room!==collab.room||
+     typeof msg._ts!=='number'||Math.abs(now-msg._ts)>15*60*1000||msg._from===collab.actorId){
+    collab.stats.replayDropped++;renderDiagnostics();return;
+  }
+  if(collab.seenMsgs.has(msg._mid)){collab.stats.replayDropped++;renderDiagnostics();return;}
+  collab.seenMsgs.set(msg._mid,now);
+  if(collab.seenMsgs.size>5000){
+    collab.seenMsgs.forEach(function(ts,id){if(now-ts>15*60*1000)collab.seenMsgs.delete(id);});
+  }
+  if(!rateLimitOk(peer,msg.type)){collab.stats.rateLimited++;renderDiagnostics();return;}
   if(msg.type==='hello'){
-    peer.actorId=msg.actorId;peer.name=msg.name;peer.color=msg.color;
-    updatePresence(msg);setCollabStatus('Connected to '+(msg.name||'peer')+'.','success');
+    if(typeof msg.actorId!=='string'||!SITE_RE.test(msg.actorId))return;
+    peer.actorId=msg.actorId;peer.name=String(msg.name||'Peer').slice(0,40);
+    peer.color=/^#[0-9a-fA-F]{6}$/.test(msg.color||'')?msg.color:'#2563eb';
+    updatePresence(msg);
+    setCollabState('connected','Connected to '+peer.name+'.','success');
+    collab.reconnect.attempt=0;
+    // Send ops the peer is missing, then a register sync if it is behind.
+    missingOpsFor(msg.vector).forEach(function(tx){sendToPeer(peer,{type:'ops',tx:tx});});
+    var peerBehind=Object.keys(collab.vector).some(function(site){
+      return (collab.vector[site]||0)>(((msg.vector||{})[site])||0);
+    });
+    // A first-join guest must not push its pre-join deck into the room;
+    // a reconnecting guest (everJoined) merges like everyone else.
+    if(peerBehind&&(collab.role!=='guest'||collab.everJoined))sendSyncTo(peer);
+    flushQueue();
     presenceSend(true);
   }else if(msg.type==='sync-request'){
-    sendToPeer(peer,{type:'sync',registers:[...collab.registers.entries()]});
-  }else if(msg.type==='sync'){
-    if(collab.role==='guest'&&!collab.joined){
-      // joining: adopt the host deck wholesale on first sync
-      collab.registers=new Map(msg.registers);
-      collab.lamport=0;
-      collab.registers.forEach(function(r){collab.lamport=Math.max(collab.lamport,r.stamp[0]);});
-      collab.joined=true;
-      rebuildFromRegisters();
-      toast('Joined shared deck ('+slides.length+' slides)','success');
+    if(collab.role==='guest'&&!collab.everJoined){
+      // We have not adopted the room deck yet: nothing valid to send.
     }else{
-      var changed=false;
-      (msg.registers||[]).forEach(function(pair){
-        if(setRegister(pair[0],pair[1].value,pair[1].deleted,pair[1].stamp))changed=true;
-      });
-      if(changed)rebuildFromRegisters();
+      sendSyncTo(peer);
+      missingOpsFor(msg.vector).forEach(function(tx){sendToPeer(peer,{type:'ops',tx:tx});});
     }
+  }else if(msg.type==='sync'){
+    applySync(msg,peer);
   }else if(msg.type==='ops'){
-    var changed2=false;
-    (msg.ops||[]).forEach(function(op){
-      if(setRegister(op.key,op.value,op.deleted,op.stamp))changed2=true;
-    });
-    if(changed2)rebuildFromRegisters();
-    broadcast(msg,peer.id); // relay when hosting several guests
+    // v3.3 peers sent {ops:[register changes]}; v3.4 requires a transaction.
+    if(msg.tx)applyTransaction(msg.tx,peer);
+    else collab.stats.rejected++;
+  }else if(msg.type==='ack'){
+    handleAck(msg);
   }else if(msg.type==='presence'){
-    updatePresence(msg);
-    broadcast(msg,peer.id);
+    if(updatePresence(msg))broadcast(msg,peer.id);
   }else if(msg.type==='bye'){
-    collab.presence.delete(msg.actorId);renderPresence();updateCollabPeers();
+    if(typeof msg.actorId==='string')collab.presence.delete(msg.actorId);
+    renderPresence();updateCollabPeers();
   }
+  renderDiagnostics();
+}
+/* ---- ICE / peer wiring / reconnect ---- */
+function readSignalingPrefs(){
+  var mode=$('v34-signal-mode'),url=$('v34-signal-url');
+  var turnOn=$('v34-turn-enabled'),turnUrl=$('v34-turn-url'),turnUser=$('v34-turn-user');
+  if(mode)collab.signaling.mode=mode.value==='websocket'?'websocket':'manual';
+  if(url)collab.signaling.url=url.value.trim().slice(0,500);
+  if(turnOn)collab.signaling.turnEnabled=!!turnOn.checked;
+  if(turnUrl)collab.signaling.turnUrl=turnUrl.value.trim().slice(0,500);
+  if(turnUser)collab.signaling.turnUser=turnUser.value.trim().slice(0,200);
+  prefs.signalMode=collab.signaling.mode;prefs.signalUrl=collab.signaling.url;
+  prefs.turnEnabled=collab.signaling.turnEnabled;prefs.turnUrl=collab.signaling.turnUrl;
+  prefs.turnUser=collab.signaling.turnUser;
+  savePrefs(); // TURN credential and room password are never persisted.
 }
 function iceServers(){
+  var servers=[];
   var stun=$('v31-collab-stun');
-  return stun&&stun.checked?[{urls:'stun:stun.l.google.com:19302'}]:[];
+  if(stun&&stun.checked)servers.push({urls:'stun:stun.l.google.com:19302'});
+  if(collab.signaling.turnEnabled&&/^turns?:[^\s]+$/i.test(collab.signaling.turnUrl)){
+    var cred=($('v34-turn-credential')||{}).value||'';
+    servers.push({urls:collab.signaling.turnUrl,username:collab.signaling.turnUser,credential:cred});
+  }
+  return servers;
 }
 function waitIce(pc){
   return new Promise(function(resolve){
@@ -7722,114 +8283,405 @@ function waitIce(pc){
     setTimeout(finish,3000);
   });
 }
+function scheduleReconnect(reason){
+  if(collab.intentionalClose)return;
+  if(collab.signaling.mode!=='websocket'){
+    refreshCollabState(reason||'Connection lost. Edits keep queueing offline; use Reconnect to exchange a new code.','warning');
+    return;
+  }
+  if(collab.reconnect.timer)return;
+  collab.reconnect.attempt+=1;
+  collab.stats.reconnects++;
+  var base=Math.min(30000,1000*Math.pow(2,collab.reconnect.attempt-1));
+  var delay=Math.round(base*(0.7+Math.random()*0.6)); // exponential backoff + jitter
+  collab.reconnect.nextDelayMs=delay;
+  setCollabState('reconnecting',(reason||'Connection lost.')+' Reconnecting in '+Math.ceil(delay/1000)+'s (attempt '+collab.reconnect.attempt+'). Edits keep queueing offline.','warning');
+  collab.reconnect.timer=setTimeout(function(){
+    collab.reconnect.timer=null;
+    connectWebSocketSignaling(true).catch(function(e){
+      collabStatError(e);scheduleReconnect('Reconnect failed: '+e.message);
+    });
+  },delay);
+  renderDiagnostics();
+}
+function cancelReconnect(){
+  if(collab.reconnect.timer)clearTimeout(collab.reconnect.timer);
+  collab.reconnect.timer=null;collab.reconnect.nextDelayMs=0;
+}
 function wirePeer(peer){
   peer.pc.addEventListener('connectionstatechange',function(){
-    peer.state=peer.pc.connectionState;updateCollabPeers();
-    if(peer.state==='failed')setCollabStatus('Connection failed. On different networks, enable the STUN option and retry, or use the same LAN/VPN.','warning');
-    if(peer.state==='disconnected'||peer.state==='closed'){
-      if(peer.actorId)collab.presence.delete(peer.actorId);
-      renderPresence();updateCollabPeers();
+    peer.state=peer.pc.connectionState;updateCollabPeers();renderDiagnostics();
+    if(peer.state==='connected'){collab.reconnect.attempt=0;setCollabState('connected');}
+    if(peer.state==='disconnected'){
+      setCollabState('reconnecting','Connection interrupted — waiting for it to recover. Edits keep queueing offline.','warning');
+      clearTimeout(peer.disconnectTimer);
+      peer.disconnectTimer=setTimeout(function(){
+        if(peer.pc.connectionState==='disconnected'||peer.pc.connectionState==='failed'){
+          if(peer.actorId)collab.presence.delete(peer.actorId);
+          renderPresence();
+          scheduleReconnect('Connection lost.');
+          refreshCollabState();
+        }
+      },4000);
     }
+    if(peer.state==='failed'){
+      if(peer.actorId)collab.presence.delete(peer.actorId);
+      renderPresence();
+      if(collab.signaling.mode==='websocket')scheduleReconnect('Connection failed.');
+      else setCollabState('failed','Connection failed. On different networks, enable STUN/TURN and use Reconnect, or use the same LAN/VPN. Edits are queued offline.','warning');
+    }
+    if(peer.state==='closed'){
+      if(peer.actorId)collab.presence.delete(peer.actorId);
+      renderPresence();refreshCollabState();
+    }
+  });
+  peer.pc.addEventListener('icecandidate',function(e){
+    if(collab.signaling.mode==='websocket'&&peer.remoteSite&&e.candidate)
+      signalSend({type:'signal',room:collab.room,from:collab.actorId,to:peer.remoteSite,
+        kind:'ice',candidate:e.candidate.toJSON?e.candidate.toJSON():e.candidate});
   });
   function onChannel(dc){
     peer.dc=dc;
     dc.addEventListener('open',function(){
-      peer.state='connected';updateCollabPeers();
-      sendToPeer(peer,{type:'hello',actorId:collab.actorId,name:myName(),color:prefs.color});
-      if(collab.role==='guest')sendToPeer(peer,{type:'sync-request'});
-      else sendToPeer(peer,{type:'sync',registers:[...collab.registers.entries()]});
+      peer.state='connected';collab.reconnect.attempt=0;
+      setCollabState('connected','Connected. Syncing…','success');
+      sendToPeer(peer,{type:'hello',actorId:collab.actorId,name:myName(),color:prefs.color,
+        vector:collab.vector,lamport:collab.lamport});
+      if(collab.role==='guest')requestSync(peer,true);
+      else sendSyncTo(peer);
+      flushQueue();
       presenceSend(true);
+      updateCollabPeers();renderDiagnostics();
     });
     dc.addEventListener('message',function(e){handlePeerMessage(peer,e.data);});
-    dc.addEventListener('close',function(){updateCollabPeers();});
+    dc.addEventListener('close',function(){
+      if(peer.actorId)collab.presence.delete(peer.actorId);
+      renderPresence();
+      // Only an unexpected close of a live peer triggers reconnect;
+      // peers we closed ourselves (reconnect/disconnect) are already gone.
+      if(collab.peers.has(peer.id)&&!collab.intentionalClose&&collab.room&&collab.everJoined)
+        scheduleReconnect('Peer disconnected.');
+      refreshCollabState();
+    });
   }
   peer.pc.addEventListener('datachannel',function(e){onChannel(e.channel);});
   return onChannel;
 }
+function newPeer(remoteSite){
+  var pc=new RTCPeerConnection({iceServers:iceServers()});
+  var peer={id:uid('peer_'),pc:pc,state:'connecting',remoteSite:remoteSite||null,iceQueue:[]};
+  collab.peers.set(peer.id,peer);
+  peer.onChannel=wirePeer(peer);
+  return peer;
+}
+function closePeer(peer){
+  clearTimeout(peer.disconnectTimer);
+  collab.peers.delete(peer.id); // first, so close handlers know it was us
+  try{peer.dc&&peer.dc.close();}catch(e){}
+  try{peer.pc.close();}catch(e){}
+  if(peer.actorId)collab.presence.delete(peer.actorId);
+}
 function myName(){return (prefs.name||'').trim()||'Guest '+collab.actorId.slice(-4);}
-async function createOffer(){
-  readCollabIdentity();
-  if(collab.role==='guest'){toast('Disconnect before hosting','warning');return;}
+function ensureRoom(role){
   if(!collab.room){
     collab.room=uid('room_');
-    collab.salt=b64urlEncode(crypto.getRandomValues(new Uint8Array(16)));
-    collab.secret=b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
-    collab.role='host';collab.joined=true;
-    initRegistersFromLocal();
+    collab.role=role||'host';
   }
+  if(!collab.salt)collab.salt=b64urlEncode(crypto.getRandomValues(new Uint8Array(16)));
+  if(!collab.secret)collab.secret=b64urlEncode(crypto.getRandomValues(new Uint8Array(18)));
+  return collab.room;
+}
+/* ---- manual signaling (default) ---- */
+async function createOffer(){
+  readCollabIdentity();readSignalingPrefs();
+  collab.intentionalClose=false;
+  if(collab.role==='guest'&&collab.everJoined&&collab.signaling.mode==='manual'){
+    // A guest reconnects by pasting a fresh offer from the host.
+    openCollabModal();
+    setCollabState('signaling','Paste a fresh offer code from the host to reconnect. Your offline edits are queued.','info');
+    var joinBox=$('v31-collab-join-offer');if(joinBox)joinBox.focus();
+    return null;
+  }
+  var isNewRoom=!collab.room;
+  ensureRoom('host');
+  if(isNewRoom){resetCollabSessionState();collab.role='host';collab.joined=true;collab.everJoined=true;initRegistersFromLocal();}
+  else if(!collab.everJoined){collab.role='host';collab.joined=true;collab.everJoined=true;initRegistersFromLocal();}
+  else reconcileLocalToRegisters();
   var password=($('v31-collab-password')||{}).value||'';
   collab.key=await deriveKey(password,collab.salt,collab.secret);
-  var pc=new RTCPeerConnection({iceServers:iceServers()});
-  var peer={id:uid('peer_'),pc:pc,state:'connecting'};
-  collab.peers.set(peer.id,peer);collab.pendingPeer=peer;
-  var onChannel=wirePeer(peer);
-  onChannel(pc.createDataChannel('comfy-slides',{ordered:true}));
-  await pc.setLocalDescription(await pc.createOffer());
-  await waitIce(pc);
-  var code=encodeCode({v:31,kind:'offer',room:collab.room,salt:collab.salt,
-    secret:password?undefined:collab.secret,sdp:pc.localDescription});
-  $('v31-collab-offer').value=code;
-  setCollabStatus('Offer code ready. Send it to your guest, then paste their answer code below.','info');
+  setCollabState('signaling','Creating offer code…','info');
+  var peer=newPeer(null);
+  collab.pendingPeer=peer;
+  peer.onChannel(peer.pc.createDataChannel('comfy-slides',{ordered:true}));
+  await peer.pc.setLocalDescription(await peer.pc.createOffer());
+  await waitIce(peer.pc);
+  var code=encodeCode({v:34,kind:'offer',room:collab.room,salt:collab.salt,
+    secret:password?undefined:collab.secret,sdp:peer.pc.localDescription});
+  var out=$('v31-collab-offer');if(out)out.value=code;
+  persistCollabSession();
+  setCollabState('signaling','Offer code ready. Send it to your guest, then paste their answer code below.','info');
   updateCollabPeers();
   return code;
+}
+function validSdp(sdp,kind){
+  return isPlainObject(sdp)&&sdp.type===kind&&typeof sdp.sdp==='string'&&sdp.sdp.length<200000;
 }
 async function acceptAnswer(){
   var peer=collab.pendingPeer;
   if(!peer){toast('Create an offer first','warning');return;}
   var data;
   try{data=decodeCode($('v31-collab-answer').value);}catch(e){toast('That answer code is not valid','warning');return;}
-  if(data.kind!=='answer'||data.room!==collab.room){toast('Answer code does not match this room','warning');return;}
+  if(data.kind!=='answer'||data.room!==collab.room||!validSdp(data.sdp,'answer')){
+    toast('Answer code does not match this room','warning');return;
+  }
+  setCollabState('connecting','Answer accepted — connecting…','info');
   await peer.pc.setRemoteDescription(data.sdp);
   collab.pendingPeer=null;
-  setCollabStatus('Answer accepted — connecting…','info');
   updateCollabPeers();
 }
 async function createAnswer(){
-  readCollabIdentity();
-  if(collab.peers.size){toast('Disconnect first','warning');return;}
+  readCollabIdentity();readSignalingPrefs();
+  collab.intentionalClose=false;
   var data;
   try{data=decodeCode($('v31-collab-join-offer').value);}catch(e){toast('That offer code is not valid','warning');return;}
-  if(data.kind!=='offer'){toast('That is not an offer code','warning');return;}
-  collab.role='guest';collab.room=data.room;collab.salt=data.salt;collab.secret=data.secret;collab.joined=false;
+  if(data.kind!=='offer'||typeof data.room!=='string'||!/^room_[A-Za-z0-9_-]{4,80}$/.test(data.room)||
+     typeof data.salt!=='string'||data.salt.length>128||!validSdp(data.sdp,'offer')){
+    toast('That is not a valid offer code','warning');return;
+  }
+  var sameRoom=collab.room===data.room&&collab.everJoined;
+  // Close stale peer connections from a previous attempt in this room.
+  [...collab.peers.values()].forEach(closePeer);
+  if(!sameRoom){
+    resetCollabSessionState();
+    collab.room=data.room;collab.role='guest';
+    await loadCollabSession(data.room); // restores queue/registers if we were here before
+    collab.room=data.room;collab.role='guest';
+    if(!collab.everJoined)initRegistersFromLocal();
+  }
+  collab.salt=data.salt;collab.secret=data.secret||null;
   var password=($('v31-collab-password')||{}).value||'';
   collab.key=await deriveKey(password,collab.salt,collab.secret);
-  initRegistersFromLocal();
-  var pc=new RTCPeerConnection({iceServers:iceServers()});
-  var peer={id:uid('peer_'),pc:pc,state:'connecting'};
-  collab.peers.set(peer.id,peer);
-  wirePeer(peer);
-  await pc.setRemoteDescription(data.sdp);
-  await pc.setLocalDescription(await pc.createAnswer());
-  await waitIce(pc);
-  var code=encodeCode({v:31,kind:'answer',room:collab.room,sdp:pc.localDescription});
-  $('v31-collab-join-answer').value=code;
-  setCollabStatus('Answer code ready. Send it back to the host; the deck syncs when they accept it. Your current deck will be replaced by the host deck.','info');
+  setCollabState('signaling','Creating answer code…','info');
+  var peer=newPeer(null);
+  await peer.pc.setRemoteDescription(data.sdp);
+  await peer.pc.setLocalDescription(await peer.pc.createAnswer());
+  await waitIce(peer.pc);
+  var code=encodeCode({v:34,kind:'answer',room:collab.room,sdp:peer.pc.localDescription});
+  var out=$('v31-collab-join-answer');if(out)out.value=code;
+  persistCollabSession();
+  setCollabState('signaling',collab.everJoined
+    ?'Answer code ready. Send it back to the host; your offline edits merge on reconnect.'
+    :'Answer code ready. Send it back to the host; the deck syncs when they accept it. Your current deck will be replaced by the host deck unless you have queued offline edits.','info');
   updateCollabPeers();
   return code;
 }
-function disconnectCollab(){
-  broadcast({type:'bye',actorId:collab.actorId});
-  collab.peers.forEach(function(peer){try{peer.dc&&peer.dc.close();}catch(e){}try{peer.pc.close();}catch(e){}});
-  collab.peers.clear();collab.presence.clear();
-  collab.role=null;collab.room=null;collab.key=null;collab.joined=false;collab.pendingPeer=null;
-  renderPresence();updateCollabPeers();
-  setCollabStatus('Disconnected.','info');
+/* ---- optional WebSocket signaling (off by default) ----
+   Relay protocol (server only forwards, never sees deck data):
+     client -> {type:'join',room,siteId,name}
+     server -> {type:'joined',peers:[siteId,...]}        (to the joiner)
+     server -> {type:'peer-joined',siteId} / {type:'peer-left',siteId}
+     client -> {type:'signal',room,from,to,kind:'offer'|'answer'|'ice',sdp?,candidate?}
+     server forwards 'signal' to the peer named by 'to'. */
+function signalSend(obj){
+  var ws=collab.signaling.ws;
+  if(ws&&ws.readyState===1)ws.send(JSON.stringify(obj));
 }
-/* ---- presence ---- */
+async function wsInitiatePeer(remoteSite){
+  if([...collab.peers.values()].some(function(p){return p.remoteSite===remoteSite&&p.pc.connectionState!=='closed';}))return;
+  var peer=newPeer(remoteSite);
+  peer.onChannel(peer.pc.createDataChannel('comfy-slides',{ordered:true}));
+  await peer.pc.setLocalDescription(await peer.pc.createOffer());
+  signalSend({type:'signal',room:collab.room,from:collab.actorId,to:remoteSite,
+    kind:'offer',sdp:peer.pc.localDescription});
+}
+async function wsHandleSignal(msg){
+  if(typeof msg.from!=='string'||!SITE_RE.test(msg.from)||msg.from===collab.actorId)return;
+  if(msg.kind==='offer'&&validSdp(msg.sdp,'offer')){
+    var peer=[...collab.peers.values()].find(function(p){return p.remoteSite===msg.from;});
+    if(!peer||peer.pc.connectionState==='closed')peer=newPeer(msg.from);
+    await peer.pc.setRemoteDescription(msg.sdp);
+    for(var i=0;i<peer.iceQueue.length;i++){
+      try{await peer.pc.addIceCandidate(peer.iceQueue[i]);}catch(e){}
+    }
+    peer.iceQueue=[];
+    await peer.pc.setLocalDescription(await peer.pc.createAnswer());
+    signalSend({type:'signal',room:collab.room,from:collab.actorId,to:msg.from,
+      kind:'answer',sdp:peer.pc.localDescription});
+    setCollabState('connecting','Answering peer — connecting…','info');
+  }else if(msg.kind==='answer'&&validSdp(msg.sdp,'answer')){
+    var p2=[...collab.peers.values()].find(function(p){return p.remoteSite===msg.from;});
+    if(p2&&!p2.pc.currentRemoteDescription){
+      await p2.pc.setRemoteDescription(msg.sdp);
+      for(var j=0;j<p2.iceQueue.length;j++){
+        try{await p2.pc.addIceCandidate(p2.iceQueue[j]);}catch(e){}
+      }
+      p2.iceQueue=[];
+    }
+  }else if(msg.kind==='ice'&&isPlainObject(msg.candidate)){
+    var p3=[...collab.peers.values()].find(function(p){return p.remoteSite===msg.from;});
+    if(p3){
+      if(p3.pc.currentRemoteDescription){try{await p3.pc.addIceCandidate(msg.candidate);}catch(e){}}
+      else if(p3.iceQueue.length<100)p3.iceQueue.push(msg.candidate);
+    }
+  }
+}
+async function connectWebSocketSignaling(isRetry){
+  readCollabIdentity();readSignalingPrefs();
+  collab.intentionalClose=false;
+  cancelReconnect();
+  var url=collab.signaling.url;
+  var parsed;
+  try{parsed=new URL(url);}catch(e){throw new Error('Enter a valid WebSocket signaling URL (wss://…)');}
+  var localHost=['localhost','127.0.0.1','[::1]'].indexOf(parsed.hostname)>=0;
+  if(parsed.protocol!=='wss:'&&!(parsed.protocol==='ws:'&&localHost))
+    throw new Error('Signaling URL must be wss:// (ws:// only for localhost)');
+  var password=($('v31-collab-password')||{}).value||'';
+  if(!password)throw new Error('WebSocket mode needs a room password (the relay must not learn the deck key)');
+  var roomInput=$('v34-room-id');
+  var wantedRoom=roomInput?roomInput.value.trim():'';
+  if(wantedRoom&&wantedRoom!==collab.room&&!collab.everJoined){
+    resetCollabSessionState();
+    collab.room=wantedRoom;
+    await loadCollabSession(wantedRoom);
+    collab.room=wantedRoom;
+  }
+  if(!collab.room){ensureRoom('host');}
+  if(!/^room_[A-Za-z0-9_-]{4,80}$/.test(collab.room))throw new Error('Room ID must look like room_…');
+  collab.salt=await roomSalt(collab.room);
+  collab.secret=null;
+  collab.key=await deriveKey(password,collab.salt,null);
+  if(collab.signaling.ws){try{collab.signaling.ws.close();}catch(e){}collab.signaling.ws=null;}
+  [...collab.peers.values()].forEach(closePeer);
+  setCollabState(isRetry?'reconnecting':'signaling','Connecting to signaling relay…','info');
+  var ws=new WebSocket(url);
+  collab.signaling.ws=ws;
+  ws.addEventListener('open',function(){
+    signalSend({type:'join',room:collab.room,siteId:collab.actorId,name:myName()});
+    setCollabState('signaling','Joined room '+collab.room+' — waiting for peers.','info');
+    persistCollabSession();updateCollabPeers();
+  });
+  ws.addEventListener('message',function(e){
+    if(typeof e.data!=='string'||e.data.length>300000)return;
+    var msg;try{msg=JSON.parse(e.data);}catch(err){return;}
+    if(!isPlainObject(msg))return;
+    if(msg.type==='joined'&&Array.isArray(msg.peers)){
+      var others=msg.peers.filter(function(s){return typeof s==='string'&&SITE_RE.test(s)&&s!==collab.actorId;}).slice(0,32);
+      if(!collab.everJoined){
+        if(!others.length){collab.role='host';collab.joined=true;collab.everJoined=true;initRegistersFromLocal();}
+        else{collab.role='guest';initRegistersFromLocal();}
+      }else reconcileLocalToRegisters();
+      persistCollabSession();
+      others.forEach(function(site){
+        if(collab.actorId<site)wsInitiatePeer(site).catch(function(err){collabStatError(err);});
+      });
+      if(!others.length)refreshCollabState('Room is open. Share the invite link; edits queue until a peer joins.','info');
+    }else if(msg.type==='peer-joined'&&typeof msg.siteId==='string'&&SITE_RE.test(msg.siteId)){
+      if(collab.actorId<msg.siteId)wsInitiatePeer(msg.siteId).catch(function(err){collabStatError(err);});
+    }else if(msg.type==='peer-left'&&typeof msg.siteId==='string'){
+      [...collab.peers.values()].forEach(function(p){if(p.remoteSite===msg.siteId)closePeer(p);});
+      refreshCollabState();
+    }else if(msg.type==='signal'&&msg.room===collab.room){
+      wsHandleSignal(msg).catch(function(err){collabStatError(err);});
+    }
+  });
+  ws.addEventListener('close',function(){
+    var wasCurrent=collab.signaling.ws===ws;
+    if(wasCurrent)collab.signaling.ws=null;
+    // A superseded socket closing must not schedule another reconnect.
+    if(wasCurrent&&!collab.intentionalClose&&collab.room)scheduleReconnect('Signaling relay disconnected.');
+    updateCollabPeers();renderDiagnostics();
+  });
+  ws.addEventListener('error',function(){
+    collabStatError(new Error('WebSocket signaling error'));
+    if(!connectedPeers().length)setCollabState('failed','Could not reach the signaling relay. Check the URL, or switch back to manual signaling.','warning');
+  });
+  updateCollabPeers();
+  return ws;
+}
+/* ---- reconnect / disconnect / leave ---- */
+async function reconnectCollab(){
+  readCollabIdentity();readSignalingPrefs();
+  collab.intentionalClose=false;
+  cancelReconnect();
+  collab.reconnect.attempt=0;
+  if(collab.signaling.mode==='websocket'){
+    await connectWebSocketSignaling(false);
+    return;
+  }
+  openCollabModal();
+  if(collab.role==='guest'&&collab.everJoined){
+    setCollabState('signaling','Manual reconnect: paste a fresh offer code from the host, then create a new answer. Offline edits stay queued.','info');
+    var joinBox=$('v31-collab-join-offer');if(joinBox)joinBox.focus();
+  }else{
+    await createOffer();
+    setCollabStatus('Manual reconnect: send the new offer code to your guest and paste their new answer. Offline edits stay queued until you connect.','info');
+  }
+}
+function disconnectCollab(){
+  collab.intentionalClose=true;
+  cancelReconnect();
+  broadcast({type:'bye',actorId:collab.actorId});
+  [...collab.peers.values()].forEach(closePeer);
+  collab.peers.clear();collab.presence.clear();collab.pendingPeer=null;
+  if(collab.signaling.ws){try{collab.signaling.ws.close();}catch(e){}collab.signaling.ws=null;}
+  renderPresence();
+  setCollabState('disconnected',collab.room
+    ?'Disconnected. Room, offline queue ('+collab.queue.length+' op(s)) and deck are kept — use Reconnect or Leave room.'
+    :'Disconnected.','info');
+  updateCollabPeers();renderDiagnostics();
+}
+async function leaveRoom(){
+  var room=collab.room;
+  disconnectCollab();
+  if(room)await clearCollabSession(room);
+  resetCollabSessionState();
+  collab.role=null;collab.room=null;collab.salt=null;collab.secret=null;collab.key=null;
+  collab.presence.clear();collab.presenceSeen.clear();
+  var roomInput=$('v34-room-id');if(roomInput)roomInput.value='';
+  setCollabState('disconnected','Left the room. Offline queue and session for that room were cleared.','info');
+  updateCollabPeers();renderDiagnostics();
+}
+function inviteLink(){
+  if(!collab.room)return '';
+  // Hash carries the room id only: no secret, password, or SDP.
+  return location.href.split('#')[0]+'#collab-room='+encodeURIComponent(collab.room);
+}
+/* ---- presence (throttled, non-persistent) ---- */
 function updatePresence(msg){
-  if(!msg.actorId||msg.actorId===collab.actorId)return;
-  collab.presence.set(msg.actorId,Object.assign({},msg,{seen:Date.now()}));
+  if(!msg||typeof msg.actorId!=='string'||!SITE_RE.test(msg.actorId)||msg.actorId===collab.actorId)return false;
+  if(Number.isInteger(msg.pseq)){
+    var last=collab.presenceSeen.get(msg.actorId);
+    if(last!=null&&msg.pseq<=last)return false; // replayed / stale presence
+    collab.presenceSeen.set(msg.actorId,msg.pseq);
+  }
+  var clean={
+    actorId:msg.actorId,
+    name:String(msg.name||'Peer').slice(0,40),
+    color:/^#[0-9a-fA-F]{6}$/.test(msg.color||'')?msg.color:'#2563eb',
+    slide:Number.isInteger(msg.slide)?Math.max(0,Math.min(499,msg.slide)):0,
+    slideId:typeof msg.slideId==='string'&&ID_RE.test(msg.slideId)?msg.slideId:null,
+    selection:Array.isArray(msg.selection)?msg.selection.filter(function(id){return ID_RE.test(id);}).slice(0,100):[],
+    cursor:(isPlainObject(msg.cursor)&&isFinite(msg.cursor.x)&&isFinite(msg.cursor.y))
+      ?{x:Math.max(0,Math.min(100,msg.cursor.x)),y:Math.max(0,Math.min(100,msg.cursor.y))}:null,
+    laser:(isPlainObject(msg.laser)&&isFinite(msg.laser.x)&&isFinite(msg.laser.y))
+      ?{x:msg.laser.x,y:msg.laser.y,color:/^#[0-9a-fA-F]{6}$/.test(msg.laser.color||'')?msg.laser.color:'#ef4444'}:null,
+    seen:Date.now()
+  };
+  collab.presence.set(msg.actorId,clean);
   renderPresence();updateCollabPeers();
+  return true;
 }
 function presenceSend(force){
-  if(!collab.peers.size)return;
+  if(!connectedPeers().length)return;
   var now=Date.now();
-  if(!force&&now-collab.lastPresenceSent<120)return;
+  if(!force&&now-collab.lastPresenceSent<150)return; // throttle
   collab.lastPresenceSent=now;
-  broadcast({type:'presence',actorId:collab.actorId,name:myName(),color:prefs.color,
+  collab.presenceSeq+=1;
+  broadcast({type:'presence',actorId:collab.actorId,pseq:collab.presenceSeq,
+    name:myName(),color:prefs.color,
     slide:currentSlideIndex,slideId:slides[currentSlideIndex]&&slides[currentSlideIndex].id,
     selection:[...selectedElementIds],cursor:collab.cursor,
-    laser:isLaserActive?Object.assign({},laserPos,{color:prefs.laserColor}):null});
+    laser:isLaserActive&&laserPos?Object.assign({},laserPos,{color:prefs.laserColor}):null});
 }
 function presenceCursor(e,rect,inside){
   collab.cursor=inside?{x:(e.clientX-rect.left)/rect.width*100,y:(e.clientY-rect.top)/rect.height*100}:null;
@@ -7838,12 +8690,32 @@ function presenceCursor(e,rect,inside){
 setInterval(function(){
   var now=Date.now(),changed=false;
   collab.presence.forEach(function(p,id){if(now-p.seen>7000){collab.presence.delete(id);changed=true;}});
+  collab.peers.forEach(function(peer){
+    if(peer.chunks)Object.keys(peer.chunks).forEach(function(id){
+      if(now-peer.chunks[id].at>30000)delete peer.chunks[id];
+    });
+  });
   if(changed){renderPresence();updateCollabPeers();}
   presenceSend(true);
   scheduleDiff();
 },2500);
 function renderPresence(){
-  var canvas=$('active-slide-canvas');if(!canvas)return;
+  var canvas=$('active-slide-canvas');
+  // Thumbnail badges: who is looking at which slide.
+  document.querySelectorAll('.v34-thumb-badge').forEach(function(n){n.remove();});
+  var thumbs=$('thumbnail-list');
+  if(thumbs){
+    collab.presence.forEach(function(p){
+      var item=thumbs.children[p.slide];
+      if(!item)return;
+      var badge=el('span','v34-thumb-badge',esc((p.name||'Peer').slice(0,12)));
+      badge.style.background=p.color||'#2563eb';
+      badge.title=(p.name||'Peer')+' is on slide '+(p.slide+1)+
+        (p.selection.length?' · '+p.selection.length+' element(s) selected':'');
+      item.appendChild(badge);
+    });
+  }
+  if(!canvas)return;
   var layer=$('v31-presence-layer');
   if(!layer){layer=el('div');layer.id='v31-presence-layer';canvas.appendChild(layer);}
   layer.textContent='';
@@ -7864,38 +8736,100 @@ function renderPresence(){
       dot.style.boxShadow='0 0 16px 5px '+esc(p.laser.color||'#ef4444');
       layer.appendChild(dot);
     }
-    (p.selection||[]).forEach(function(id){
+    (p.selection||[]).forEach(function(id,idx){
       var dom=mainElementDom(id);if(!dom)return;
       var box=el('div');
       box.style.cssText='position:absolute;pointer-events:none;border:2px solid '+esc(p.color||'#2563eb')
         +';border-radius:4px;left:'+dom.style.left+';top:'+dom.style.top+';width:'+dom.style.width+';height:'+dom.style.height;
+      if(idx===0){
+        var tag=el('span','',esc(p.name||'Peer'));
+        tag.style.cssText='position:absolute;left:-2px;top:-20px;color:#fff;font-size:10px;font-weight:600;'
+          +'padding:1px 7px;border-radius:99px;white-space:nowrap;background:'+esc(p.color||'#2563eb');
+        box.appendChild(tag);
+      }
       layer.appendChild(box);
     });
   });
+}
+/* ---- diagnostics ---- */
+function collabDiagnostics(){
+  return {
+    version:'3.4',state:collab.state,states:COLLAB_STATES.slice(),
+    room:collab.room,role:collab.role,siteId:collab.actorId,
+    joined:collab.joined,everJoined:collab.everJoined,
+    signaling:{mode:collab.signaling.mode,url:collab.signaling.mode==='websocket'?collab.signaling.url:null,
+      wsState:collab.signaling.ws?collab.signaling.ws.readyState:null,
+      turnEnabled:collab.signaling.turnEnabled,turnUrl:collab.signaling.turnEnabled?collab.signaling.turnUrl:null,
+      stunEnabled:!!(($('v31-collab-stun')||{}).checked)},
+    lamport:collab.lamport,seq:collab.seq,vector:Object.assign({},collab.vector),
+    registers:collab.registers.size,queueLength:collab.queue.length,
+    opLogLength:collab.opLog.length,buffered:collab.buffered.size,
+    seenOps:collab.seenOps.size,storage:collab.storage,
+    reconnect:{attempt:collab.reconnect.attempt,nextDelayMs:collab.reconnect.nextDelayMs},
+    peers:[...collab.peers.values()].map(function(p){return{
+      siteId:p.actorId||p.remoteSite||null,name:p.name||null,state:p.state||null,
+      pcState:p.pc?p.pc.connectionState:null,iceState:p.pc?p.pc.iceConnectionState:null,
+      dcState:p.dc?p.dc.readyState:null,bufferedAmount:p.dc?p.dc.bufferedAmount:null,
+      rttMs:p.rttMs!=null?p.rttMs:null};}),
+    participants:[{name:myName(),color:prefs.color,slide:currentSlideIndex+1,self:true}]
+      .concat([...collab.presence.values()].map(function(p){return{
+        name:p.name,color:p.color,slide:p.slide+1,selection:p.selection.length};})),
+    stats:Object.assign({},collab.stats)
+  };
+}
+async function refreshDiagnostics(){
+  var jobs=[...collab.peers.values()].map(async function(peer){
+    try{
+      var stats=await peer.pc.getStats();
+      stats.forEach(function(report){
+        if(report.type==='candidate-pair'&&(report.nominated||report.state==='succeeded')&&
+           typeof report.currentRoundTripTime==='number')
+          peer.rttMs=Math.round(report.currentRoundTripTime*1000);
+      });
+    }catch(e){}
+  });
+  await Promise.all(jobs);
+  renderDiagnostics();
+}
+function renderDiagnostics(){
+  var pre=$('v34-diagnostics');
+  if(pre)pre.textContent=JSON.stringify(collabDiagnostics(),null,2);
 }
 /* ---- collaborate UI ---- */
 var collabModal=null;
 function readCollabIdentity(){
   var n=$('v31-collab-name'),c=$('v31-collab-color');
   if(n)prefs.name=n.value.slice(0,40);
-  if(c)prefs.color=c.value;
+  if(c&&/^#[0-9a-fA-F]{6}$/.test(c.value))prefs.color=c.value;
   savePrefs();
 }
 function setCollabStatus(text,kind){
-  var s=$('v31-collab-status');if(s){s.textContent=text;s.style.color=kind==='warning'?'#b45309':kind==='success'?'#047857':'#4b5563';}
+  var s=$('v31-collab-status');
+  if(s){s.textContent=text;s.style.color=kind==='warning'?'#b45309':kind==='success'?'#047857':'#4b5563';}
 }
 function updateCollabPeers(){
+  var badge=$('v34-collab-state');
+  if(badge){badge.textContent=collab.state;badge.dataset.state=collab.state;}
+  var roomInput=$('v34-room-id');
+  if(roomInput&&document.activeElement!==roomInput)roomInput.value=collab.room||'';
+  var queueEl=$('v34-queue-count');
+  if(queueEl)queueEl.textContent=String(collab.queue.length);
   var box=$('v31-collab-peers');if(!box)return;
-  var rows=['<div><span class="v31-peer-dot" style="background:'+esc(prefs.color)+'"></span><strong>'+esc(myName())+'</strong> (you'+(collab.role?', '+collab.role:'')+')</div>'];
+  var rows=['<div><span class="v31-peer-dot" style="background:'+esc(prefs.color)+'"></span><strong>'+esc(myName())+'</strong> (you'
+    +(collab.role?', '+esc(collab.role):'')+') · slide '+(currentSlideIndex+1)
+    +(selectedElementIds.size?' · '+selectedElementIds.size+' selected':'')+'</div>'];
   collab.presence.forEach(function(p){
     rows.push('<div><span class="v31-peer-dot" style="background:'+esc(p.color||'#2563eb')+'"></span>'+esc(p.name||'Peer')
-      +' · slide '+((p.slide||0)+1)+'</div>');
+      +' · slide '+((p.slide||0)+1)
+      +(p.selection&&p.selection.length?' · '+p.selection.length+' selected':'')+'</div>');
   });
   collab.peers.forEach(function(peer){
     if(!peer.actorId)rows.push('<div><span class="v31-peer-dot" style="background:#9ca3af"></span>Peer · '+esc(peer.state||'connecting')+'</div>');
   });
   box.innerHTML=rows.join('');
-  var d=$('v31-collab-disconnect');if(d)d.disabled=!collab.peers.size;
+  var d=$('v31-collab-disconnect');if(d)d.disabled=!collab.peers.size&&!collab.signaling.ws;
+  var r=$('v34-collab-reconnect');if(r)r.disabled=!collab.room;
+  var l=$('v34-collab-leave');if(l)l.disabled=!collab.room;
 }
 function copyText(text,msg){
   function done(){toast(msg||'Copied','success');}
@@ -7910,52 +8844,150 @@ function copyText(text,msg){
 function openCollabModal(){
   if(!collabModal){
     collabModal=el('div','v31-modal hidden');collabModal.id='v31-collab-modal';
-    collabModal.innerHTML='<div class="v31-card" style="max-width:680px" role="dialog" aria-modal="true" aria-label="Collaborate">'
+    collabModal.innerHTML='<div class="v31-card" style="max-width:720px" role="dialog" aria-modal="true" aria-label="Collaborate">'
       +'<div style="display:flex;justify-content:space-between;align-items:center"><h3><i class="fa-solid fa-users" style="color:#c43e1c"></i>Collaborate (peer-to-peer)</h3>'
+      +'<span id="v34-collab-state" class="v34-state-badge" data-state="disconnected">disconnected</span>'
       +'<button class="v31-btn" data-close aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>'
-      +'<p class="v31-note" style="margin-top:8px">No server and no account: you exchange two codes by chat/email. '
+      +'<p class="v31-note" style="margin-top:8px">Manual signaling is the default: no server and no account, you exchange two codes by chat/email. '
       +'Messages are AES-GCM encrypted; set a room password and share it separately for the strongest setup. '
-      +'Without a STUN server this works on the same LAN/VPN. The host deck is the one that gets shared.</p>'
+      +'Without STUN/TURN this works on the same LAN/VPN. Edits made while disconnected queue offline (IndexedDB) and merge on reconnect.</p>'
       +'<div style="display:grid;grid-template-columns:1fr 70px 1fr;gap:10px">'
       +'<label><span class="v31-label">Your name</span><input class="v31-input" id="v31-collab-name" maxlength="40"></label>'
       +'<label><span class="v31-label">Color</span><input type="color" id="v31-collab-color" style="width:100%;height:37px;border:1px solid #d1d5db;border-radius:6px;background:#fff"></label>'
-      +'<label><span class="v31-label">Room password (optional)</span><input class="v31-input" id="v31-collab-password" type="password" autocomplete="off" placeholder="same on both sides"></label></div>'
-      +'<label class="v31-note" style="display:flex;gap:7px;align-items:center;margin-top:10px"><input type="checkbox" id="v31-collab-stun">'
-      +'Use a public STUN server (needed across different networks; contacts Google STUN once)</label>'
-      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px">'
-      +'<div style="border:1px solid #e5e7eb;border-radius:9px;padding:12px"><strong style="font-size:13px">1 · Host</strong>'
+      +'<label><span class="v31-label">Room password (optional for manual, required for WebSocket)</span><input class="v31-input" id="v31-collab-password" type="password" autocomplete="off" placeholder="same on both sides"></label></div>'
+      +'<div style="display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:end;margin-top:4px">'
+      +'<label><span class="v31-label">Room ID</span><input class="v31-input" id="v34-room-id" placeholder="created when you host, or paste an invite room ID"></label>'
+      +'<button class="v31-btn" id="v34-copy-invite" title="Invite link carries only the room ID in the URL hash">Copy invite link</button>'
+      +'<button class="v31-btn" id="v34-copy-room">Copy room ID</button></div>'
+      +'<p class="v31-note">Invite links contain only the room ID in the hash — no secret, password, or connection code. Offline queue: <strong id="v34-queue-count">0</strong> op(s).</p>'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px">'
+      +'<div style="border:1px solid #e5e7eb;border-radius:9px;padding:12px"><strong style="font-size:13px">1 · Host (manual)</strong>'
       +'<button class="v31-btn primary" id="v31-collab-host" style="width:100%;justify-content:center;margin:9px 0">Create offer code</button>'
       +'<textarea class="v31-textarea" id="v31-collab-offer" rows="4" readonly placeholder="Offer code appears here"></textarea>'
       +'<button class="v31-btn" id="v31-collab-copy-offer" style="margin:7px 0">Copy offer</button>'
       +'<label class="v31-label">Guest answer code</label>'
       +'<textarea class="v31-textarea" id="v31-collab-answer" rows="4" placeholder="Paste answer code"></textarea>'
       +'<button class="v31-btn" id="v31-collab-accept" style="margin-top:7px">Accept answer &amp; connect</button></div>'
-      +'<div style="border:1px solid #e5e7eb;border-radius:9px;padding:12px"><strong style="font-size:13px">2 · Join</strong>'
+      +'<div style="border:1px solid #e5e7eb;border-radius:9px;padding:12px"><strong style="font-size:13px">2 · Join (manual)</strong>'
       +'<label class="v31-label" style="margin-top:9px">Host offer code</label>'
       +'<textarea class="v31-textarea" id="v31-collab-join-offer" rows="4" placeholder="Paste offer code"></textarea>'
       +'<button class="v31-btn primary" id="v31-collab-join" style="width:100%;justify-content:center;margin:9px 0">Create answer code</button>'
       +'<textarea class="v31-textarea" id="v31-collab-join-answer" rows="4" readonly placeholder="Answer code appears here"></textarea>'
       +'<button class="v31-btn" id="v31-collab-copy-answer" style="margin-top:7px">Copy answer</button></div></div>'
+      +'<details style="margin-top:14px;border:1px solid #e5e7eb;border-radius:9px;padding:12px">'
+      +'<summary style="font-size:13px;font-weight:600;cursor:pointer">Signaling &amp; network (optional, off by default)</summary>'
+      +'<label><span class="v31-label">Signaling</span><select class="v31-select" id="v34-signal-mode">'
+      +'<option value="manual">Manual codes (default, no server)</option>'
+      +'<option value="websocket">WebSocket relay (your server)</option></select></label>'
+      +'<label><span class="v31-label">WebSocket relay URL</span><input class="v31-input" id="v34-signal-url" placeholder="wss://example.com/signal"></label>'
+      +'<p class="v31-note">The relay only forwards join/signal messages between room members; deck data stays peer-to-peer and AES-GCM encrypted. A room password is required in this mode. Reconnect uses exponential backoff.</p>'
+      +'<button class="v31-btn primary" id="v34-ws-connect" style="margin:7px 0">Connect via WebSocket</button>'
+      +'<label class="v31-note" style="display:flex;gap:7px;align-items:center;margin-top:8px"><input type="checkbox" id="v31-collab-stun">'
+      +'Use a public STUN server (needed across different networks; contacts Google STUN once)</label>'
+      +'<label class="v31-note" style="display:flex;gap:7px;align-items:center;margin-top:8px"><input type="checkbox" id="v34-turn-enabled">'
+      +'Use a TURN server (relay for strict NATs; off by default)</label>'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">'
+      +'<label><span class="v31-label">TURN URL</span><input class="v31-input" id="v34-turn-url" placeholder="turn:example.com:3478"></label>'
+      +'<label><span class="v31-label">TURN username</span><input class="v31-input" id="v34-turn-user" autocomplete="off"></label>'
+      +'<label><span class="v31-label">TURN credential (not saved)</span><input class="v31-input" id="v34-turn-credential" type="password" autocomplete="off"></label></div>'
+      +'</details>'
       +'<p id="v31-collab-status" class="v31-note" style="margin-top:12px" role="status"></p>'
       +'<div style="display:flex;justify-content:space-between;align-items:start;gap:12px;margin-top:8px">'
       +'<div id="v31-collab-peers" style="font-size:13px;line-height:1.7"></div>'
-      +'<button class="v31-btn" id="v31-collab-disconnect">Disconnect</button></div></div>';
+      +'<div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end">'
+      +'<button class="v31-btn" id="v34-collab-reconnect">Reconnect</button>'
+      +'<button class="v31-btn" id="v31-collab-disconnect">Disconnect</button>'
+      +'<button class="v31-btn" id="v34-collab-leave">Leave room</button></div></div>'
+      +'<details style="margin-top:12px;border:1px solid #e5e7eb;border-radius:9px;padding:12px">'
+      +'<summary style="font-size:13px;font-weight:600;cursor:pointer">Diagnostics</summary>'
+      +'<div style="display:flex;gap:7px;margin:9px 0"><button class="v31-btn" id="v34-diag-refresh">Refresh</button>'
+      +'<button class="v31-btn" id="v34-diag-copy">Copy diagnostics</button></div>'
+      +'<pre id="v34-diagnostics" class="v34-diagnostics" aria-label="Collaboration diagnostics"></pre></details>'
+      +'</div>';
     document.body.appendChild(collabModal);
     collabModal.addEventListener('click',function(e){if(e.target===collabModal||e.target.closest('[data-close]'))collabModal.classList.add('hidden');});
-    $('v31-collab-host').addEventListener('click',function(){createOffer().catch(function(e){setCollabStatus(e.message,'warning');});});
-    $('v31-collab-accept').addEventListener('click',function(){acceptAnswer().catch(function(e){setCollabStatus(e.message,'warning');});});
-    $('v31-collab-join').addEventListener('click',function(){createAnswer().catch(function(e){setCollabStatus(e.message,'warning');});});
+    $('v31-collab-host').addEventListener('click',function(){createOffer().catch(function(e){setCollabState('failed',e.message,'warning');});});
+    $('v31-collab-accept').addEventListener('click',function(){acceptAnswer().catch(function(e){setCollabState('failed',e.message,'warning');});});
+    $('v31-collab-join').addEventListener('click',function(){createAnswer().catch(function(e){setCollabState('failed',e.message,'warning');});});
     $('v31-collab-copy-offer').addEventListener('click',function(){copyText($('v31-collab-offer').value,'Offer code copied');});
     $('v31-collab-copy-answer').addEventListener('click',function(){copyText($('v31-collab-join-answer').value,'Answer code copied');});
     $('v31-collab-disconnect').addEventListener('click',disconnectCollab);
+    $('v34-collab-reconnect').addEventListener('click',function(){reconnectCollab().catch(function(e){setCollabState('failed',e.message,'warning');});});
+    $('v34-collab-leave').addEventListener('click',function(){leaveRoom();});
+    $('v34-ws-connect').addEventListener('click',function(){
+      collab.signaling.mode='websocket';
+      var mode=$('v34-signal-mode');if(mode)mode.value='websocket';
+      connectWebSocketSignaling(false).catch(function(e){setCollabState('failed',e.message,'warning');});
+    });
+    $('v34-copy-invite').addEventListener('click',function(){
+      readCollabIdentity();
+      if(!collab.room){ensureRoom('host');collab.role='host';collab.joined=true;collab.everJoined=true;initRegistersFromLocal();persistCollabSession();}
+      copyText(inviteLink(),'Invite link copied (room ID only)');
+      updateCollabPeers();
+    });
+    $('v34-copy-room').addEventListener('click',function(){
+      if(collab.room)copyText(collab.room,'Room ID copied');
+      else toast('No room yet — host or join first','warning');
+    });
+    $('v34-diag-refresh').addEventListener('click',function(){refreshDiagnostics();});
+    $('v34-diag-copy').addEventListener('click',function(){
+      copyText(JSON.stringify(collabDiagnostics(),null,2),'Diagnostics copied');
+    });
     $('v31-collab-name').addEventListener('change',function(){readCollabIdentity();presenceSend(true);updateCollabPeers();});
     $('v31-collab-color').addEventListener('change',function(){readCollabIdentity();presenceSend(true);updateCollabPeers();});
+    ['v34-signal-mode','v34-signal-url','v34-turn-enabled','v34-turn-url','v34-turn-user'].forEach(function(id){
+      $(id).addEventListener('change',function(){readSignalingPrefs();renderDiagnostics();});
+    });
+    // Restore non-secret signaling preferences.
+    $('v34-signal-mode').value=prefs.signalMode==='websocket'?'websocket':'manual';
+    $('v34-signal-url').value=prefs.signalUrl||'';
+    $('v34-turn-enabled').checked=!!prefs.turnEnabled;
+    $('v34-turn-url').value=prefs.turnUrl||'';
+    $('v34-turn-user').value=prefs.turnUser||'';
+    readSignalingPrefs();
   }
   $('v31-collab-name').value=prefs.name||'';$('v31-collab-color').value=prefs.color;
-  updateCollabPeers();
+  updateCollabPeers();renderDiagnostics();
   collabModal.classList.remove('hidden');
 }
 window.openCollabModal=openCollabModal;
+/* ---- session restore, invite hash, online/offline ---- */
+window.addEventListener('offline',function(){
+  if(collab.room&&collab.everJoined)setCollabState('offline','Browser is offline. Edits keep queueing and will sync on reconnect.','warning');
+});
+window.addEventListener('online',function(){
+  if(collab.room&&collab.everJoined&&collab.signaling.mode==='websocket'&&!collab.intentionalClose)
+    scheduleReconnect('Back online.');
+  else refreshCollabState();
+});
+(function initCollabSession(){
+  var hashMatch=/(?:^|[#&])collab-room=([A-Za-z0-9_-]{4,90})/.exec(location.hash||'');
+  var inviteRoom=hashMatch?decodeURIComponent(hashMatch[1]):null;
+  var last=null;
+  try{last=JSON.parse(localStorage.getItem('comfyoffice-slides-collab-last-room')||'null');}catch(e){}
+  var roomToRestore=inviteRoom||(last&&typeof last.room==='string'?last.room:null);
+  if(!roomToRestore)return;
+  var tries=0;
+  var timer=setInterval(async function(){
+    tries++;
+    var ready=false;
+    try{ready=typeof appInitialized!=='undefined'&&appInitialized;}catch(e){}
+    if(!ready&&tries<40)return;
+    clearInterval(timer);
+    collab.room=roomToRestore;
+    var restored=await loadCollabSession(roomToRestore);
+    collab.room=roomToRestore;
+    if(restored&&collab.everJoined){
+      setCollabState('offline','Restored room '+roomToRestore+' with '+collab.queue.length+' queued op(s). Reconnect to sync.','info');
+      reconcileLocalToRegisters();
+    }else if(inviteRoom){
+      collab.role='guest';
+      setCollabState('disconnected','Invite for room '+roomToRestore+': paste the host offer code (manual) or connect via WebSocket with the room password.','info');
+    }
+    updateCollabPeers();renderDiagnostics();
+    if(inviteRoom)openCollabModal();
+  },300);
+})();
 
 /* ================= Ribbon / footer UI + hooks ================= */
 function ribbonBtn(label,icon,fn,title){
@@ -8048,7 +9080,7 @@ function injectUi(){
     laserBtn.parentElement.appendChild(holder);
   }
 }
-/* wrap core functions so v3.2/v3.3 surfaces stay in sync */
+/* wrap core functions so v3.2/v3.3/v3.4 surfaces stay in sync */
 var origRenderActive=renderActiveSlide;
 renderActiveSlide=function(){
   origRenderActive();
@@ -8076,17 +9108,26 @@ window.ComfySlidesV31={
   exportPdfBlob:exportPdfBlob,renderSlideCanvas:renderSlideCanvas,
   openCollabModal:openCollabModal,createOffer:createOffer,acceptAnswer:acceptAnswer,
   createAnswer:createAnswer,disconnectCollab:disconnectCollab,
+  reconnectCollab:reconnectCollab,leaveRoom:leaveRoom,
+  connectWebSocketSignaling:connectWebSocketSignaling,
+  collabDiagnostics:collabDiagnostics,refreshDiagnostics:refreshDiagnostics,
+  inviteLink:inviteLink,applyTransaction:applyTransaction,
   collabState:function(){return{role:collab.role,room:collab.room,joined:collab.joined,
+    everJoined:collab.everJoined,state:collab.state,siteId:collab.actorId,
     peers:[...collab.peers.values()].map(function(p){return{state:p.state,dc:p.dc&&p.dc.readyState,name:p.name,lastEnvelope:p.lastEnvelope||null};}),
-    presence:[...collab.presence.values()],lamport:collab.lamport,registers:collab.registers.size};},
+    presence:[...collab.presence.values()],lamport:collab.lamport,seq:collab.seq,
+    vector:Object.assign({},collab.vector),registers:collab.registers.size,
+    queue:collab.queue.slice(),opLog:collab.opLog.slice(),buffered:collab.buffered.size,
+    stats:Object.assign({},collab.stats)};},
   guides:function(){return guides.slice();}
 };
+window.ComfySlidesV34=window.ComfySlidesV31;
 })();
 </script>
 
 <script>
 (function () {
-  var CURRENT_VERSION = "3.3";
+  var CURRENT_VERSION = "3.4";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
