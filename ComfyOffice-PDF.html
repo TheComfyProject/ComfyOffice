@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ComfyOffice PDF v3.3</title>
+<title>ComfyOffice PDF v3.4</title>
 <!-- Self-contained: PDF.js 3.11.174 (Apache-2.0) + @cantoo/pdf-lib 2.11.1 (MIT) embedded. No CDN, works offline. -->
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAC3ElEQVR4nO2bX0hTURzHP+6Pqzath/7qhgplKVlQj4GIIJFmEhQIFkNJCHwNhN6DosBI6qWnIHsIHxKZPvQXn4VKe2g91JZ7sodoCsJyrpd2mdvdnHXOzu7d+cBgf87O+f4+93cvd3cbaCqbqu0Mftp8PCUriEiufPlUdF1FDbRK4dkUI6LgAKsWnk0hEY58L9ileChci6kAOxWfJl9NOQLsWHwas9ry7gKVwiYBdt76abJrdIleYCC8KGSe1bk5poZHhMxVCKMDynHr9z1+KGXezFrL/hggS0KashcAciVYQgDIk2AZASBHgqUEgHgJlhMAYiVYUgCIkyD8REgUvvb2kqxj2Q4QhRagOoBqtADVAVSjBagOoBotQHUA1WgBqgOoRgtQHUA1FS9A+MfhiaNtxn3nDg/eujqaLpyn9dogDrcbgJm+S/z8HAagyunE7fXiC/jxd3ZwLHgVd40vZ1wme0+e4OzzCSF5pXRAY28PA+FFul9M8ju+wsf747y/O2Y6rn9hnq5nT9h18AAL44+YuXiZteVl0/nSN1HFg+RdoLapEX9XJwDR0Kx5AJeLPUcO0z4+Rk1DA6tLMeZv3ZEZa/P60ldIFfeFU5XTSeCvrNibd2ysr8tMZSD1klg8EiX26i0ADT3nthy/c/8+ADYSCRK/4sbzkekQkemQ8bhlKMip0RtCMkoRkA7s9Hjw1h2ieaCf1uGhLd+3tvwDAEd1NdW7a43nG3t7OHPvtoyocgT8S+BUMsnSy9cA+Ds7cLhKc71W+VXhVDJJ/Os3Pow9YCX6HV/Az+mboyVbX6mAyHSIaGgWt8+Lt76etpHrtAwGjfOAUqDkBxLdU5NFzVXsuP+h4k+FtQDVAVSjBagOoBotQHUA1WgBqgOoxhCwnb+ZWJ3MWiu+A3K2ejn+Zlgk2Z1e8R2QI8DOxwKz2kw7wI4S8tWUdxewk4RCteg/Tm5nQquIsFP3amTzB9WhzAGdN5a0AAAAAElFTkSuQmCC">
 <style>
@@ -222,6 +222,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .peer-cursor{position:absolute;width:14px;height:14px;border:2px solid var(--pdf);border-radius:50%;pointer-events:none;z-index:9;transform:translate(-50%,-50%)}
 .peer-cursor span{position:absolute;left:12px;top:-4px;color:#fff;font-size:10px;padding:1px 5px;border-radius:3px;white-space:nowrap}
 #p2p-label{color:var(--pdf);font-weight:600}
+.p2p-state{display:inline-block;padding:1px 8px;border-radius:9px;font-size:11px;font-weight:700;color:#fff;background:#8a8886;vertical-align:1px}
+.p2p-state-idle{background:#8a8886}.p2p-state-waiting{background:#b7791f}.p2p-state-connecting{background:#b7791f}
+.p2p-state-connected{background:#2e7d32}.p2p-state-reconnecting{background:#e65100}
+.p2p-state-disconnected{background:#616161}.p2p-state-error{background:#a4262c}
+.p2p-warn{border:1px solid #e8a0a6;background:#fff5f5;border-radius:6px;padding:9px 11px;font-size:12.5px;line-height:1.55}
+.p2p-diag{background:#f5f4f2;border:1px solid var(--border);border-radius:6px;padding:9px 11px;font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-word;margin:8px 0;font-family:Consolas,monospace}
+.peer-selection{position:absolute;border:1.5px dashed var(--pdf);border-radius:2px;pointer-events:none;z-index:8}
+.peer-selection span{position:absolute;left:-2px;top:-16px;color:#fff;font-size:10px;padding:1px 5px;border-radius:3px;white-space:nowrap}
 @media (max-width:900px){#sidebar{display:none}#sidebar.mobile-open{display:flex;position:absolute;z-index:25;height:100%}.hdr-search input{width:90px}}
 </style>
 </head>
@@ -311,7 +319,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <button data-bs="info"><span class="bs-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span><span>Document info</span></button>
       </nav>
     </div>
-    <div class="bs-version"><strong>ComfyOffice PDF</strong><br>Version 3.3</div>
+    <div class="bs-version"><strong>ComfyOffice PDF</strong><br>Version 3.4</div>
   </div>
   <div class="bs-main"><div class="bs-inner">
     <h2>Create New PDF</h2>
@@ -513,7 +521,7 @@ function busy(on, msg) {
 function markDirty() {
   S.dirty = true;
   S._editSeq = (S._editSeq || 0) + 1;
-  if (typeof p2pScheduleState === "function") p2pScheduleState();
+  if (typeof p2pLocalChanged === "function") p2pLocalChanged();
   setStatus("Unsaved changes");
   scheduleAutosave();
 }
@@ -855,8 +863,18 @@ async function importPageAnnotations(pageIdx, doc, annotsArr, linksArr, formMap)
       }
       const type = SUBTYPE_TO_TYPE[a.subtype];
       if (!type) continue;
+      // Deterministic id: both sides opening the same PDF get the same
+      // annotation ids, so CRDT sync converges instead of duplicating
+      // the PDF's built-in annotations.
+      const impBase = "imp-" + pageIdx + "-" + (typeof p2pHashStr === "function"
+        ? p2pHashStr(type + "|" + (a.rect || []).join(",") + "|" +
+            ((a.contentsObj && a.contentsObj.str) || a.contents || "") + "|" +
+            ((a.titleObj && a.titleObj.str) || a.title || ""))
+        : uid());
+      let impId = impBase, impN = 1;
+      while (annotsArr[pageIdx].some((x) => x.id === impId)) impId = impBase + "-" + (++impN);
       const annot = {
-        id: uid(), type, page: pageIdx,
+        id: impId, type, page: pageIdx,
         rect: a.rect ? a.rect.slice() : [0, 0, 0, 0],
         color: rgbToHex(a.color),
         opacity: a.opacity != null ? a.opacity : (type === "highlight" ? 0.45 : 1),
@@ -953,6 +971,7 @@ function reconcileRadioOptions() {
 async function openBytes(bytes, fileName, opts) {
   opts = opts || {};
   busy(true, "Opening PDF…");
+  const sourceHash = typeof p2pHashBytes === "function" ? await p2pHashBytes(bytes) : "";
   try {
     let password = opts.password || null;
     let pdfDoc = null;
@@ -1039,6 +1058,9 @@ async function openBytes(bytes, fileName, opts) {
       toast(S.xfa.dynamic
         ? "XFA form detected — showing the fallback/AcroForm rendering. Field values can be edited in the Forms pane and are written back to the XFA datasets on save."
         : "XFA form detected — values are kept in sync between the AcroForm fields and the XFA datasets on save.");
+    }
+    if (typeof p2pOnDocumentOpened === "function") {
+      try { await p2pOnDocumentOpened(sourceHash); } catch (e) { /* co-edit state is best-effort */ }
     }
     computeScale();
     rebuildAll();
@@ -3861,7 +3883,7 @@ function buildRibbon() {
       rgroup("Extract", rbtn("extract-text", "text", "Extract text") + rbtn("extract-images", "image", "Extract images")) +
       rgroup("Form fields", rbtn("add-field", "form", "Add field") +
         '<div class="rcol"><button class="rbtn small" data-act="pane-forms">Field list / edit</button></div>') +
-      rgroup("Collaborate", rbtn("p2p", "users", "P2P co-edit", "Peer-to-peer annotation sync (WebRTC, manual signaling, AES-GCM)")) +
+      rgroup("Collaborate", rbtn("p2p", "users", "P2P co-edit", "Peer-to-peer annotation CRDT sync (WebRTC, manual signaling by default, AES-GCM). Both sides open the same PDF.")) +
     "</div>" +
     '<div class="ribbon-page" data-page="view">' +
       rgroup("Layout", rbtn("view-continuous", "continuous", "Continuous") + rbtn("view-single", "single", "Single page")) +
@@ -4636,20 +4658,148 @@ async function editAnnotDialog(a) {
   markDirty();
 }
 
-/* ----- P2P co-editing: WebRTC, manual signaling, AES-GCM ----- */
+/* ----- P2P co-editing v3.4: annotation CRDT over WebRTC -----
+   Model: one last-writer-wins register per annotation id (plus one for
+   bookmarks and one per form field), ordered by (Lamport clock, site id,
+   per-site sequence). Every edit is an operation with a unique id
+   (site:seq), a vector clock snapshot and a tombstone for deletes, so
+   operations can arrive duplicated or out of order and both sides still
+   converge to the same annotation set. Simultaneous edits to *different*
+   annotations both survive; simultaneous edits to the *same* annotation
+   resolve deterministically to the higher stamp on both sides.
+   The PDF binary itself is NEVER synced: both sides must open the same
+   document. The SHA-256 of the originally opened file is exchanged in
+   the hello handshake and a mismatch holds incoming operations until
+   the user explicitly overrides. Page-structure changes (insert /
+   delete / move / rotate pages) are not synced either.
+   Transport: WebRTC data channel, manual copy/paste signaling by
+   default (no server at all), optional bring-your-own WebSocket
+   signaling relay and optional STUN/TURN, all off by default.
+   Payloads are AES-GCM encrypted with a PBKDF2 key from the room
+   password. Presence (page / cursor / tool / selection / last
+   annotation activity) is ephemeral: throttled, never persisted. */
+const P2P_STATES = ["idle", "waiting", "connecting", "connected", "reconnecting", "disconnected", "error"];
 const P2P = {
   pc: null, dc: null, key: null, name: "Guest", color: "#a4262c",
   password: "", peer: null, rev: 0, lastRemoteRev: -1,
   applying: false, mergedOnce: false, sendQueue: [], chunks: new Map(),
   presenceTimer: null, stateTimer: null, cursor: null, status: "Not connected",
+  connState: "idle", role: null, roomId: "", mode: "manual",
+  ws: null, wsUrl: "", wsHost: false,
+  ice: { stun: false, turnEnabled: false, turnUrls: "", turnUser: "", turnCred: "" },
+  participants: new Map(), activity: null,
+  userClosed: true, reconnectAttempt: 0, reconnectTimer: null, graceTimer: null,
+  peerDocHash: "", peerNumPages: 0, docMismatch: false, mismatchOverride: "",
+  legacyWarned: false, decryptFails: 0, violations: 0, lastOfferCode: "",
+  rate: { tokens: 240, at: Date.now() }, presenceRate: { tokens: 30, at: Date.now() },
+  seenNonces: new Map(),
+  stats: { sentOps: 0, recvOps: 0, applied: 0, duplicate: 0, stale: 0, rejected: 0,
+           rateLimited: 0, decryptFail: 0, reconnects: 0, bytesIn: 0, bytesOut: 0,
+           lastError: "", lastSyncAt: 0, helloAt: 0 },
 };
+const CRDT = {
+  registers: new Map(),   // annotId -> {stamp, deleted, annot}
+  metaRegs: new Map(),    // "bookmarks" | "form:<name>" -> {stamp, value}
+  log: new Map(),         // opId -> op (anti-entropy source)
+  seen: new Set(),        // opIds already processed (replay / dedup)
+  queue: new Map(),       // own ops not yet acked by the peer (persisted)
+  held: [],               // remote ops held by a document-hash mismatch
+  vc: {}, lamport: 0, seq: 0,
+  shadow: new Map(), shadowBookmarks: null, shadowForms: new Map(), shadowPages: -1,
+  baselineReady: false, docHash: "", loadedFor: "", persistTimer: null, flushTimer: null,
+};
+function p2pRand(n) {
+  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+  const buf = crypto.getRandomValues(new Uint8Array(n));
+  return Array.from(buf, (b) => chars[b % chars.length]).join("");
+}
+const P2P_SITE = (() => {
+  let base = "";
+  try {
+    base = localStorage.getItem("comfyoffice-pdf-site") || "";
+    if (!/^[a-z0-9-]{6,40}$/.test(base)) {
+      base = "site-" + p2pRand(10);
+      localStorage.setItem("comfyoffice-pdf-site", base);
+    }
+  } catch (e) { base = "site-" + p2pRand(10); }
+  // per-tab suffix so two tabs of one browser never share a sequence space
+  return base + "-" + p2pRand(4);
+})();
+function p2pHashStr(s) { // small deterministic hash (imported-annotation ids)
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < s.length; i++) {
+    h1 = Math.imul(h1 ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    h2 = Math.imul(h2 + s.charCodeAt(i), 0x85ebca6b) >>> 0;
+  }
+  return (h1.toString(36) + h2.toString(36)).slice(0, 10);
+}
+function p2pValidColor(c, fallback) {
+  return /^#[0-9a-f]{6}$/i.test(c || "") ? c : (fallback || "#a4262c");
+}
+function p2pValidRoom(r) { return /^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$/.test(r || ""); }
+function p2pNewRoomId() { return "room-" + p2pRand(8); }
+function p2pInviteLink() {
+  if (!P2P.roomId) P2P.roomId = p2pNewRoomId();
+  const base = location.href.split("#")[0];
+  return base + "#room=" + encodeURIComponent(P2P.roomId);
+}
+function p2pParseInviteHash() {
+  try {
+    const m = /(?:^#|&)room=([A-Za-z0-9_-]{3,64})/.exec(location.hash || "");
+    if (m && p2pValidRoom(m[1])) {
+      P2P.roomId = m[1];
+      return m[1];
+    }
+  } catch (e) {}
+  return "";
+}
+function p2pLoadPrefs() {
+  try {
+    const raw = localStorage.getItem("comfyoffice-pdf-p2p");
+    if (!raw) return;
+    const p = JSON.parse(raw);
+    if (p && typeof p === "object") {
+      if (typeof p.name === "string" && p.name) P2P.name = p.name.slice(0, 40);
+      P2P.color = p2pValidColor(p.color, P2P.color);
+      if (p.mode === "websocket" || p.mode === "manual") P2P.mode = p.mode;
+      if (typeof p.wsUrl === "string") P2P.wsUrl = p.wsUrl.slice(0, 300);
+      if (p.ice && typeof p.ice === "object") {
+        P2P.ice.stun = !!p.ice.stun;
+        P2P.ice.turnEnabled = !!p.ice.turnEnabled;
+        if (typeof p.ice.turnUrls === "string") P2P.ice.turnUrls = p.ice.turnUrls.slice(0, 500);
+        if (typeof p.ice.turnUser === "string") P2P.ice.turnUser = p.ice.turnUser.slice(0, 120);
+        // TURN credential and room password are never persisted.
+      }
+      if (p2pValidRoom(p.roomId)) P2P.roomId = p.roomId;
+    }
+  } catch (e) {}
+}
+function p2pSavePrefs() {
+  try {
+    localStorage.setItem("comfyoffice-pdf-p2p", JSON.stringify({
+      name: P2P.name, color: P2P.color, mode: P2P.mode, wsUrl: P2P.wsUrl,
+      roomId: P2P.roomId,
+      ice: { stun: P2P.ice.stun, turnEnabled: P2P.ice.turnEnabled,
+             turnUrls: P2P.ice.turnUrls, turnUser: P2P.ice.turnUser },
+    }));
+  } catch (e) {}
+}
 function p2pSetStatus(msg) {
   P2P.status = msg;
   const el = $("#p2p-status");
   if (el) el.textContent = msg;
-  const foot = $("#p2p-label");
-  if (foot) foot.textContent = P2P.dc && P2P.dc.readyState === "open"
-    ? "P2P: " + (P2P.peer ? P2P.peer.name + " (p." + (P2P.peer.page + 1) + ")" : "connected") : "";
+  p2pRenderParticipants();
+  p2pRenderDiagnostics();
+}
+function p2pSetConnState(state, msg) {
+  if (!P2P_STATES.includes(state)) state = "error";
+  P2P.connState = state;
+  const badge = $("#p2p-state");
+  if (badge) {
+    badge.textContent = state;
+    badge.className = "p2p-state p2p-state-" + state;
+  }
+  if (msg) p2pSetStatus(msg); else p2pRenderParticipants();
 }
 function b64urlEncode(bytes) {
   let s = "";
@@ -4662,12 +4812,25 @@ function b64urlDecode(str) {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 function signalEncode(kind, desc) {
-  return b64urlEncode(new TextEncoder().encode(JSON.stringify({ v: 1, app: "ComfyOffice-PDF", kind, type: desc.type, sdp: desc.sdp })));
+  return b64urlEncode(new TextEncoder().encode(JSON.stringify(
+    { v: 2, app: "ComfyOffice-PDF", kind, type: desc.type, sdp: desc.sdp, room: P2P.roomId })));
 }
 function signalDecode(code, expectKind) {
-  const obj = JSON.parse(new TextDecoder().decode(b64urlDecode(code)));
-  if (!obj || obj.app !== "ComfyOffice-PDF" || !obj.sdp) throw new Error("That code is not a ComfyOffice PDF connection code.");
-  if (expectKind && obj.kind !== expectKind) throw new Error("Expected a " + expectKind + " code, got a " + obj.kind + " code.");
+  const text = String(code || "").trim();
+  if (!text || text.length > 200000) throw new Error("That connection code is empty or too large.");
+  let obj;
+  try { obj = JSON.parse(new TextDecoder().decode(b64urlDecode(text))); }
+  catch (e) { throw new Error("That code is not a ComfyOffice PDF connection code."); }
+  if (!obj || obj.app !== "ComfyOffice-PDF" || typeof obj.sdp !== "string" || obj.sdp.length > 100000 ||
+      (obj.type !== "offer" && obj.type !== "answer")) {
+    throw new Error("That code is not a ComfyOffice PDF connection code.");
+  }
+  if (expectKind && obj.kind !== expectKind) {
+    throw new Error("Expected a " + expectKind + " code, got a " + obj.kind + " code.");
+  }
+  if (obj.room && p2pValidRoom(obj.room) && P2P.roomId && obj.room !== P2P.roomId) {
+    toast("Note: that code is for room " + obj.room + ", your room field says " + P2P.roomId + ".", true);
+  }
   return obj;
 }
 function waitIceComplete(pc) {
@@ -4690,254 +4853,1353 @@ async function p2pDeriveKey() {
     { name: "PBKDF2", salt, iterations: 120000, hash: "SHA-256" },
     material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
-async function p2pSend(obj) {
-  if (!P2P.dc || P2P.dc.readyState !== "open") return;
-  if (!P2P.key) { P2P.sendQueue.push(obj); return; }
-  try {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = new Uint8Array(await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv }, P2P.key, new TextEncoder().encode(JSON.stringify(obj))));
-    const payload = JSON.stringify({ iv: b64urlEncode(iv), ct: b64urlEncode(ct) });
-    const CHUNK = 14000;
-    if (payload.length <= CHUNK) { P2P.dc.send(payload); return; }
-    const id = uid(), total = Math.ceil(payload.length / CHUNK);
-    for (let i = 0; i < total; i++) {
-      P2P.dc.send(JSON.stringify({ chunk: id, i, total, data: payload.slice(i * CHUNK, (i + 1) * CHUNK) }));
+
+/* ----- CRDT core ----- */
+function crdtStampOf(op) { return { lamport: op.lamport, site: op.site, seq: op.seq }; }
+function crdtCmpStamp(a, b) {
+  if (!a) return -1;
+  if (!b) return 1;
+  if (a.lamport !== b.lamport) return a.lamport - b.lamport;
+  if (a.site !== b.site) return a.site < b.site ? -1 : 1;
+  return a.seq - b.seq;
+}
+const ANNOT_TYPES = ["highlight", "underline", "strikeout", "note", "freetext", "ink", "line", "arrow", "rect", "ellipse"];
+function crdtNum(v, lo, hi, fallback) {
+  const n = Number(v);
+  return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
+}
+function crdtRect(r) {
+  if (!Array.isArray(r) || r.length !== 4) return null;
+  const out = r.map((n) => Number(n));
+  if (out.some((n) => !isFinite(n) || Math.abs(n) > 100000)) return null;
+  return out;
+}
+function sanitizeAnnot(a, pageOverride) {
+  if (!a || typeof a !== "object" || Array.isArray(a)) return null;
+  if (typeof a.id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(a.id)) return null;
+  if (!ANNOT_TYPES.includes(a.type)) return null;
+  const page = pageOverride != null ? pageOverride : a.page;
+  if (!Number.isInteger(page) || page < 0 || page > 10000) return null;
+  if (S.numPages && page >= S.numPages) return null;
+  const rect = crdtRect(a.rect) || [0, 0, 10, 10];
+  const out = {
+    id: a.id, type: a.type, page, rect,
+    color: p2pValidColor(a.color, "#a4262c"),
+    opacity: crdtNum(a.opacity, 0.05, 1, 1),
+    width: crdtNum(a.width, 0.25, 40, 2),
+    fontSize: crdtNum(a.fontSize, 4, 200, 14),
+    contents: typeof a.contents === "string" ? a.contents.slice(0, 20000) : "",
+    author: typeof a.author === "string" ? a.author.slice(0, 120) : "",
+  };
+  if (a.fill === true) out.fill = true;
+  if (Array.isArray(a.quads)) {
+    const quads = a.quads.slice(0, 500).map(crdtRect).filter(Boolean);
+    if (quads.length) out.quads = quads;
+  }
+  if (Array.isArray(a.points)) {
+    const pts = a.points.slice(0, 100).map((p) =>
+      Array.isArray(p) && p.length >= 2 && isFinite(Number(p[0])) && isFinite(Number(p[1])) &&
+      Math.abs(Number(p[0])) <= 100000 && Math.abs(Number(p[1])) <= 100000
+        ? [Number(p[0]), Number(p[1])] : null).filter(Boolean);
+    if (pts.length) out.points = pts;
+  }
+  if (Array.isArray(a.strokes)) {
+    let budget = 20000;
+    const strokes = [];
+    for (const stroke of a.strokes.slice(0, 200)) {
+      if (!Array.isArray(stroke) || budget <= 0) break;
+      const pts = [];
+      for (const p of stroke) {
+        if (budget-- <= 0) break;
+        if (Array.isArray(p) && p.length >= 2 && isFinite(Number(p[0])) && isFinite(Number(p[1])) &&
+            Math.abs(Number(p[0])) <= 100000 && Math.abs(Number(p[1])) <= 100000) {
+          pts.push([Number(p[0]), Number(p[1])]);
+        }
+      }
+      if (pts.length) strokes.push(pts);
     }
-  } catch (e) { console.warn("p2pSend", e); }
-}
-async function p2pHandleWire(text) {
-  let wire;
-  try { wire = JSON.parse(text); } catch (e) { return; }
-  if (wire.chunk) {
-    let entry = P2P.chunks.get(wire.chunk);
-    if (!entry) { entry = { total: wire.total, parts: new Array(wire.total) }; P2P.chunks.set(wire.chunk, entry); }
-    entry.parts[wire.i] = wire.data;
-    if (entry.parts.some((p) => p == null)) return;
-    P2P.chunks.delete(wire.chunk);
-    return p2pHandleWire(entry.parts.join(""));
+    if (strokes.length) out.strokes = strokes;
   }
-  if (!wire.iv || !wire.ct || !P2P.key) return;
-  let obj;
+  return out;
+}
+function sanitizeBookmarks(list) {
+  if (!Array.isArray(list)) return null;
+  return list.slice(0, 1000).filter((b) => b && typeof b === "object" &&
+    typeof b.title === "string" && b.title.length <= 500 &&
+    Number.isInteger(b.page) && b.page >= 0 && b.page <= 10000)
+    .map((b) => ({
+      id: typeof b.id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(b.id) ? b.id : "bm-" + p2pHashStr(b.title + b.page),
+      title: b.title, page: b.page,
+      level: Number.isInteger(b.level) ? Math.max(0, Math.min(6, b.level)) : 0,
+      url: null,
+    }));
+}
+function sanitizeFormValue(v) {
+  if (typeof v === "string") return v.slice(0, 20000);
+  if (typeof v === "boolean" || v === null) return v;
+  if (typeof v === "number" && isFinite(v)) return v;
+  if (Array.isArray(v)) return v.slice(0, 200).filter((x) => typeof x === "string").map((x) => x.slice(0, 500));
+  return undefined;
+}
+function crdtValidateOp(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const kind = raw.kind;
+  if (!["upsert", "delete", "bookmarks", "form"].includes(kind)) return null;
+  if (typeof raw.site !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{2,79}$/.test(raw.site)) return null;
+  if (!Number.isInteger(raw.seq) || raw.seq < 0 || raw.seq > 1e9) return null;
+  if (!Number.isInteger(raw.lamport) || raw.lamport < 0 || raw.lamport > 1e9) return null;
+  const isBase = raw.seq === 0 && raw.lamport === 0;
+  if (typeof raw.opId !== "string" || raw.opId.length > 200) return null;
+  if (!isBase && raw.opId !== raw.site + ":" + raw.seq) return null;
+  if (isBase && !raw.opId.startsWith("base:")) return null;
+  if (raw.docHash != null && raw.docHash !== "" &&
+      (typeof raw.docHash !== "string" || !/^[0-9a-f]{64}$/.test(raw.docHash))) return null;
+  const vc = {};
+  if (raw.vc && typeof raw.vc === "object" && !Array.isArray(raw.vc)) {
+    for (const k of Object.keys(raw.vc).slice(0, 64)) {
+      if (/^[A-Za-z0-9][A-Za-z0-9_-]{2,79}$/.test(k) &&
+          Number.isInteger(raw.vc[k]) && raw.vc[k] >= 0 && raw.vc[k] <= 1e9) vc[k] = raw.vc[k];
+    }
+  }
+  const op = { opId: raw.opId, site: raw.site, seq: raw.seq, lamport: raw.lamport,
+               vc, kind, docHash: raw.docHash || "",
+               ts: isFinite(Number(raw.ts)) ? Number(raw.ts) : 0 };
+  if (kind === "upsert" || kind === "delete") {
+    if (typeof raw.annotId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(raw.annotId)) return null;
+    op.annotId = raw.annotId;
+    if (kind === "upsert") {
+      const annot = sanitizeAnnot(raw.annot);
+      if (!annot || annot.id !== raw.annotId) return null;
+      op.annot = annot;
+    }
+  } else if (kind === "bookmarks") {
+    const bm = sanitizeBookmarks(raw.value);
+    if (!bm) return null;
+    op.value = bm;
+  } else if (kind === "form") {
+    if (typeof raw.name !== "string" || !raw.name || raw.name.length > 300) return null;
+    const v = sanitizeFormValue(raw.value);
+    if (v === undefined) return null;
+    op.name = raw.name;
+    op.value = v;
+  }
+  return op;
+}
+function crdtSortAnnots() {
+  for (const list of S.annots) list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+function crdtRemoveAnnotEverywhere(id) {
+  for (let p = 0; p < S.annots.length; p++) {
+    const i = S.annots[p].findIndex((x) => x.id === id);
+    if (i >= 0) { S.annots[p].splice(i, 1); return p; }
+  }
+  return -1;
+}
+// Returns "applied" | "stale" | "duplicate". Caller validated the op.
+function crdtApplyOp(op) {
+  if (CRDT.seen.has(op.opId)) { P2P.stats.duplicate++; return "duplicate"; }
+  CRDT.seen.add(op.opId);
+  if (CRDT.seen.size > 20000) { // bound memory; register stamps still guard replays
+    const it = CRDT.seen.values();
+    for (let i = 0; i < 5000; i++) CRDT.seen.delete(it.next().value);
+  }
+  if (op.seq > 0) CRDT.vc[op.site] = Math.max(CRDT.vc[op.site] || 0, op.seq);
+  for (const k of Object.keys(op.vc || {})) CRDT.vc[k] = Math.max(CRDT.vc[k] || 0, op.vc[k]);
+  CRDT.lamport = Math.max(CRDT.lamport, op.lamport);
+  if (!CRDT.log.has(op.opId)) {
+    CRDT.log.set(op.opId, op);
+    if (CRDT.log.size > 8000) { // snapshot registers cover pruned history
+      const it = CRDT.log.keys();
+      for (let i = 0; i < 2000; i++) {
+        const k = it.next().value;
+        if (!CRDT.queue.has(k)) CRDT.log.delete(k);
+      }
+    }
+  }
+  const stamp = crdtStampOf(op);
+  if (op.kind === "upsert" || op.kind === "delete") {
+    const reg = CRDT.registers.get(op.annotId);
+    if (reg && crdtCmpStamp(stamp, reg.stamp) <= 0) { P2P.stats.stale++; return "stale"; }
+    if (op.kind === "delete") {
+      CRDT.registers.set(op.annotId, { stamp, deleted: true, annot: null });
+      crdtRemoveAnnotEverywhere(op.annotId);
+      if (S.selectedId === op.annotId) S.selectedId = null;
+    } else {
+      const annot = JSON.parse(JSON.stringify(op.annot));
+      CRDT.registers.set(op.annotId, { stamp, deleted: false, annot });
+      crdtRemoveAnnotEverywhere(op.annotId);
+      while (S.annots.length <= annot.page) S.annots.push([]);
+      S.annots[annot.page].push(annot);
+    }
+  } else {
+    const key = op.kind === "bookmarks" ? "bookmarks" : "form:" + op.name;
+    const reg = CRDT.metaRegs.get(key);
+    if (reg && crdtCmpStamp(stamp, reg.stamp) <= 0) { P2P.stats.stale++; return "stale"; }
+    CRDT.metaRegs.set(key, { stamp, value: JSON.parse(JSON.stringify(op.value)) });
+    if (op.kind === "bookmarks") {
+      S.bookmarks = JSON.parse(JSON.stringify(op.value));
+    } else {
+      const f = S.formFields.get(op.name);
+      if (f) f.value = JSON.parse(JSON.stringify(op.value));
+    }
+  }
+  P2P.stats.applied++;
+  return "applied";
+}
+function crdtRefreshAfterRemote(pagesTouched, metaTouched) {
+  crdtSortAnnots();
+  crdtResetShadow();
+  if (S.selectedId && !findAnnot(S.selectedId)) S.selectedId = null;
+  for (let i = 0; i < S.numPages; i++) {
+    if (S.rendered.has(i) && (pagesTouched === "all" || pagesTouched.has(i))) renderOverlay(i);
+  }
+  rebuildAnnotList();
+  renderProps();
+  if (metaTouched) {
+    rebuildOutline();
+    for (let i = 0; i < S.numPages; i++) if (S.rendered.has(i)) renderFormLayer(i);
+    rebuildFormList();
+  }
+  renderPeerPresence();
+  // Persist locally without echoing back as a local edit.
+  S.dirty = true;
+  S._editSeq = (S._editSeq || 0) + 1;
+  scheduleAutosave();
+  P2P.stats.lastSyncAt = Date.now();
+  crdtPersistSoon();
+  p2pRenderDiagnostics();
+}
+// Apply a batch of remote ops (also used by tests). Returns per-result counts.
+function p2pApplyRemoteOps(rawOps, source) {
+  const counts = { applied: 0, stale: 0, duplicate: 0, rejected: 0, held: 0 };
+  if (!Array.isArray(rawOps)) return counts;
+  const pages = new Set();
+  let meta = false;
+  const ackIds = [];
+  for (const raw of rawOps.slice(0, 500)) {
+    const op = crdtValidateOp(raw);
+    if (!op) { counts.rejected++; P2P.stats.rejected++; continue; }
+    P2P.stats.recvOps++;
+    if (op.docHash && CRDT.docHash && op.docHash !== CRDT.docHash &&
+        P2P.mismatchOverride !== op.docHash) {
+      if (CRDT.held.length < 1000) CRDT.held.push(op);
+      counts.held++;
+      // A stray foreign-document op must not flip the session into
+      // mismatch when the hello handshake already proved both sides
+      // opened the same document.
+      if (!(P2P.peerDocHash && CRDT.docHash && P2P.peerDocHash === CRDT.docHash)) {
+        p2pNoteDocMismatch(op.docHash);
+      }
+      continue;
+    }
+    ackIds.push(op.opId);
+    const before = op.annotId ? findAnnot(op.annotId) : null;
+    if (before) pages.add(before.page);
+    const r = crdtApplyOp(op);
+    counts[r === "applied" ? "applied" : r]++;
+    if (r === "applied") {
+      if (op.annot) pages.add(op.annot.page);
+      if (op.kind === "bookmarks" || op.kind === "form") meta = true;
+      if (P2P.peer && (op.kind === "upsert" || op.kind === "delete")) {
+        P2P.peer.activity = { kind: op.kind === "delete" ? "deleted" : "edited",
+          page: op.annot ? op.annot.page : (before ? before.page : P2P.peer.page),
+          annotId: op.annotId, ts: Date.now() };
+      }
+    }
+  }
+  if (counts.applied) crdtRefreshAfterRemote(pages.size ? pages : "all", meta);
+  else crdtPersistSoon();
+  if (source === "peer" && ackIds.length) {
+    p2pSend({ type: "ack", opIds: ackIds.slice(0, 500), vc: Object.assign({}, CRDT.vc),
+              ts: Date.now(), nonce: p2pRand(12) });
+  }
+  p2pRenderParticipants();
+  return counts;
+}
+
+
+/* ----- local change capture (diff against shadow) -----
+   Every annotation mutation path (inline text edit, drag, resize,
+   props panel, duplicate, delete, undo/redo, dialog edit) ends in
+   markDirty(), so diffing there captures all of them as CRDT ops
+   without touching each editor. */
+function crdtResetShadow() {
+  CRDT.shadow = new Map();
+  for (const list of S.annots) {
+    for (const a of list) CRDT.shadow.set(a.id, JSON.stringify(a));
+  }
+  CRDT.shadowBookmarks = JSON.stringify(S.bookmarks || []);
+  CRDT.shadowForms = new Map();
+  for (const f of S.formFields.values()) CRDT.shadowForms.set(f.name, JSON.stringify(f.value == null ? null : f.value));
+  CRDT.shadowPages = S.numPages;
+  CRDT.baselineReady = !!S.pdfDoc;
+}
+function crdtNextOp(kind, extra) {
+  CRDT.seq++;
+  CRDT.lamport++;
+  CRDT.vc[P2P_SITE] = CRDT.seq;
+  return Object.assign({
+    opId: P2P_SITE + ":" + CRDT.seq, site: P2P_SITE, seq: CRDT.seq,
+    lamport: CRDT.lamport, vc: Object.assign({}, CRDT.vc), kind,
+    docHash: CRDT.docHash || "", ts: Date.now(),
+  }, extra);
+}
+function p2pFlushLocal() {
+  if (!S.pdfDoc) return [];
+  if (!CRDT.baselineReady) { crdtResetShadow(); return []; }
+  if (CRDT.shadowPages !== S.numPages) {
+    // Page structure changed: not synced (same-document premise).
+    // Re-baseline so the reindex does not flood the peer with ops.
+    crdtResetShadow();
+    p2pSetStatus("Page structure changed locally. Structure edits are not synced — both sides must keep the same pages.");
+    return [];
+  }
+  const ops = [];
+  const current = new Map();
+  for (const list of S.annots) for (const a of list) current.set(a.id, a);
+  for (const [id, a] of current) {
+    const json = JSON.stringify(a);
+    if (CRDT.shadow.get(id) !== json) {
+      const clean = sanitizeAnnot(JSON.parse(json));
+      if (clean) ops.push(crdtNextOp("upsert", { annotId: id, annot: clean }));
+    }
+  }
+  for (const id of CRDT.shadow.keys()) {
+    if (!current.has(id)) ops.push(crdtNextOp("delete", { annotId: id }));
+  }
+  const bmJson = JSON.stringify(S.bookmarks || []);
+  if (CRDT.shadowBookmarks !== null && CRDT.shadowBookmarks !== bmJson) {
+    const bm = sanitizeBookmarks(JSON.parse(bmJson));
+    if (bm) ops.push(crdtNextOp("bookmarks", { value: bm }));
+  }
+  for (const f of S.formFields.values()) {
+    const json = JSON.stringify(f.value == null ? null : f.value);
+    if (CRDT.shadowForms.has(f.name) && CRDT.shadowForms.get(f.name) !== json) {
+      const v = sanitizeFormValue(JSON.parse(json));
+      if (v !== undefined) ops.push(crdtNextOp("form", { name: f.name, value: v }));
+    }
+  }
+  if (!ops.length) { crdtResetShadow(); return ops; }
+  for (const op of ops) {
+    // Register locally (annotation already in S.annots; apply for stamps/log)
+    CRDT.seen.add(op.opId);
+    CRDT.log.set(op.opId, op);
+    const stamp = crdtStampOf(op);
+    if (op.kind === "upsert") CRDT.registers.set(op.annotId, { stamp, deleted: false, annot: op.annot });
+    else if (op.kind === "delete") CRDT.registers.set(op.annotId, { stamp, deleted: true, annot: null });
+    else if (op.kind === "bookmarks") CRDT.metaRegs.set("bookmarks", { stamp, value: op.value });
+    else if (op.kind === "form") CRDT.metaRegs.set("form:" + op.name, { stamp, value: op.value });
+    CRDT.queue.set(op.opId, op);
+    if (CRDT.queue.size > 1000) { // snapshot sync still covers live state + tombstones
+      const it = CRDT.queue.keys();
+      CRDT.queue.delete(it.next().value);
+    }
+  }
+  const last = ops[ops.length - 1];
+  P2P.activity = {
+    kind: last.kind === "delete" ? "deleted" : "edited",
+    page: last.annot ? last.annot.page : S.currentPage,
+    annotId: last.annotId || null, ts: Date.now(),
+  };
+  crdtSortAnnots();
+  crdtResetShadow();
+  for (let i = 0; i < S.numPages; i++) if (S.rendered.has(i)) renderOverlay(i);
+  rebuildAnnotList();
+  crdtPersistSoon();
+  if (P2P.dc && P2P.dc.readyState === "open" && !P2P.docMismatch) {
+    p2pSendOps(ops);
+  }
+  p2pPresenceSoon();
+  p2pRenderDiagnostics();
+  return ops;
+}
+function p2pLocalChanged() {
+  clearTimeout(CRDT.flushTimer);
+  CRDT.flushTimer = setTimeout(() => { try { p2pFlushLocal(); } catch (e) { console.warn("p2pFlushLocal", e); } }, 200);
+}
+const p2pScheduleState = p2pLocalChanged; // legacy name used by markDirty
+function p2pSendOps(ops) {
+  for (let i = 0; i < ops.length; i += 50) {
+    const batch = ops.slice(i, i + 50);
+    P2P.stats.sentOps += batch.length;
+    p2pSend({ type: "ops", ops: batch, ts: Date.now(), nonce: p2pRand(12) });
+  }
+}
+// Operations the peer is missing, from the log plus register snapshots
+// (covers pruned logs, reloads, and annotations that predate co-editing).
+function crdtOpsForPeer(peerVc) {
+  peerVc = peerVc && typeof peerVc === "object" ? peerVc : {};
+  const out = [];
+  const included = new Set();
+  for (const op of CRDT.log.values()) {
+    // Foreign-document ops (held, then overridden locally) must not be
+    // re-sent: the register snapshot below conveys their effect with
+    // this document's hash instead of poisoning the peer's mismatch check.
+    if (op.docHash && CRDT.docHash && op.docHash !== CRDT.docHash) continue;
+    if (op.seq > (peerVc[op.site] || 0)) { out.push(op); included.add(op.opId); }
+  }
+  for (const [id, reg] of CRDT.registers) {
+    if (reg.stamp.seq <= (peerVc[reg.stamp.site] || 0)) continue;
+    const opId = reg.stamp.site + ":" + reg.stamp.seq;
+    if (included.has(opId)) continue;
+    if (reg.deleted) {
+      out.push({ opId, site: reg.stamp.site, seq: reg.stamp.seq, lamport: reg.stamp.lamport,
+                 vc: {}, kind: "delete", annotId: id, docHash: CRDT.docHash || "", ts: 0 });
+    } else {
+      const annot = reg.annot || findAnnot(id);
+      if (annot) {
+        const clean = sanitizeAnnot(JSON.parse(JSON.stringify(annot)));
+        if (clean) out.push({ opId, site: reg.stamp.site, seq: reg.stamp.seq,
+          lamport: reg.stamp.lamport, vc: {}, kind: "upsert", annotId: id,
+          annot: clean, docHash: CRDT.docHash || "", ts: 0 });
+      }
+    }
+  }
+  for (const [key, reg] of CRDT.metaRegs) {
+    if (reg.stamp.seq <= (peerVc[reg.stamp.site] || 0)) continue;
+    const opId = reg.stamp.site + ":" + reg.stamp.seq;
+    if (included.has(opId)) continue;
+    if (key === "bookmarks") {
+      out.push({ opId, site: reg.stamp.site, seq: reg.stamp.seq, lamport: reg.stamp.lamport,
+                 vc: {}, kind: "bookmarks", value: reg.value, docHash: CRDT.docHash || "", ts: 0 });
+    } else if (key.startsWith("form:")) {
+      out.push({ opId, site: reg.stamp.site, seq: reg.stamp.seq, lamport: reg.stamp.lamport,
+                 vc: {}, kind: "form", name: key.slice(5), value: reg.value,
+                 docHash: CRDT.docHash || "", ts: 0 });
+    }
+  }
+  // Baseline: annotations with no real operation yet (imported from the
+  // PDF or restored from autosave). Stamp 0 loses to any real edit or
+  // tombstone, and deterministic imported ids make identical documents
+  // converge instead of duplicating.
+  for (const list of S.annots) {
+    for (const a of list) {
+      const reg = CRDT.registers.get(a.id);
+      if (reg && reg.stamp.lamport > 0) continue;
+      const clean = sanitizeAnnot(JSON.parse(JSON.stringify(a)));
+      if (!clean) continue;
+      out.push({ opId: "base:" + P2P_SITE + ":" + a.id, site: P2P_SITE, seq: 0, lamport: 0,
+                 vc: {}, kind: "upsert", annotId: a.id, annot: clean,
+                 docHash: CRDT.docHash || "", ts: 0 });
+    }
+  }
+  return out;
+}
+function crdtSnapshot() {
+  const annots = [];
+  for (const list of S.annots) for (const a of list) annots.push(a);
+  annots.sort((x, y) => (x.id < y.id ? -1 : 1));
+  const tombstones = [];
+  for (const [id, reg] of CRDT.registers) if (reg.deleted) tombstones.push(id);
+  tombstones.sort();
+  return { annots: JSON.parse(JSON.stringify(annots)), tombstones,
+           vc: Object.assign({}, CRDT.vc), lamport: CRDT.lamport,
+           queue: CRDT.queue.size, docHash: CRDT.docHash };
+}
+
+/* ----- persistence: offline queue + stamps (IndexedDB) ----- */
+const p2pIdb = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const rq = indexedDB.open("comfyoffice-pdf-p2p", 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore("kv");
+      rq.onsuccess = () => { p2pIdb.db = rq.result; res(); };
+      rq.onerror = () => rej(rq.error);
+    });
+  },
+  async put(key, val) {
+    if (!p2pIdb.db) await p2pIdb.open();
+    return new Promise((res, rej) => {
+      const tx = p2pIdb.db.transaction("kv", "readwrite");
+      tx.objectStore("kv").put(val, key);
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+  },
+  async get(key) {
+    if (!p2pIdb.db) await p2pIdb.open();
+    return new Promise((res, rej) => {
+      const rq = p2pIdb.db.transaction("kv").objectStore("kv").get(key);
+      rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+    });
+  },
+};
+function crdtPersistSoon() {
+  if (!CRDT.docHash) return;
+  clearTimeout(CRDT.persistTimer);
+  CRDT.persistTimer = setTimeout(() => { crdtPersist().catch(() => {}); }, 300);
+}
+async function crdtPersist() {
+  if (!CRDT.docHash) return;
+  const stamps = {};
+  let n = 0;
+  for (const [id, reg] of CRDT.registers) {
+    if (n++ > 10000) break;
+    stamps[id] = { lamport: reg.stamp.lamport, site: reg.stamp.site,
+                   seq: reg.stamp.seq, deleted: !!reg.deleted };
+  }
+  const metaStamps = {};
+  for (const [key, reg] of CRDT.metaRegs) {
+    metaStamps[key] = { lamport: reg.stamp.lamport, site: reg.stamp.site, seq: reg.stamp.seq };
+  }
+  await p2pIdb.put("doc:" + CRDT.docHash, {
+    seq: CRDT.seq, lamport: CRDT.lamport, vc: CRDT.vc, stamps, metaStamps,
+    queue: Array.from(CRDT.queue.values()).slice(-1000), ts: Date.now(),
+  });
+}
+async function crdtLoadPersisted() {
+  if (!CRDT.docHash || CRDT.loadedFor === CRDT.docHash) return;
+  CRDT.loadedFor = CRDT.docHash;
+  let saved = null;
   try {
-    const plain = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: b64urlDecode(wire.iv) }, P2P.key, b64urlDecode(wire.ct));
-    obj = JSON.parse(new TextDecoder().decode(plain));
-  } catch (e) {
-    toast("P2P message could not be decrypted — check that both sides use the same room password.", true);
-    p2pDisconnect();
-    return;
+    saved = await Promise.race([
+      p2pIdb.get("doc:" + CRDT.docHash),
+      new Promise((res) => setTimeout(() => res(null), 1500)),
+    ]);
+  } catch (e) { saved = null; }
+  if (!saved || typeof saved !== "object") return;
+  if (Number.isInteger(saved.seq)) CRDT.seq = Math.max(CRDT.seq, saved.seq);
+  if (Number.isInteger(saved.lamport)) CRDT.lamport = Math.max(CRDT.lamport, saved.lamport);
+  if (saved.vc && typeof saved.vc === "object") {
+    for (const k of Object.keys(saved.vc)) {
+      if (Number.isInteger(saved.vc[k])) CRDT.vc[k] = Math.max(CRDT.vc[k] || 0, saved.vc[k]);
+    }
   }
-  p2pHandleMessage(obj);
+  if (saved.stamps && typeof saved.stamps === "object") {
+    for (const id of Object.keys(saved.stamps).slice(0, 10000)) {
+      const s = saved.stamps[id];
+      if (!s || !Number.isInteger(s.lamport) || !Number.isInteger(s.seq) ||
+          typeof s.site !== "string") continue;
+      const stamp = { lamport: s.lamport, site: s.site, seq: s.seq };
+      const reg = CRDT.registers.get(id);
+      if (!reg || crdtCmpStamp(stamp, reg.stamp) > 0) {
+        CRDT.registers.set(id, { stamp, deleted: !!s.deleted,
+          annot: s.deleted ? null : findAnnot(id) });
+        if (s.deleted) crdtRemoveAnnotEverywhere(id);
+      }
+    }
+  }
+  if (Array.isArray(saved.queue)) {
+    for (const raw of saved.queue.slice(-1000)) {
+      const op = crdtValidateOp(raw);
+      // Own queue from a previous tab/session: the per-tab site suffix
+      // changes on reload, so do not filter by the current site id.
+      if (!op) continue;
+      CRDT.queue.set(op.opId, op);
+      if (!CRDT.log.has(op.opId)) CRDT.log.set(op.opId, op);
+      CRDT.seen.add(op.opId);
+      // Re-apply own unacked edits locally (idempotent with autosave).
+      const stamp = crdtStampOf(op);
+      if (op.kind === "upsert" || op.kind === "delete") {
+        const reg = CRDT.registers.get(op.annotId);
+        if (!reg || crdtCmpStamp(stamp, reg.stamp) >= 0) {
+          if (op.kind === "delete") {
+            CRDT.registers.set(op.annotId, { stamp, deleted: true, annot: null });
+            crdtRemoveAnnotEverywhere(op.annotId);
+          } else if (!findAnnot(op.annotId)) {
+            const annot = JSON.parse(JSON.stringify(op.annot));
+            if (annot.page < S.numPages) {
+              CRDT.registers.set(op.annotId, { stamp, deleted: false, annot });
+              while (S.annots.length <= annot.page) S.annots.push([]);
+              S.annots[annot.page].push(annot);
+            }
+          }
+        }
+      }
+    }
+  }
 }
+async function p2pHashBytes(bytes) {
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch (e) { return ""; }
+}
+// Called by openBytes once annotations are loaded.
+async function p2pOnDocumentOpened(hash) {
+  const changed = hash && hash !== CRDT.docHash;
+  if (changed) {
+    CRDT.registers = new Map();
+    CRDT.metaRegs = new Map();
+    CRDT.log = new Map();
+    CRDT.seen = new Set();
+    CRDT.queue = new Map();
+    CRDT.held = [];
+    CRDT.vc = {};
+    CRDT.loadedFor = "";
+    P2P.docMismatch = false;
+    P2P.mismatchOverride = "";
+    // seq/lamport keep growing across documents (op ids stay unique)
+  }
+  CRDT.docHash = hash || "";
+  S._docHash = CRDT.docHash;
+  await crdtLoadPersisted();
+  crdtSortAnnots();
+  crdtResetShadow();
+  p2pReevaluateHeld();
+  p2pRenderDiagnostics();
+}
+function p2pNoteDocMismatch(peerHash) {
+  P2P.peerDocHash = peerHash || P2P.peerDocHash;
+  if (P2P.mismatchOverride && P2P.mismatchOverride === P2P.peerDocHash) return;
+  if (!P2P.docMismatch) {
+    P2P.docMismatch = true;
+    toast("Document mismatch: your peer opened a different PDF (hash " +
+      String(P2P.peerDocHash).slice(0, 12) + "… vs yours " +
+      String(CRDT.docHash).slice(0, 12) + "…). Annotation sync is held. " +
+      "Open the same file, or override in P2P co-editing.", true);
+  }
+  p2pRenderDocWarning();
+  p2pSetStatus("Document mismatch — annotation sync held. Both sides must open the same PDF.");
+}
+function p2pReevaluateHeld() {
+  if (!CRDT.held.length) return;
+  const ready = CRDT.held.filter((op) =>
+    !op.docHash || op.docHash === CRDT.docHash || P2P.mismatchOverride === op.docHash);
+  CRDT.held = CRDT.held.filter((op) => !ready.includes(op));
+  if (ready.length) {
+    if (!CRDT.held.length) { P2P.docMismatch = false; p2pRenderDocWarning(); }
+    p2pApplyRemoteOps(ready, "held");
+  }
+}
+function p2pOverrideMismatch() {
+  P2P.mismatchOverride = P2P.peerDocHash;
+  P2P.docMismatch = false;
+  p2pRenderDocWarning();
+  const held = CRDT.held.splice(0);
+  if (held.length) p2pApplyRemoteOps(held, "held");
+  // Now send our side too.
+  if (P2P.dc && P2P.dc.readyState === "open") {
+    p2pSendOps(crdtOpsForPeer(P2P.peer ? P2P.peer.vc : {}));
+  }
+  p2pSetStatus("Syncing despite the document mismatch, at your request.");
+}
+
+/* ----- presence (ephemeral, throttled, never persisted) ----- */
 function p2pPresence() {
   return {
-    type: "presence", name: P2P.name, color: P2P.color,
+    type: "presence", site: P2P_SITE, name: P2P.name, color: P2P.color,
     page: S.currentPage, tool: S.tool, selectedId: S.selectedId,
-    cursor: P2P.cursor, ts: Date.now(),
+    cursor: P2P.cursor, activity: P2P.activity, ts: Date.now(), nonce: p2pRand(12),
   };
 }
-function p2pSendPresence() { p2pSend(p2pPresence()); }
+function p2pSendPresence() {
+  if (P2P.dc && P2P.dc.readyState === "open") p2pSend(p2pPresence());
+}
 let p2pPresenceTimer2 = null;
+let p2pPresenceLastAt = 0;
 function p2pPresenceSoon() {
   if (!P2P.dc || P2P.dc.readyState !== "open") return;
+  const wait = Math.max(0, 150 - (Date.now() - p2pPresenceLastAt));
   clearTimeout(p2pPresenceTimer2);
-  p2pPresenceTimer2 = setTimeout(p2pSendPresence, 120);
+  p2pPresenceTimer2 = setTimeout(() => {
+    p2pPresenceLastAt = Date.now();
+    p2pSendPresence();
+  }, wait);
 }
-function p2pStateMessage(merge) {
+function p2pValidPresence(msg) {
+  if (!msg || typeof msg !== "object") return null;
+  const name = typeof msg.name === "string" && msg.name.trim()
+    ? msg.name.trim().slice(0, 40) : "Peer";
+  const page = Number.isInteger(msg.page) ? Math.max(0, Math.min(10000, msg.page)) : 0;
+  let cursor = null;
+  if (msg.cursor && typeof msg.cursor === "object" &&
+      Number.isInteger(msg.cursor.page) && isFinite(Number(msg.cursor.x)) &&
+      isFinite(Number(msg.cursor.y)) &&
+      Math.abs(Number(msg.cursor.x)) <= 100000 && Math.abs(Number(msg.cursor.y)) <= 100000) {
+    cursor = { page: Math.max(0, Math.min(10000, msg.cursor.page)),
+               x: Number(msg.cursor.x), y: Number(msg.cursor.y) };
+  }
+  let activity = null;
+  if (msg.activity && typeof msg.activity === "object" &&
+      (msg.activity.kind === "edited" || msg.activity.kind === "deleted")) {
+    activity = { kind: msg.activity.kind,
+      page: Number.isInteger(msg.activity.page) ? Math.max(0, Math.min(10000, msg.activity.page)) : page,
+      annotId: typeof msg.activity.annotId === "string" ? msg.activity.annotId.slice(0, 80) : null,
+      ts: isFinite(Number(msg.activity.ts)) ? Number(msg.activity.ts) : Date.now() };
+  }
   return {
-    type: "state", merge: !!merge, rev: ++P2P.rev, ts: Date.now(),
-    annots: JSON.parse(JSON.stringify(S.annots)),
-    bookmarks: JSON.parse(JSON.stringify(S.bookmarks || [])),
-    formValues: Array.from(S.formFields.values()).map((f) => [f.name, f.value]),
+    site: typeof msg.site === "string" ? msg.site.slice(0, 80) : "peer",
+    name, color: p2pValidColor(msg.color), page,
+    tool: typeof msg.tool === "string" ? msg.tool.slice(0, 30) : "",
+    selectedId: typeof msg.selectedId === "string" ? msg.selectedId.slice(0, 80) : null,
+    cursor, activity, ts: Date.now(),
   };
 }
-function p2pScheduleState() {
-  if (P2P.applying || !P2P.dc || P2P.dc.readyState !== "open") return;
-  clearTimeout(P2P.stateTimer);
-  P2P.stateTimer = setTimeout(() => p2pSend(p2pStateMessage(false)), 400);
+function p2pActivityText(who, activity) {
+  if (!activity) return "";
+  const when = new Date(activity.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return who + " " + activity.kind + " an annotation on page " + (activity.page + 1) + " at " + when;
 }
-function sanitizeAnnot(a, page) {
-  if (!a || typeof a !== "object" || !a.id || !a.type) return null;
-  const rect = Array.isArray(a.rect) && a.rect.length === 4 ? a.rect.map(Number) : [0, 0, 10, 10];
-  if (rect.some((n) => !isFinite(n))) return null;
-  return Object.assign({}, a, { page, rect });
-}
-function p2pApplyState(msg) {
-  if (!Array.isArray(msg.annots)) return;
-  if (!msg.merge && msg.rev != null && msg.rev <= P2P.lastRemoteRev) return;
-  if (msg.rev != null) P2P.lastRemoteRev = msg.rev;
-  P2P.applying = true;
-  try {
-    const remote = msg.annots.map((list, page) =>
-      (Array.isArray(list) ? list : []).map((a) => sanitizeAnnot(a, page)).filter(Boolean));
-    while (remote.length < S.numPages) remote.push([]);
-    remote.length = Math.max(S.numPages, 0);
-    if (msg.merge && !P2P.mergedOnce) {
-      // first sync: union by id so neither side loses existing annotations
-      const byId = new Map();
-      S.annots.forEach((list) => list.forEach((a) => byId.set(a.id, a)));
-      remote.forEach((list) => list.forEach((a) => byId.set(a.id, a)));
-      const merged = Array.from({ length: S.numPages }, () => []);
-      byId.forEach((a) => { if (merged[a.page]) merged[a.page].push(a); });
-      S.annots = merged;
-      P2P.mergedOnce = true;
-      setTimeout(() => p2pSend(p2pStateMessage(false)), 50);
+function p2pRenderParticipants() {
+  const foot = $("#p2p-label");
+  if (foot) {
+    foot.textContent = P2P.connState === "connected"
+      ? "P2P: " + (P2P.peer ? P2P.peer.name + " (p." + (P2P.peer.page + 1) + ")" : "connected")
+      : (P2P.connState === "idle" ? "" : "P2P: " + P2P.connState);
+  }
+  const list = $("#p2p-peers");
+  if (list) {
+    const rows = [];
+    rows.push("<div><span class='peer-dot' style='background:" + escHtml(p2pValidColor(P2P.color)) +
+      "'></span>" + escHtml(P2P.name) + " (you) — page " + (S.currentPage + 1) +
+      (S.tool ? ", tool: " + escHtml(S.tool) : "") + "</div>");
+    if (P2P.peer) {
+      const stale = Date.now() - (P2P.peer.ts || 0) > 15000;
+      rows.push("<div><span class='peer-dot' style='background:" + escHtml(p2pValidColor(P2P.peer.color)) +
+        "'></span>" + escHtml(P2P.peer.name) + " — page " + (P2P.peer.page + 1) +
+        (P2P.peer.tool ? ", tool: " + escHtml(P2P.peer.tool) : "") +
+        (stale ? " (no presence recently)" : "") + "</div>");
     } else {
-      S.annots = remote;
-      P2P.mergedOnce = true;
+      rows.push("<div>No peer yet.</div>");
     }
-    if (Array.isArray(msg.bookmarks) && (!msg.merge || !(S.bookmarks || []).length)) {
-      S.bookmarks = msg.bookmarks.filter((b) => b && b.title && isFinite(b.page));
-      rebuildOutline();
-    }
-    if (Array.isArray(msg.formValues)) {
-      let touched = false;
-      for (const [name, value] of msg.formValues) {
-        const f = S.formFields.get(name);
-        if (f && JSON.stringify(f.value) !== JSON.stringify(value)) { f.value = value; touched = true; }
-      }
-      if (touched) {
-        for (let i = 0; i < S.numPages; i++) if (S.rendered.has(i)) renderFormLayer(i);
-        rebuildFormList();
-      }
-    }
-    if (S.selectedId && !findAnnot(S.selectedId)) S.selectedId = null;
-    for (let i = 0; i < S.numPages; i++) if (S.rendered.has(i)) renderOverlay(i);
-    rebuildAnnotList();
-    renderProps();
-    markDirty();
-    setStatus("P2P: annotations synced from " + (P2P.peer ? P2P.peer.name : "peer"));
-  } finally { P2P.applying = false; }
+    list.innerHTML = rows.join("");
+  }
+  const act = $("#p2p-activity");
+  if (act) {
+    const parts = [];
+    if (P2P.peer && P2P.peer.activity) parts.push(p2pActivityText(P2P.peer.name, P2P.peer.activity));
+    if (P2P.activity) parts.push(p2pActivityText("You", P2P.activity));
+    act.textContent = parts.join(" · ");
+  }
 }
-function renderPeerCursor() {
-  $$(".peer-cursor").forEach((el) => el.remove());
+function renderPeerPresence() {
+  $$(".peer-cursor, .peer-selection").forEach((el) => el.remove());
   const peer = P2P.peer;
-  if (!peer || !peer.cursor || peer.cursor.page == null) return;
+  if (!peer) return;
+  if (peer.selectedId) {
+    const a = findAnnot(peer.selectedId);
+    if (a) {
+      const wrap = pageWrap(a.page);
+      const vp = viewportFor(a.page);
+      if (wrap && vp) {
+        const r = pdfRectToCss(vp, annotBBox(a));
+        const box = document.createElement("div");
+        box.className = "peer-selection";
+        box.style.cssText = "left:" + (r.left - 3) + "px;top:" + (r.top - 3) + "px;width:" +
+          (r.width + 6) + "px;height:" + (r.height + 6) + "px;border-color:" +
+          p2pValidColor(peer.color) + ";";
+        box.innerHTML = "<span style='background:" + escHtml(p2pValidColor(peer.color)) + "'>" +
+          escHtml(peer.name || "Peer") + "</span>";
+        wrap.appendChild(box);
+      }
+    }
+  }
+  if (!peer.cursor || peer.cursor.page == null) return;
   const wrap = pageWrap(peer.cursor.page);
   const vp = viewportFor(peer.cursor.page);
   if (!wrap || !vp) return;
   const pt = vp.convertToViewportPoint(peer.cursor.x, peer.cursor.y);
   const div = document.createElement("div");
   div.className = "peer-cursor";
-  div.style.cssText = "left:" + pt[0] + "px;top:" + pt[1] + "px;border-color:" + (peer.color || "#a4262c");
-  div.innerHTML = "<span style='background:" + escHtml(peer.color || "#a4262c") + "'>" + escHtml(peer.name || "Peer") + "</span>";
+  div.style.cssText = "left:" + pt[0] + "px;top:" + pt[1] + "px;border-color:" + p2pValidColor(peer.color);
+  div.innerHTML = "<span style='background:" + escHtml(p2pValidColor(peer.color)) + "'>" +
+    escHtml(peer.name || "Peer") + "</span>";
   wrap.appendChild(div);
 }
-function p2pHandleMessage(msg) {
-  if (!msg || !msg.type) return;
-  if (msg.type === "presence" || msg.type === "hello") {
-    P2P.peer = { name: msg.name || "Peer", color: msg.color || "#a4262c", page: msg.page || 0,
-      tool: msg.tool, selectedId: msg.selectedId, cursor: msg.cursor || null, ts: Date.now() };
-    p2pSetStatus("Connected to " + P2P.peer.name + " — page " + (P2P.peer.page + 1) +
-      (P2P.peer.tool ? ", tool: " + P2P.peer.tool : "") + ". Annotations sync automatically (AES-GCM encrypted).");
-    const list = $("#p2p-peers");
-    if (list) list.innerHTML = "<span class='peer-dot' style='background:" + escHtml(P2P.peer.color) + "'></span>" +
-      escHtml(P2P.peer.name) + " — page " + (P2P.peer.page + 1);
-    renderPeerCursor();
-    if (msg.type === "hello") {
-      p2pSendPresence();
-      p2pSend(p2pStateMessage(true));
+const renderPeerCursor = renderPeerPresence; // legacy name used by gotoPage
+
+
+/* ----- wire: AES-GCM + chunking + validation / rate limits ----- */
+function p2pRateOk(bucket, capacity, refillPerSec) {
+  const now = Date.now();
+  bucket.tokens = Math.min(capacity, bucket.tokens + ((now - bucket.at) / 1000) * refillPerSec);
+  bucket.at = now;
+  if (bucket.tokens < 1) return false;
+  bucket.tokens -= 1;
+  return true;
+}
+function p2pNonceOk(msg) {
+  // Replay guard for ephemeral/control messages (ops dedup by op id).
+  if (!msg || typeof msg.nonce !== "string" || !msg.nonce || msg.nonce.length > 64) return true;
+  const now = Date.now();
+  if (Math.abs(now - Number(msg.ts || 0)) > 10 * 60 * 1000) return false;
+  if (P2P.seenNonces.has(msg.nonce)) return false;
+  P2P.seenNonces.set(msg.nonce, now);
+  if (P2P.seenNonces.size > 2000) {
+    for (const [k, t] of P2P.seenNonces) if (now - t > 10 * 60 * 1000) P2P.seenNonces.delete(k);
+  }
+  return true;
+}
+async function p2pSend(obj) {
+  if (!P2P.dc || P2P.dc.readyState !== "open") return false;
+  if (!P2P.key) { P2P.sendQueue.push(obj); return false; }
+  try {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv }, P2P.key, new TextEncoder().encode(JSON.stringify(obj))));
+    if (!P2P.dc || P2P.dc.readyState !== "open") return false; // closed while encrypting
+    const payload = JSON.stringify({ iv: b64urlEncode(iv), ct: b64urlEncode(ct) });
+    const CHUNK = 14000;
+    if (payload.length <= CHUNK) {
+      P2P.dc.send(payload);
+      P2P.stats.bytesOut += payload.length;
+      return true;
     }
-  } else if (msg.type === "state") {
-    p2pApplyState(msg);
+    const id = uid(), total = Math.ceil(payload.length / CHUNK);
+    for (let i = 0; i < total; i++) {
+      const part = JSON.stringify({ chunk: id, i, total, data: payload.slice(i * CHUNK, (i + 1) * CHUNK) });
+      P2P.dc.send(part);
+      P2P.stats.bytesOut += part.length;
+    }
+    return true;
+  } catch (e) {
+    P2P.stats.lastError = "send: " + (e && e.message ? e.message : e);
+    console.warn("p2pSend", e);
+    return false;
+  }
+}
+async function p2pHandleWire(text) {
+  if (typeof text !== "string" || text.length > 30000) { P2P.stats.rejected++; return; }
+  P2P.stats.bytesIn += text.length;
+  if (!p2pRateOk(P2P.rate, 240, 4)) {
+    P2P.stats.rateLimited++;
+    if (++P2P.violations > 200) {
+      toast("P2P peer is sending too fast — disconnecting.", true);
+      p2pDisconnect();
+    }
+    return;
+  }
+  let wire;
+  try { wire = JSON.parse(text); } catch (e) { P2P.stats.rejected++; return; }
+  if (!wire || typeof wire !== "object") { P2P.stats.rejected++; return; }
+  if (wire.chunk != null) {
+    if (typeof wire.chunk !== "string" || wire.chunk.length > 80 ||
+        !Number.isInteger(wire.total) || wire.total < 1 || wire.total > 128 ||
+        !Number.isInteger(wire.i) || wire.i < 0 || wire.i >= wire.total ||
+        typeof wire.data !== "string" || wire.data.length > 20000) {
+      P2P.stats.rejected++;
+      return;
+    }
+    if (P2P.chunks.size > 8 && !P2P.chunks.has(wire.chunk)) { P2P.stats.rejected++; return; }
+    let entry = P2P.chunks.get(wire.chunk);
+    if (!entry) {
+      entry = { total: wire.total, parts: new Array(wire.total), bytes: 0, at: Date.now() };
+      P2P.chunks.set(wire.chunk, entry);
+    }
+    if (entry.total !== wire.total) { P2P.chunks.delete(wire.chunk); P2P.stats.rejected++; return; }
+    if (entry.parts[wire.i] == null) entry.bytes += wire.data.length;
+    if (entry.bytes > 2500000) { P2P.chunks.delete(wire.chunk); P2P.stats.rejected++; return; }
+    entry.parts[wire.i] = wire.data;
+    if (entry.parts.some((p) => p == null)) return;
+    P2P.chunks.delete(wire.chunk);
+    return p2pHandleWire(entry.parts.join(""));
+  }
+  if (typeof wire.iv !== "string" || typeof wire.ct !== "string" ||
+      wire.iv.length > 64 || wire.ct.length > 2500000 || !P2P.key) {
+    P2P.stats.rejected++;
+    return;
+  }
+  let obj;
+  try {
+    const plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: b64urlDecode(wire.iv) }, P2P.key, b64urlDecode(wire.ct));
+    if (plain.byteLength > 2000000) { P2P.stats.rejected++; return; }
+    obj = JSON.parse(new TextDecoder().decode(plain));
+  } catch (e) {
+    P2P.stats.decryptFail++;
+    P2P.stats.lastError = "decrypt failed (room password mismatch?)";
+    if (++P2P.decryptFails >= 3) {
+      toast("P2P messages could not be decrypted — check that both sides use the same room password. Disconnecting.", true);
+      p2pDisconnect();
+    } else if (P2P.decryptFails === 1) {
+      toast("A P2P message could not be decrypted — check that both sides use the same room password.", true);
+    }
+    p2pRenderDiagnostics();
+    return;
+  }
+  P2P.decryptFails = 0;
+  p2pHandleMessage(obj);
+}
+function p2pHello(type) {
+  return Object.assign(p2pPresence(), {
+    type, version: "3.4", room: P2P.roomId,
+    docHash: CRDT.docHash || "", numPages: S.numPages,
+    vc: Object.assign({}, CRDT.vc), lamport: CRDT.lamport,
+  });
+}
+function p2pHandleHello(msg, isAck) {
+  const peer = p2pValidPresence(msg);
+  if (!peer) return;
+  peer.vc = (msg.vc && typeof msg.vc === "object" && !Array.isArray(msg.vc)) ? msg.vc : {};
+  P2P.peer = peer;
+  P2P.participants.set(peer.site, peer);
+  P2P.peerDocHash = typeof msg.docHash === "string" ? msg.docHash : "";
+  P2P.peerNumPages = Number.isInteger(msg.numPages) ? msg.numPages : 0;
+  P2P.stats.helloAt = Date.now();
+  if (msg.version && msg.version !== "3.4") {
+    toast("Your peer uses ComfyOffice PDF v" + String(msg.version).slice(0, 20) +
+      ". Annotation sync needs v3.4 on both sides.", true);
+  }
+  const mismatch = (CRDT.docHash && P2P.peerDocHash && CRDT.docHash !== P2P.peerDocHash) ||
+    (S.numPages && P2P.peerNumPages && S.numPages !== P2P.peerNumPages);
+  if (mismatch && P2P.mismatchOverride !== P2P.peerDocHash) {
+    p2pNoteDocMismatch(P2P.peerDocHash);
+  } else if (!CRDT.docHash || !P2P.peerDocHash) {
+    p2pSetStatus("Connected to " + peer.name + ". Open the same PDF on both sides to sync annotations.");
+  }
+  if (!isAck) p2pSend(p2pHello("hello-ack"));
+  // Anti-entropy: send everything the peer's vector clock is missing,
+  // which also flushes the persisted offline queue after a reconnect.
+  p2pFlushLocal();
+  if (!P2P.docMismatch) {
+    const missing = crdtOpsForPeer(peer.vc);
+    if (missing.length) p2pSendOps(missing);
+  }
+  p2pSendPresence();
+  if (!P2P.docMismatch) {
+    p2pSetConnState("connected",
+      "Connected to " + peer.name + " — page " + (peer.page + 1) +
+      ". Annotations sync as CRDT operations (AES-GCM encrypted). " +
+      (CRDT.queue.size ? CRDT.queue.size + " operation(s) awaiting acknowledgement." : ""));
+  } else {
+    p2pSetConnState("connected");
+  }
+  renderPeerPresence();
+}
+function p2pHandleMessage(msg) {
+  if (!msg || typeof msg !== "object" || typeof msg.type !== "string") { P2P.stats.rejected++; return; }
+  if (msg.type === "presence") {
+    if (!p2pRateOk(P2P.presenceRate, 30, 10)) { P2P.stats.rateLimited++; return; }
+    if (!p2pNonceOk(msg)) { P2P.stats.rejected++; return; }
+    const peer = p2pValidPresence(msg);
+    if (!peer) return;
+    if (P2P.peer) peer.vc = P2P.peer.vc;
+    if (P2P.peer && P2P.peer.activity && !peer.activity) peer.activity = P2P.peer.activity;
+    P2P.peer = peer;
+    P2P.participants.set(peer.site, peer);
+    p2pRenderParticipants();
+    renderPeerPresence();
+  } else if (msg.type === "hello" || msg.type === "hello-ack") {
+    if (!p2pNonceOk(msg)) { P2P.stats.rejected++; return; }
+    p2pHandleHello(msg, msg.type === "hello-ack");
+  } else if (msg.type === "ops") {
+    if (!p2pNonceOk(msg)) { P2P.stats.rejected++; return; }
+    if (!Array.isArray(msg.ops) || msg.ops.length > 500) { P2P.stats.rejected++; return; }
+    p2pApplyRemoteOps(msg.ops, "peer");
+  } else if (msg.type === "ack") {
+    if (!p2pNonceOk(msg)) return;
+    if (Array.isArray(msg.opIds)) {
+      let removed = 0;
+      for (const id of msg.opIds.slice(0, 500)) {
+        if (typeof id === "string" && CRDT.queue.delete(id)) removed++;
+      }
+      if (removed) { crdtPersistSoon(); p2pRenderDiagnostics(); }
+    }
   } else if (msg.type === "bye") {
     toast((P2P.peer ? P2P.peer.name : "Peer") + " left the P2P session.");
-    p2pDisconnect();
+    P2P.userClosed = true; // peer left on purpose: do not auto-reconnect
+    p2pTeardownChannel();
+    p2pSetConnState("disconnected", "Peer left the session. Your offline queue is kept for the next connection.");
+  } else if (msg.type === "state") {
+    // Pre-3.4 whole-state sync: refuse rather than resurrect tombstones.
+    P2P.stats.rejected++;
+    if (!P2P.legacyWarned) {
+      P2P.legacyWarned = true;
+      toast("Your peer uses an older ComfyOffice PDF without CRDT sync. Ask them to update to v3.4.", true);
+    }
+  } else {
+    P2P.stats.rejected++;
   }
+}
+
+/* ----- connection lifecycle + reconnect with exponential backoff ----- */
+function p2pBuildIceServers() {
+  const servers = [];
+  if (P2P.ice.stun) servers.push({ urls: "stun:stun.l.google.com:19302" });
+  if (P2P.ice.turnEnabled && P2P.ice.turnUrls.trim()) {
+    const urls = P2P.ice.turnUrls.split(/[\s,]+/).filter(Boolean).slice(0, 8);
+    for (const u of urls) {
+      if (!/^(stun|turn|turns):[^\s]+$/.test(u)) {
+        throw new Error("Invalid ICE server URL: " + u + " (expected stun:, turn: or turns:)");
+      }
+    }
+    const entry = { urls };
+    if (P2P.ice.turnUser) entry.username = P2P.ice.turnUser;
+    if (P2P.ice.turnCred) entry.credential = P2P.ice.turnCred;
+    servers.push(entry);
+  }
+  return servers;
+}
+function p2pTeardownChannel() {
+  clearInterval(P2P.presenceTimer);
+  clearTimeout(P2P.graceTimer);
+  try { if (P2P.dc) P2P.dc.close(); } catch (e) {}
+  try { if (P2P.pc) P2P.pc.close(); } catch (e) {}
+  P2P.pc = null; P2P.dc = null; P2P.key = null; P2P.peer = null;
+  P2P.participants.clear();
+  P2P.chunks.clear();
+  P2P.sendQueue = [];
+  P2P.cursor = null;
+  $$(".peer-cursor, .peer-selection").forEach((el) => el.remove());
+  p2pRenderParticipants();
+}
+function p2pDisconnect(silent) {
+  const wasOpen = P2P.dc && P2P.dc.readyState === "open";
+  P2P.userClosed = true;
+  clearTimeout(P2P.reconnectTimer);
+  P2P.reconnectAttempt = 0;
+  if (!silent && wasOpen) p2pSend({ type: "bye", ts: Date.now(), nonce: p2pRand(12) });
+  if (P2P.ws) { try { P2P.ws.close(); } catch (e) {} P2P.ws = null; }
+  p2pTeardownChannel();
+  if (!silent) {
+    p2pSetConnState("idle", "Not connected. Offline edits stay queued in this browser.");
+  }
+}
+function p2pScheduleReconnect(reason) {
+  if (P2P.userClosed) return;
+  P2P.lastOfferCode = ""; // any earlier offer code is stale now
+  if (P2P.reconnectAttempt >= 6) {
+    p2pSetConnState("error",
+      "Reconnect failed after 6 attempts (" + reason + "). Use Reconnect to try again — queued operations are kept.");
+    return;
+  }
+  const delay = Math.min(30000, 1000 * Math.pow(2, P2P.reconnectAttempt)) +
+    Math.floor(Math.random() * 500);
+  P2P.reconnectAttempt++;
+  P2P.stats.reconnects++;
+  p2pSetConnState("reconnecting",
+    "Connection lost (" + reason + "). Reconnect attempt " + P2P.reconnectAttempt +
+    " of 6 in " + Math.round(delay / 1000) + "s. Edits keep queueing offline.");
+  clearTimeout(P2P.reconnectTimer);
+  P2P.reconnectTimer = setTimeout(() => { p2pAttemptReconnect().catch(() => {}); }, delay);
+}
+async function p2pAttemptReconnect() {
+  if (P2P.userClosed) return;
+  try {
+    if (P2P.mode === "websocket") {
+      await p2pConnectWebSocket();
+    } else if (P2P.role === "host") {
+      // Manual signaling cannot re-signal by itself: prepare a fresh
+      // offer code for the user to exchange again.
+      const code = await p2pCreateOffer(P2P.name, P2P.password, P2P.color, P2P.ice.stun, { keepAttempts: true });
+      P2P.lastOfferCode = code;
+      const el = $("#p2p-offer");
+      if (el) el.value = code;
+      p2pSetConnState("waiting",
+        "Reconnect offer code ready — send it to your peer and paste their new answer code. Queued operations resend automatically once connected.");
+    } else {
+      p2pSetConnState("waiting",
+        "Waiting for the host's new offer code — paste it under Join to reconnect. Queued operations resend automatically once connected.");
+    }
+  } catch (e) {
+    P2P.stats.lastError = "reconnect: " + (e && e.message ? e.message : e);
+    p2pScheduleReconnect("attempt failed");
+  }
+}
+async function p2pReconnectNow() {
+  P2P.userClosed = false;
+  P2P.reconnectAttempt = 0;
+  clearTimeout(P2P.reconnectTimer);
+  if (P2P.dc && P2P.dc.readyState === "open") p2pTeardownChannel();
+  if (P2P.ws) { try { P2P.ws.close(); } catch (e) {} P2P.ws = null; }
+  await p2pAttemptReconnect();
 }
 function p2pSetupChannel(dc) {
   P2P.dc = dc;
   dc.onopen = async () => {
+    P2P.reconnectAttempt = 0;
+    P2P.decryptFails = 0;
+    P2P.violations = 0;
     try { await p2pDeriveKey(); } catch (e) { console.warn(e); }
-    p2pSetStatus("Connected — exchanging presence and annotations…");
+    p2pSetConnState("connected", "Connected — exchanging document hash, presence and annotation operations…");
     const queued = P2P.sendQueue.splice(0);
-    p2pSend(Object.assign(p2pPresence(), { type: "hello" }));
+    p2pSend(p2pHello("hello"));
     queued.forEach((obj) => p2pSend(obj));
     clearInterval(P2P.presenceTimer);
     P2P.presenceTimer = setInterval(p2pSendPresence, 5000);
   };
   dc.onmessage = (e) => { if (typeof e.data === "string") p2pHandleWire(e.data); };
-  dc.onclose = () => { if (P2P.dc === dc) p2pSetStatus("P2P disconnected."); };
-  dc.onerror = () => p2pSetStatus("P2P connection error.");
+  dc.onclose = () => {
+    if (P2P.dc !== dc) return;
+    if (!P2P.userClosed) p2pScheduleReconnect("data channel closed");
+    else p2pSetConnState("disconnected", "P2P disconnected.");
+  };
+  dc.onerror = () => { P2P.stats.lastError = "data channel error"; };
 }
-function p2pNewConnection(name, password, color, useStun) {
-  p2pDisconnect(true);
-  P2P.name = name || "Guest";
+function p2pNewConnection(name, password, color, useStun, opts) {
+  opts = opts || {};
+  const keepAttempts = !!opts.keepAttempts;
+  p2pTeardownChannel();
+  P2P.userClosed = false;
+  if (!keepAttempts) { P2P.reconnectAttempt = 0; clearTimeout(P2P.reconnectTimer); }
+  P2P.name = (name || "Guest").slice(0, 40);
   P2P.password = password || "";
-  P2P.color = color || "#a4262c";
-  P2P.peer = null; P2P.key = null; P2P.mergedOnce = false; P2P.lastRemoteRev = -1;
+  P2P.color = p2pValidColor(color);
+  if (useStun != null) P2P.ice.stun = !!useStun;
+  if (!P2P.roomId) P2P.roomId = p2pNewRoomId();
+  P2P.legacyWarned = false;
   // No STUN/TURN by default: fully offline, host candidates only
-  // (same LAN / VPN / same machine). Nothing is sent to a server.
-  // The user may opt into a public STUN server for internet peers;
-  // even then only the connection setup touches it, data stays P2P.
-  const pc = new RTCPeerConnection({ iceServers: useStun ? [{ urls: "stun:stun.l.google.com:19302" }] : [] });
+  // (same LAN / VPN / same machine). Nothing is sent to a server
+  // unless the user explicitly enables STUN, TURN or WebSocket
+  // signaling; even then document data stays on the P2P channel.
+  const pc = new RTCPeerConnection({ iceServers: p2pBuildIceServers() });
   P2P.pc = pc;
   pc.onconnectionstatechange = () => {
-    if (["failed", "disconnected", "closed"].includes(pc.connectionState)) {
-      p2pSetStatus("P2P " + pc.connectionState + ".");
+    if (P2P.pc !== pc) return;
+    const st = pc.connectionState;
+    if (st === "connected") { clearTimeout(P2P.graceTimer); }
+    else if (st === "disconnected") {
+      // Often transient (network switch): give ICE a grace period.
+      p2pSetConnState("reconnecting", "Connection interrupted — waiting to see if it recovers…");
+      clearTimeout(P2P.graceTimer);
+      P2P.graceTimer = setTimeout(() => {
+        if (P2P.pc === pc && pc.connectionState !== "connected" && !P2P.userClosed) {
+          p2pScheduleReconnect("ICE disconnected");
+        }
+      }, 5000);
+    } else if (st === "failed") {
+      if (!P2P.userClosed) p2pScheduleReconnect("ICE failed");
+    } else if (st === "closed" && !P2P.userClosed && P2P.connState === "connected") {
+      p2pScheduleReconnect("connection closed");
+    }
+    p2pRenderDiagnostics();
+  };
+  pc.onicecandidate = (e) => {
+    if (P2P.mode === "websocket" && e.candidate) {
+      p2pWsSend({ type: "signal", room: P2P.roomId, from: P2P_SITE,
+                  data: { kind: "ice", candidate: e.candidate.toJSON() } });
     }
   };
   return pc;
 }
-async function p2pCreateOffer(name, password, color, useStun) {
-  const pc = p2pNewConnection(name, password, color, useStun);
+async function p2pCreateOffer(name, password, color, useStun, opts) {
+  P2P.role = "host";
+  const pc = p2pNewConnection(name, password, color, useStun, opts);
   const dc = pc.createDataChannel("comfyoffice-pdf", { ordered: true });
   p2pSetupChannel(dc);
   await pc.setLocalDescription(await pc.createOffer());
-  await waitIceComplete(pc);
-  p2pSetStatus("Offer code ready — send it to your peer, then paste their answer code.");
-  return signalEncode("offer", pc.localDescription);
+  if (P2P.mode !== "websocket") await waitIceComplete(pc);
+  p2pSetConnState("waiting", "Offer code ready — send it to your peer, then paste their answer code.");
+  P2P.lastOfferCode = signalEncode("offer", pc.localDescription);
+  return P2P.lastOfferCode;
 }
-async function p2pJoinWithOffer(code, name, password, color, useStun) {
+async function p2pJoinWithOffer(code, name, password, color, useStun, opts) {
   const offer = signalDecode(code, "offer");
-  const pc = p2pNewConnection(name, password, color, useStun);
+  P2P.role = "guest";
+  const pc = p2pNewConnection(name, password, color, useStun, opts);
   pc.ondatachannel = (e) => p2pSetupChannel(e.channel);
+  p2pSetConnState("connecting", "Answering offer…");
   await pc.setRemoteDescription({ type: offer.type, sdp: offer.sdp });
   await pc.setLocalDescription(await pc.createAnswer());
-  await waitIceComplete(pc);
-  p2pSetStatus("Answer code ready — send it back to the host. Connecting…");
+  if (P2P.mode !== "websocket") await waitIceComplete(pc);
+  p2pSetConnState("connecting", "Answer code ready — send it back to the host. Connecting…");
   return signalEncode("answer", pc.localDescription);
 }
 async function p2pAcceptAnswer(code) {
   if (!P2P.pc) throw new Error("Create an offer code first.");
   const answer = signalDecode(code, "answer");
+  p2pSetConnState("connecting", "Answer accepted — connecting…");
   await P2P.pc.setRemoteDescription({ type: answer.type, sdp: answer.sdp });
-  p2pSetStatus("Answer accepted — connecting…");
 }
-function p2pDisconnect(silent) {
-  clearInterval(P2P.presenceTimer);
-  clearTimeout(P2P.stateTimer);
-  if (!silent && P2P.dc && P2P.dc.readyState === "open") {
-    // best-effort goodbye; do not block teardown on encryption
-    p2pSend({ type: "bye" });
+/* Optional WebSocket signaling relay (bring your own, off by default).
+   Protocol: client sends {type:"join", room, site}; relay replies
+   {type:"joined", peers:<count already in room>} and notifies others
+   with {type:"peer-joined", site}; {type:"signal", room, from, data}
+   messages are relayed to the other room member. Only SDP/ICE
+   signaling crosses the relay; annotation data stays P2P + AES-GCM. */
+function p2pWsSend(obj) {
+  if (P2P.ws && P2P.ws.readyState === WebSocket.OPEN) {
+    try { P2P.ws.send(JSON.stringify(obj)); } catch (e) {}
   }
-  try { if (P2P.dc) P2P.dc.close(); } catch (e) {}
-  try { if (P2P.pc) P2P.pc.close(); } catch (e) {}
-  P2P.pc = null; P2P.dc = null; P2P.key = null; P2P.peer = null;
-  P2P.chunks.clear(); P2P.sendQueue = [];
-  $$(".peer-cursor").forEach((el) => el.remove());
-  if (!silent) p2pSetStatus("Not connected.");
-  else p2pSetStatus(P2P.status);
-  const foot = $("#p2p-label");
-  if (foot) foot.textContent = "";
+}
+async function p2pConnectWebSocket() {
+  const url = (P2P.wsUrl || "").trim();
+  if (!/^wss?:\/\/[^\s]+$/.test(url)) {
+    throw new Error("Enter a ws:// or wss:// signaling relay URL first.");
+  }
+  if (!P2P.roomId) P2P.roomId = p2pNewRoomId();
+  P2P.userClosed = false;
+  p2pSetConnState("connecting", "Connecting to signaling relay…");
+  const ws = new WebSocket(url);
+  P2P.ws = ws;
+  ws.onopen = () => {
+    p2pWsSend({ type: "join", room: P2P.roomId, site: P2P_SITE });
+    p2pSetConnState("waiting", "Joined room " + P2P.roomId + " via signaling relay — waiting for your peer…");
+  };
+  ws.onmessage = async (e) => {
+    if (typeof e.data !== "string" || e.data.length > 200000) return;
+    let msg;
+    try { msg = JSON.parse(e.data); } catch (err) { return; }
+    if (!msg || typeof msg !== "object") return;
+    try {
+      if (msg.type === "joined") {
+        // Keep an established host role across reconnects so both sides
+        // do not end up waiting for the other's offer.
+        P2P.wsHost = P2P.role === "host" ? true : !(Number(msg.peers) > 0);
+        P2P.role = P2P.wsHost ? "host" : "guest";
+        if (P2P.wsHost && Number(msg.peers) > 0) {
+          const pc = p2pNewConnection(P2P.name, P2P.password, P2P.color, P2P.ice.stun, { keepAttempts: true });
+          const dc = pc.createDataChannel("comfyoffice-pdf", { ordered: true });
+          p2pSetupChannel(dc);
+          await pc.setLocalDescription(await pc.createOffer());
+          p2pWsSend({ type: "signal", room: P2P.roomId, from: P2P_SITE,
+                      data: { kind: "offer", type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+          p2pSetConnState("connecting", "Rejoined room via relay — offer sent, connecting…");
+        } else if (!P2P.wsHost) {
+          // Guest: prepare to receive the host's offer.
+          const pc = p2pNewConnection(P2P.name, P2P.password, P2P.color, P2P.ice.stun, { keepAttempts: true });
+          pc.ondatachannel = (ev) => p2pSetupChannel(ev.channel);
+        }
+      } else if (msg.type === "peer-joined" && P2P.wsHost) {
+        const pc = p2pNewConnection(P2P.name, P2P.password, P2P.color, P2P.ice.stun, { keepAttempts: true });
+        const dc = pc.createDataChannel("comfyoffice-pdf", { ordered: true });
+        p2pSetupChannel(dc);
+        await pc.setLocalDescription(await pc.createOffer());
+        p2pWsSend({ type: "signal", room: P2P.roomId, from: P2P_SITE,
+                    data: { kind: "offer", type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+        p2pSetConnState("connecting", "Peer joined — offer sent via relay, connecting…");
+      } else if (msg.type === "signal" && msg.data && typeof msg.data === "object") {
+        const d = msg.data;
+        if (d.kind === "offer" && typeof d.sdp === "string" && d.sdp.length <= 100000) {
+          if (!P2P.pc) {
+            const pc = p2pNewConnection(P2P.name, P2P.password, P2P.color, P2P.ice.stun, { keepAttempts: true });
+            pc.ondatachannel = (ev) => p2pSetupChannel(ev.channel);
+          }
+          P2P.role = "guest";
+          await P2P.pc.setRemoteDescription({ type: "offer", sdp: d.sdp });
+          await P2P.pc.setLocalDescription(await P2P.pc.createAnswer());
+          p2pWsSend({ type: "signal", room: P2P.roomId, from: P2P_SITE,
+                      data: { kind: "answer", type: P2P.pc.localDescription.type, sdp: P2P.pc.localDescription.sdp } });
+          p2pSetConnState("connecting", "Offer received via relay — answer sent, connecting…");
+        } else if (d.kind === "answer" && typeof d.sdp === "string" && d.sdp.length <= 100000 && P2P.pc) {
+          await P2P.pc.setRemoteDescription({ type: "answer", sdp: d.sdp });
+        } else if (d.kind === "ice" && d.candidate && P2P.pc) {
+          try { await P2P.pc.addIceCandidate(d.candidate); } catch (err) {}
+        }
+      }
+    } catch (err) {
+      P2P.stats.lastError = "signaling: " + (err && err.message ? err.message : err);
+      p2pRenderDiagnostics();
+    }
+  };
+  ws.onclose = () => {
+    if (P2P.ws === ws) P2P.ws = null;
+    if (!P2P.userClosed && P2P.connState !== "connected") {
+      p2pScheduleReconnect("signaling relay closed");
+    }
+  };
+  ws.onerror = () => { P2P.stats.lastError = "signaling relay error"; };
+}
+
+
+/* ----- diagnostics + dialog ----- */
+function p2pDiagnostics() {
+  let tombstones = 0;
+  for (const reg of CRDT.registers.values()) if (reg.deleted) tombstones++;
+  let annotCount = 0;
+  for (const list of S.annots) annotCount += list.length;
+  return {
+    version: "3.4", state: P2P.connState, role: P2P.role, mode: P2P.mode,
+    room: P2P.roomId, site: P2P_SITE,
+    peer: P2P.peer ? P2P.peer.name : null,
+    docHash: CRDT.docHash ? CRDT.docHash.slice(0, 16) + "…" : "(no document)",
+    peerDocHash: P2P.peerDocHash ? P2P.peerDocHash.slice(0, 16) + "…" : "(unknown)",
+    docMismatch: P2P.docMismatch, heldOps: CRDT.held.length,
+    pages: S.numPages, peerPages: P2P.peerNumPages,
+    annotations: annotCount, tombstones,
+    lamport: CRDT.lamport, seq: CRDT.seq, vectorClock: Object.assign({}, CRDT.vc),
+    opLog: CRDT.log.size, seenOps: CRDT.seen.size, offlineQueue: CRDT.queue.size,
+    ice: P2P.pc ? P2P.pc.iceConnectionState : "(none)",
+    connection: P2P.pc ? P2P.pc.connectionState : "(none)",
+    dataChannel: P2P.dc ? P2P.dc.readyState : "(none)",
+    signaling: P2P.mode === "websocket"
+      ? (P2P.ws ? "websocket (" + ["connecting", "open", "closing", "closed"][P2P.ws.readyState] + ")" : "websocket (closed)")
+      : "manual codes",
+    stun: P2P.ice.stun, turn: P2P.ice.turnEnabled,
+    reconnectAttempt: P2P.reconnectAttempt,
+    stats: Object.assign({}, P2P.stats),
+  };
+}
+function p2pRenderDiagnostics() {
+  const el = $("#p2p-diag");
+  if (!el) return;
+  const d = p2pDiagnostics();
+  const lines = [
+    "state: " + d.state + "  role: " + (d.role || "-") + "  signaling: " + d.signaling,
+    "room: " + (d.room || "-") + "  site: " + d.site,
+    "document hash: " + d.docHash + "  peer: " + d.peerDocHash +
+      (d.docMismatch ? "  MISMATCH (sync held, " + d.heldOps + " held)" : ""),
+    "pages: " + d.pages + "  peer pages: " + (d.peerPages || "-") +
+      "  annotations: " + d.annotations + "  tombstones: " + d.tombstones,
+    "lamport: " + d.lamport + "  seq: " + d.seq + "  vector clock: " + JSON.stringify(d.vectorClock),
+    "op log: " + d.opLog + "  seen: " + d.seenOps + "  offline queue: " + d.offlineQueue,
+    "ice: " + d.ice + "  connection: " + d.connection + "  data channel: " + d.dataChannel,
+    "STUN: " + (d.stun ? "on" : "off") + "  TURN: " + (d.turn ? "on" : "off") +
+      "  reconnect attempt: " + d.reconnectAttempt,
+    "ops sent/recv/applied: " + d.stats.sentOps + "/" + d.stats.recvOps + "/" + d.stats.applied +
+      "  duplicate: " + d.stats.duplicate + "  stale: " + d.stats.stale +
+      "  rejected: " + d.stats.rejected + "  rate-limited: " + d.stats.rateLimited,
+    "bytes out/in: " + d.stats.bytesOut + "/" + d.stats.bytesIn +
+      "  decrypt failures: " + d.stats.decryptFail + "  reconnects: " + d.stats.reconnects,
+    "last sync: " + (d.stats.lastSyncAt ? new Date(d.stats.lastSyncAt).toLocaleTimeString() : "-") +
+      (d.stats.lastError ? "  last error: " + d.stats.lastError : ""),
+  ];
+  el.textContent = lines.join("\n");
+}
+function p2pRenderDocWarning() {
+  const el = $("#p2p-docwarn");
+  if (!el) return;
+  if (P2P.docMismatch) {
+    el.style.display = "block";
+    el.innerHTML = "<strong>Different documents.</strong> The PDF itself is never synced, so both " +
+      "sides must open the same file. Your hash " + escHtml(String(CRDT.docHash).slice(0, 12)) +
+      "…, peer hash " + escHtml(String(P2P.peerDocHash).slice(0, 12)) +
+      "…. Annotation sync is held (" + CRDT.held.length + " operation(s) waiting). " +
+      "<button class='btn secondary' id='p2p-override' style='margin-left:6px'>Sync anyway</button>";
+    const btn = $("#p2p-override");
+    if (btn) btn.onclick = () => p2pOverrideMismatch();
+  } else {
+    el.style.display = "none";
+    el.innerHTML = "";
+  }
 }
 async function p2pDialog() {
+  p2pLoadPrefs();
+  p2pParseInviteHash();
+  if (!P2P.roomId) P2P.roomId = p2pNewRoomId();
   const body =
-    "<p style='line-height:1.55'>Co-edit annotations peer-to-peer over WebRTC. Signaling is manual (copy/paste codes) — " +
-    "no server is involved. Messages are encrypted with <strong>AES-GCM</strong> using the room password " +
-    "(PBKDF2). With no STUN/TURN server this works on the same network / VPN. " +
-    "Both sides should open the same PDF; annotations, bookmarks and form values then sync, with live presence.</p>" +
-    "<span class='check-row'><input type='checkbox' id='p2p-stun'><label for='p2p-stun' style='margin:0'>Use public STUN server (needed for peers on different networks; off = same LAN/VPN only, fully offline)</label></span>" +
-    "<div class='row'><div><label>Your name</label><input type='text' id='p2p-name' value='" + escHtml(P2P.name === "Guest" ? (S.author || "Guest") : P2P.name) + "'></div>" +
+    "<p style='line-height:1.55'>Co-edit <strong>annotations</strong> peer-to-peer over WebRTC. " +
+    "The PDF file itself is <strong>never synced</strong> — both sides must open the same document " +
+    "(checked by SHA-256 hash; a mismatch holds sync with a warning). Page-structure edits are not synced. " +
+    "Annotation edits travel as CRDT operations, so simultaneous edits, duplicates and out-of-order " +
+    "delivery converge, and edits made offline queue in this browser and resend on reconnect. " +
+    "Signaling is manual copy/paste by default — no server is involved — and payloads are " +
+    "<strong>AES-GCM</strong> encrypted with the room password (PBKDF2).</p>" +
+    "<div id='p2p-docwarn' class='p2p-warn' style='display:none'></div>" +
+    "<div class='row'><div><label>Room ID</label><input type='text' id='p2p-room' value='" + escHtml(P2P.roomId) + "' spellcheck='false'></div>" +
+    "<div style='flex:0 0 auto;align-self:flex-end'><button class='btn secondary' id='p2p-room-new'>New room</button></div></div>" +
+    "<div><label>Invite link (contains only the room ID — no password, no document)</label>" +
+    "<div style='display:flex;gap:8px'><input type='text' id='p2p-invite' readonly value='" + escHtml(p2pInviteLink()) + "' style='flex:1'>" +
+    "<button class='btn secondary' id='p2p-copy-invite'>Copy invite</button></div></div>" +
+    "<div class='row'><div><label>Your name</label><input type='text' id='p2p-name' maxlength='40' value='" +
+      escHtml(P2P.name === "Guest" ? (S.author || "Guest") : P2P.name) + "'></div>" +
     "<div><label>Room password (same on both sides)</label><input type='password' id='p2p-pass' autocomplete='off'></div>" +
-    "<div><label>Color</label><input type='color' id='p2p-color' value='" + escHtml(P2P.color) + "' style='width:100%;height:34px'></div></div>" +
-    "<p id='p2p-status' style='font-weight:600;color:#7f1d1d'>" + escHtml(P2P.status) + "</p>" +
-    "<p id='p2p-peers' style='color:#605e5c'>" + (P2P.peer ? escHtml(P2P.peer.name) + " — page " + (P2P.peer.page + 1) : "No peer yet.") + "</p>" +
+    "<div><label>Color</label><input type='color' id='p2p-color' value='" + escHtml(p2pValidColor(P2P.color)) + "' style='width:100%;height:34px'></div></div>" +
+    "<p><span id='p2p-state' class='p2p-state p2p-state-" + P2P.connState + "'>" + P2P.connState + "</span> " +
+    "<span id='p2p-status' style='font-weight:600;color:#7f1d1d'>" + escHtml(P2P.status) + "</span></p>" +
+    "<div id='p2p-peers' style='color:#605e5c;line-height:1.6'></div>" +
+    "<p id='p2p-activity' style='color:#605e5c;font-size:12px'></p>" +
+    "<div><label>Signaling</label><select id='p2p-mode'>" +
+    "<option value='manual'" + (P2P.mode === "manual" ? " selected" : "") + ">Manual codes (default, no server)</option>" +
+    "<option value='websocket'" + (P2P.mode === "websocket" ? " selected" : "") + ">WebSocket relay (bring your own, optional)</option>" +
+    "</select></div>" +
+    "<div id='p2p-ws-box' style='" + (P2P.mode === "websocket" ? "" : "display:none") + "'>" +
+    "<label>Signaling relay URL (ws:// or wss://)</label>" +
+    "<div style='display:flex;gap:8px'><input type='text' id='p2p-ws-url' placeholder='wss://example.com/signal' value='" + escHtml(P2P.wsUrl) + "' style='flex:1'>" +
+    "<button class='btn secondary' id='p2p-ws-btn'>Connect via relay</button></div>" +
+    "<p style='color:#605e5c;font-size:12px;line-height:1.5'>The relay only passes join/signal messages for the room; annotation data stays on the encrypted P2P channel. First person in the room becomes host. Use wss:// for a relay on another machine (browsers block plain ws:// from secure pages and may block local-network relays).</p></div>" +
+    "<span class='check-row'><input type='checkbox' id='p2p-stun'" + (P2P.ice.stun ? " checked" : "") + "><label for='p2p-stun' style='margin:0'>Use public STUN server (needed for peers on different networks; off = same LAN/VPN only, fully offline)</label></span>" +
+    "<span class='check-row'><input type='checkbox' id='p2p-turn-on'" + (P2P.ice.turnEnabled ? " checked" : "") + "><label for='p2p-turn-on' style='margin:0'>Use my TURN server (optional, off by default)</label></span>" +
+    "<div id='p2p-turn-box' style='" + (P2P.ice.turnEnabled ? "" : "display:none") + "'>" +
+    "<div><label>TURN URLs (turn:host:port, comma separated)</label><input type='text' id='p2p-turn-urls' value='" + escHtml(P2P.ice.turnUrls) + "' spellcheck='false'></div>" +
+    "<div class='row'><div><label>TURN username</label><input type='text' id='p2p-turn-user' value='" + escHtml(P2P.ice.turnUser) + "' autocomplete='off'></div>" +
+    "<div><label>TURN credential (not stored)</label><input type='password' id='p2p-turn-cred' autocomplete='off'></div></div></div>" +
+    "<div id='p2p-manual-box' style='" + (P2P.mode === "manual" ? "" : "display:none") + "'>" +
     "<h4>Host</h4>" +
     "<div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn secondary' id='p2p-offer-btn'>1. Create offer code</button>" +
     "<button class='btn secondary' id='p2p-copy-offer'>Copy offer</button></div>" +
-    "<textarea id='p2p-offer' rows='3' readonly placeholder='Offer code appears here' style='font-family:Consolas,monospace;font-size:11px'></textarea>" +
+    "<textarea id='p2p-offer' rows='3' readonly placeholder='Offer code appears here' style='font-family:Consolas,monospace;font-size:11px'>" + escHtml(P2P.lastOfferCode || "") + "</textarea>" +
     "<div><label>3. Paste the peer's answer code</label><textarea id='p2p-answer-in' rows='3' style='font-family:Consolas,monospace;font-size:11px'></textarea></div>" +
     "<div><button class='btn secondary' id='p2p-accept-btn'>Connect with answer</button></div>" +
     "<h4>Join</h4>" +
@@ -4945,37 +6207,133 @@ async function p2pDialog() {
     "<div style='display:flex;gap:8px;flex-wrap:wrap'><button class='btn secondary' id='p2p-join-btn'>Create answer code</button>" +
     "<button class='btn secondary' id='p2p-copy-answer'>Copy answer</button></div>" +
     "<textarea id='p2p-answer' rows='3' readonly placeholder='Answer code appears here — send it back to the host' style='font-family:Consolas,monospace;font-size:11px'></textarea>" +
-    "<div><button class='btn secondary' id='p2p-disconnect'>Disconnect</button></div>";
+    "</div>" +
+    "<div style='display:flex;gap:8px;flex-wrap:wrap'>" +
+    "<button class='btn secondary' id='p2p-reconnect'>Reconnect</button>" +
+    "<button class='btn secondary' id='p2p-disconnect'>Disconnect</button>" +
+    "<button class='btn secondary' id='p2p-queue-clear'>Clear offline queue (" + CRDT.queue.size + ")</button></div>" +
+    "<details><summary style='cursor:pointer;font-weight:600'>Diagnostics</summary>" +
+    "<pre id='p2p-diag' class='p2p-diag'></pre>" +
+    "<button class='btn secondary' id='p2p-diag-copy'>Copy diagnostics</button></details>";
   const p = showDialog("P2P co-editing", body, [{ label: "Close", value: null, primary: true }]);
-  const creds = () => [$("#p2p-name").value.trim() || "Guest", $("#p2p-pass").value, $("#p2p-color").value];
-  const useStun = () => $("#p2p-stun").checked;
+  const creds = () => [$("#p2p-name").value.trim().slice(0, 40) || "Guest",
+                       $("#p2p-pass").value, p2pValidColor($("#p2p-color").value)];
+  const readSettings = () => {
+    const room = $("#p2p-room").value.trim();
+    if (!p2pValidRoom(room)) throw new Error("Room ID must be 3-64 letters, digits, - or _.");
+    P2P.roomId = room;
+    P2P.mode = $("#p2p-mode").value === "websocket" ? "websocket" : "manual";
+    P2P.wsUrl = $("#p2p-ws-url").value.trim();
+    P2P.ice.stun = $("#p2p-stun").checked;
+    P2P.ice.turnEnabled = $("#p2p-turn-on").checked;
+    P2P.ice.turnUrls = $("#p2p-turn-urls").value.trim();
+    P2P.ice.turnUser = $("#p2p-turn-user").value.trim();
+    P2P.ice.turnCred = $("#p2p-turn-cred").value;
+    const [name, pass, color] = creds();
+    P2P.name = name; P2P.color = color;
+    if (pass) P2P.password = pass;
+    p2pSavePrefs();
+    try { history.replaceState(null, "", "#room=" + encodeURIComponent(P2P.roomId)); } catch (e) {}
+    $("#p2p-invite").value = p2pInviteLink();
+    return [name, P2P.password, color];
+  };
+  const copyText = async (text, label) => {
+    if (!text) { toast("Nothing to copy yet."); return; }
+    try { await navigator.clipboard.writeText(text); toast(label + " copied."); }
+    catch (e) { toast("Copy failed — select the text and copy manually.", true); }
+  };
   const copy = async (id) => {
     const el = $(id);
     if (!el.value) { toast("Nothing to copy yet."); return; }
     try { await navigator.clipboard.writeText(el.value); toast("Code copied."); }
     catch (e) { el.select(); document.execCommand("copy"); toast("Code copied."); }
   };
+  $("#p2p-room-new").onclick = () => {
+    $("#p2p-room").value = p2pNewRoomId();
+    try { readSettings(); } catch (e) { toast(e.message, true); }
+  };
+  $("#p2p-room").addEventListener("change", () => {
+    try { readSettings(); } catch (e) { toast(e.message, true); }
+  });
+  $("#p2p-copy-invite").onclick = () => {
+    try { readSettings(); } catch (e) { toast(e.message, true); return; }
+    copyText($("#p2p-invite").value, "Invite link");
+  };
+  $("#p2p-mode").addEventListener("change", (e) => {
+    const ws = e.target.value === "websocket";
+    $("#p2p-ws-box").style.display = ws ? "" : "none";
+    $("#p2p-manual-box").style.display = ws ? "none" : "";
+  });
+  $("#p2p-turn-on").addEventListener("change", (e) => {
+    $("#p2p-turn-box").style.display = e.target.checked ? "" : "none";
+  });
   $("#p2p-offer-btn").onclick = async () => {
-    try { $("#p2p-offer").value = await p2pCreateOffer(...creds(), useStun()); }
-    catch (e) { toast("Could not create offer: " + e.message, true); }
+    try {
+      const c = readSettings();
+      $("#p2p-offer").value = await p2pCreateOffer(c[0], c[1], c[2], P2P.ice.stun);
+    } catch (e) { p2pSetConnState("error", "Could not create offer: " + e.message); }
   };
   $("#p2p-copy-offer").onclick = () => copy("#p2p-offer");
   $("#p2p-accept-btn").onclick = async () => {
-    // password/name may have been typed after creating the offer
-    const [name, pass, color] = creds();
-    P2P.name = name; if (pass) P2P.password = pass; P2P.color = color;
-    try { await p2pAcceptAnswer($("#p2p-answer-in").value); }
-    catch (e) { toast(e.message, true); }
+    try {
+      readSettings();
+      await p2pAcceptAnswer($("#p2p-answer-in").value);
+    } catch (e) { toast(e.message, true); }
   };
   $("#p2p-join-btn").onclick = async () => {
-    try { $("#p2p-answer").value = await p2pJoinWithOffer($("#p2p-offer-in").value, ...creds(), useStun()); }
-    catch (e) { toast(e.message, true); }
+    try {
+      const c = readSettings();
+      $("#p2p-answer").value = await p2pJoinWithOffer($("#p2p-offer-in").value, c[0], c[1], c[2], P2P.ice.stun);
+    } catch (e) { p2pSetConnState("error", e.message); }
   };
   $("#p2p-copy-answer").onclick = () => copy("#p2p-answer");
-  $("#p2p-disconnect").onclick = () => { p2pDisconnect(); $("#p2p-peers").textContent = "No peer yet."; };
+  $("#p2p-ws-btn").onclick = async () => {
+    try {
+      readSettings();
+      P2P.role = null;
+      await p2pConnectWebSocket();
+    } catch (e) { p2pSetConnState("error", e.message); }
+  };
+  $("#p2p-reconnect").onclick = async () => {
+    try {
+      readSettings();
+      await p2pReconnectNow();
+      const el = $("#p2p-offer");
+      if (el && P2P.role === "host" && P2P.mode === "manual" && !el.value) {
+        // p2pAttemptReconnect fills the offer box when it creates one
+      }
+    } catch (e) { p2pSetConnState("error", e.message); }
+  };
+  $("#p2p-disconnect").onclick = () => { p2pDisconnect(); };
+  $("#p2p-queue-clear").onclick = async () => {
+    const n = CRDT.queue.size;
+    CRDT.queue.clear();
+    await crdtPersist().catch(() => {});
+    $("#p2p-queue-clear").textContent = "Clear offline queue (0)";
+    toast(n ? "Cleared " + n + " queued operation(s). Current annotations still sync by snapshot." : "Offline queue is already empty.");
+    p2pRenderDiagnostics();
+  };
+  $("#p2p-diag-copy").onclick = () => copyText(JSON.stringify(p2pDiagnostics(), null, 2), "Diagnostics");
+  p2pRenderParticipants();
+  p2pRenderDocWarning();
+  p2pRenderDiagnostics();
+  const diagTimer = setInterval(() => {
+    if (!$("#p2p-diag")) { clearInterval(diagTimer); return; }
+    p2pRenderDiagnostics();
+    p2pRenderParticipants();
+  }, 1000);
   await p;
+  clearInterval(diagTimer);
 }
-// presence cursor tracking (throttled)
+function p2pInit() {
+  p2pLoadPrefs();
+  const room = p2pParseInviteHash();
+  if (room) {
+    setTimeout(() => toast("Invite link opened for room " + room +
+      ". Open the same PDF as your peer, then use Tools → P2P co-edit to connect."), 600);
+  }
+}
+// presence cursor tracking (throttled, ephemeral)
 let p2pCursorAt = 0;
 document.addEventListener("pointermove", (e) => {
   if (!P2P.dc || P2P.dc.readyState !== "open") return;
@@ -4989,7 +6347,6 @@ document.addEventListener("pointermove", (e) => {
   const rect = wrap.getBoundingClientRect();
   const pt = cssToPdf(vp, e.clientX - rect.left, e.clientY - rect.top);
   P2P.cursor = { page, x: Math.round(pt[0]), y: Math.round(pt[1]) };
-  if (page !== S.currentPage) { /* presence page stays the viewed page */ }
   p2pCursorAt = now;
   p2pSendPresence();
 });
@@ -4997,6 +6354,7 @@ document.addEventListener("pointermove", (e) => {
 /* ---------- wiring ---------- */
 function init() {
   buildRibbon();
+  if (typeof p2pInit === "function") p2pInit();
   $("#qat-open").innerHTML = icon("open");
   $("#qat-save").innerHTML = icon("save");
   $("#qat-undo").innerHTML = icon("undo");
@@ -5072,6 +6430,7 @@ function init() {
       if (best !== S.currentPage) {
         S.currentPage = best;
         updateFooter();
+        if (typeof p2pPresenceSoon === "function") p2pPresenceSoon();
         $$(".thumb").forEach((t) => t.classList.toggle("current", Number(t.dataset.page) === best));
         const thumb = $('.thumb[data-page="' + best + '"]');
         if (thumb) thumb.scrollIntoView({ block: "nearest" });
@@ -5123,12 +6482,12 @@ function init() {
 }
 document.addEventListener("DOMContentLoaded", init);
 // hooks for automated verification
-window.__comfyPdf = { S, openBytes, buildBytes, saveDocument, gotoPage, setTool, addAnnot, defaultAnnot, setFormValue, runSearch, insertPdfFiles, rotatePage, deletePage, duplicatePage, movePage, undo, redo, printDocument, addBookmark, extractText, extractImages, createFormField, deleteFormField, duplicateAnnot, editAnnotDialog, editAnnotContents, formFieldDialog, recompressImages, compressSave, detectXfa, syncXfaDatasets, wrapTextMixed, saveLocallyLabel, p2pCreateOffer, p2pJoinWithOffer, p2pAcceptAnswer, p2pDisconnect, p2pSend, p2pHandleWire, p2pDeriveKey, P2P, version: "3.3" };
+window.__comfyPdf = { S, openBytes, buildBytes, saveDocument, gotoPage, setTool, addAnnot, defaultAnnot, setFormValue, runSearch, insertPdfFiles, rotatePage, deletePage, duplicatePage, movePage, undo, redo, printDocument, addBookmark, extractText, extractImages, createFormField, deleteFormField, duplicateAnnot, editAnnotDialog, editAnnotContents, formFieldDialog, recompressImages, compressSave, detectXfa, syncXfaDatasets, wrapTextMixed, saveLocallyLabel, p2pCreateOffer, p2pJoinWithOffer, p2pAcceptAnswer, p2pDisconnect, p2pSend, p2pHandleWire, p2pDeriveKey, P2P, CRDT, p2pApplyRemoteOps, p2pFlushLocal, p2pDiagnostics, p2pReconnectNow, p2pInviteLink, crdtSnapshot, crdtOpsForPeer, p2pDialog, p2pOverrideMismatch, version: "3.4" };
 </script>
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "3.3";
+  var CURRENT_VERSION = "3.4";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
