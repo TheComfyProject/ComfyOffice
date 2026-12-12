@@ -607,7 +607,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 
             <div class="text-xs text-emerald-300">
                 <p class="font-semibold">ComfyOffice Grids</p>
-                <p>Version 3.3</p>
+                <p>Version 3.4</p>
             </div>
         </div>
 
@@ -12488,7 +12488,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             v3OpenDialog('History & Snapshots', body, [{ label: 'Close', primary: true }]);
         }
         function exportWorkbookJson(baseTitle) {
-            const data = { app: 'ComfyOffice Grids', version: '3.3',
+            const data = { app: 'ComfyOffice Grids', version: '3.4',
                            exportedAt: new Date().toISOString(), payload: autosavePayload() };
             downloadBlob(JSON.stringify(data, null, 2), baseTitle + '.json',
                 'application/json;charset=utf-8');
@@ -12522,7 +12522,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         // LWW-register CRDT sync + presence). No AI, no external requests
         // unless the user explicitly enables a public STUN server.
         // ============================================================
-        const APP_VERSION = '3.3';
+        const APP_VERSION = '3.4';
         Object.assign(FORMULA_CATALOG, {
             ACOS: ['ACOS(number)', 'Arccosine'], ASIN: ['ASIN(number)', 'Arcsine'],
             ATAN: ['ATAN(number)', 'Arctangent'], ATAN2: ['ATAN2(x_num, y_num)', 'Arctangent of x/y'],
@@ -12996,35 +12996,333 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             ]);
         }
 
-        // --- P2P CO-EDITING ---
-        // Manual WebRTC signaling (copy/paste codes, no server), an
-        // AES-GCM-encrypted data channel (PBKDF2 from a shared
-        // passphrase), and CRDT-style sync: every cell is a
-        // last-writer-wins register stamped (lamportClock, actorId)
-        // with tombstones for deletions, so concurrent edits merge
-        // deterministically on both peers. Presence (name, color,
-        // active cell/selection) is broadcast ephemerally.
-        const p2p = {
-            pc: null, dc: null, key: null, role: null,
-            actor: Math.random().toString(36).slice(2, 10),
-            name: 'Guest', color: '#107c41',
-            clock: 0, registers: new Map(), // id -> {clock, actor, cell|null}
-            known: new Map(),               // id -> JSON of last synced cell
-            peers: new Map(),               // actor -> presence
-            applying: false, connected: false, presenceTimer: null,
-            sendQueue: Promise.resolve(),
+        // --- P2P CO-EDITING (v3.4) ---
+        // Operation-log CRDT over an AES-GCM-encrypted WebRTC data
+        // channel. Every cell edit is an operation with a unique id
+        // (siteId:seq), a Lamport clock, a vector clock and causal
+        // metadata (the vector the author had seen before writing).
+        // Each cell is a last-writer-wins register: the winner is
+        // decided deterministically by (lamport, siteId) — with a
+        // content hash only as a final tiebreak for genesis/legacy
+        // stamps that share both — so duplicates and out-of-order
+        // delivery converge to the same state on every peer.
+        // Deletions are tombstone operations kept in the log.
+        // Local operations made while disconnected are queued and
+        // persisted in IndexedDB, then resent (and ack-pruned) on
+        // reconnect. Presence (name, color, active cell, selection,
+        // editing flag) is ephemeral: throttled, never persisted.
+        // Signaling is manual copy/paste by default; a WebSocket
+        // signaling URL and TURN are opt-in only and nothing connects
+        // externally until the user explicitly enables them.
+        const P2P_STATUSES = ['offline', 'idle', 'connecting', 'syncing',
+                              'connected', 'reconnecting', 'error'];
+        const P2P_COLORS = ['#107c41', '#0f6cbd', '#8764b8', '#c239b3',
+                            '#d83b01', '#038387', '#986f0b', '#4f6bed'];
+        const P2P_LIMITS = {
+            maxMessageBytes: 512 * 1024, maxOpBytes: 64 * 1024,
+            maxCellBytes: 32 * 1024, maxOpsPerMessage: 500,
+            maxVectorEntries: 64, maxSheetName: 31,
+            msgsPerWindow: 600, opsPerWindow: 20000,
+            presencePerWindow: 120, windowMs: 10000,
+            maxInvalidPerConn: 100, presenceTtlMs: 12000,
+            presenceThrottleMs: 150, maxLogOps: 20000,
         };
-        const P2P_COLORS = ['#107c41', '#0f6cbd', '#8764b8', '#c239b3', '#d83b01', '#038387'];
-        p2p.color = P2P_COLORS[Math.floor(Math.random() * P2P_COLORS.length)];
+        const P2P_STORE_KEY = 'comfyoffice-grids-p2p-v34';
+        function p2pRandomId(prefix, len) {
+            const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+            const buf = new Uint8Array(len || 10);
+            crypto.getRandomValues(buf);
+            let out = prefix || '';
+            for (const b of buf) out += alphabet[b % alphabet.length];
+            return out;
+        }
+        function p2pHashString(s) {
+            let h1 = 0x811c9dc5, h2 = 0x01000193;
+            for (let i = 0; i < s.length; i++) {
+                h1 = Math.imul(h1 ^ s.charCodeAt(i), 0x01000193) >>> 0;
+                h2 = Math.imul(h2 + s.charCodeAt(i), 31) >>> 0;
+            }
+            return h1.toString(36) + '-' + h2.toString(36);
+        }
+        function p2pCanonical(v) {
+            if (v === null || typeof v !== 'object') return JSON.stringify(v);
+            if (Array.isArray(v))
+                return '[' + v.map(p2pCanonical).join(',') + ']';
+            return '{' + Object.keys(v).sort().map(k =>
+                JSON.stringify(k) + ':' + p2pCanonical(v[k])).join(',') + '}';
+        }
+        function p2pColorForSite(site) {
+            let h = 0;
+            for (const ch of String(site || '')) h = (h * 31 + ch.charCodeAt(0)) | 0;
+            return P2P_COLORS[Math.abs(h) % P2P_COLORS.length];
+        }
         function p2pCellId(sheetName, key) { return sheetName + '\u0001' + key; }
         function p2pStripCell(cell) {
             if (!cell) return null;
             const out = {};
             for (const [k, v] of Object.entries(cell)) {
-                if (k === 'val' || k === 'cachedVal' || k === 'cachedFor') continue;
+                if (k === 'val' || k === 'cachedVal' || k === 'cachedFor' ||
+                    k === 'spillCached') continue;
                 out[k] = v;
             }
             return out;
+        }
+        const P2P_SITE_RE = /^[A-Za-z0-9_-]{1,40}$/;
+        const P2P_ROOM_RE = /^[A-Za-z0-9_-]{4,32}$/;
+        function p2pValidSheetName(name) {
+            return typeof name === 'string' && name.length >= 1 &&
+                name.length <= P2P_LIMITS.maxSheetName &&
+                !/[\\\/\?\*\[\]:\u0000-\u001f]/.test(name) &&
+                name !== '__proto__' && name !== 'constructor' &&
+                name !== 'prototype';
+        }
+        function p2pValidCellKey(key) {
+            if (typeof key !== 'string') return false;
+            const m = /^([A-Z]{1,3})([1-9][0-9]{0,6})$/.exec(key);
+            if (!m) return false;
+            const co = cellKeyToCoords(key);
+            return co.c >= 0 && co.c < TOTAL_COLS &&
+                   co.r >= 0 && co.r < TOTAL_ROWS;
+        }
+        function p2pValidCellValue(cell, depth) {
+            if (cell === null) return true;
+            if (typeof cell !== 'object' || Array.isArray(cell)) return false;
+            if ((depth || 0) > 6) return false;
+            let json;
+            try { json = JSON.stringify(cell); } catch (e) { return false; }
+            if (!json || json.length > P2P_LIMITS.maxCellBytes) return false;
+            const walk = (v, d) => {
+                if (d > 6) return false;
+                if (v === null) return true;
+                if (typeof v === 'string') return v.length <= 10000;
+                if (typeof v === 'number') return Number.isFinite(v);
+                if (typeof v === 'boolean') return true;
+                if (Array.isArray(v))
+                    return v.length <= 1000 && v.every(x => walk(x, d + 1));
+                if (typeof v === 'object') {
+                    const keys = Object.keys(v);
+                    if (keys.length > 200) return false;
+                    return keys.every(k =>
+                        k !== '__proto__' && k !== 'constructor' &&
+                        k !== 'prototype' && k.length <= 100 &&
+                        walk(v[k], d + 1));
+                }
+                return false;
+            };
+            return walk(cell, depth || 0);
+        }
+        function p2pValidVector(vec) {
+            if (!vec || typeof vec !== 'object' || Array.isArray(vec)) return false;
+            const entries = Object.entries(vec);
+            if (entries.length > P2P_LIMITS.maxVectorEntries) return false;
+            return entries.every(([k, v]) => P2P_SITE_RE.test(k) &&
+                Number.isSafeInteger(v) && v >= 0 && v <= 1e9);
+        }
+        // Strict operation validation. Anything that fails is dropped
+        // by the caller without touching workbook state.
+        function p2pValidateOp(op) {
+            if (!op || typeof op !== 'object' || Array.isArray(op)) return false;
+            if (op.v !== 2) return false;
+            if (typeof op.id !== 'string' || op.id.length < 1 ||
+                op.id.length > 200) return false;
+            if (!(op.site === '' || P2P_SITE_RE.test(op.site || ''))) return false;
+            if (!Number.isSafeInteger(op.seq) || op.seq < 0 || op.seq > 1e9)
+                return false;
+            if (!Number.isSafeInteger(op.lamport) || op.lamport < 0 ||
+                op.lamport > 1e9) return false;
+            if (!p2pValidSheetName(op.sheet) || !p2pValidCellKey(op.key))
+                return false;
+            if (typeof op.tombstone !== 'boolean') return false;
+            if (op.tombstone !== (op.cell === null)) return false;
+            if (!p2pValidCellValue(op.cell)) return false;
+            if (!p2pValidVector(op.vector) || !p2pValidVector(op.deps || {}))
+                return false;
+            if (op.site && op.seq > 0) {
+                if (op.id !== op.site + ':' + op.seq) return false;
+                if (op.vector[op.site] !== op.seq) return false;
+            }
+            if (op.ts !== undefined &&
+                (!Number.isFinite(op.ts) || op.ts < 0)) return false;
+            try {
+                if (JSON.stringify(op).length > P2P_LIMITS.maxOpBytes)
+                    return false;
+            } catch (e) { return false; }
+            return true;
+        }
+        function p2pOpStamp(op) {
+            return { lamport: op.lamport, site: op.site || '',
+                     hash: p2pHashString(p2pCanonical(op.cell)) };
+        }
+        // Deterministic register order: lamport, then site id, then
+        // (only for equal lamport+site, i.e. genesis/legacy) content.
+        function p2pStampCompare(a, b) {
+            if (a.lamport !== b.lamport) return a.lamport - b.lamport;
+            if (a.site !== b.site) return a.site < b.site ? -1 : 1;
+            if (a.hash !== b.hash) return a.hash < b.hash ? -1 : 1;
+            return 0;
+        }
+        // Isolated CRDT instance (also used by the self-test and the
+        // multi-peer simulation; the live workbook uses p2p.crdt).
+        function createGridCrdt(siteId) {
+            const crdt = {
+                site: siteId, seq: 0, lamport: 0, vector: {},
+                registers: new Map(), // cellId -> {stamp, cell, opId}
+                seen: new Set(), log: [],
+                stats: { applied: 0, duplicates: 0, invalid: 0, changed: 0 },
+            };
+            crdt.makeLocal = (sheet, key, cell) => {
+                const deps = { ...crdt.vector };
+                crdt.seq += 1;
+                crdt.lamport += 1;
+                crdt.vector[crdt.site] = crdt.seq;
+                const op = {
+                    v: 2, id: crdt.site + ':' + crdt.seq, site: crdt.site,
+                    seq: crdt.seq, lamport: crdt.lamport,
+                    vector: { ...crdt.vector }, deps,
+                    sheet, key, cell: cell === null ? null : deepCopyJson(cell),
+                    tombstone: cell === null, ts: Date.now(),
+                };
+                crdt.apply(op);
+                return op;
+            };
+            crdt.makeGenesis = (sheet, key, cell) => ({
+                v: 2,
+                id: 'g:' + sheet + '\u0001' + key + ':' +
+                    p2pHashString(p2pCanonical(cell)),
+                site: '', seq: 0, lamport: 0, vector: {}, deps: {},
+                sheet, key, cell: deepCopyJson(cell),
+                tombstone: cell === null, ts: 0,
+            });
+            // Returns {accepted, changed, duplicate, invalid}.
+            crdt.apply = (op) => {
+                if (!p2pValidateOp(op)) {
+                    crdt.stats.invalid++;
+                    return { accepted: false, invalid: true };
+                }
+                if (crdt.seen.has(op.id)) {
+                    crdt.stats.duplicates++;
+                    return { accepted: false, duplicate: true };
+                }
+                crdt.seen.add(op.id);
+                crdt.log.push(op);
+                crdt.stats.applied++;
+                crdt.lamport = Math.max(crdt.lamport, op.lamport);
+                for (const [site, seq] of Object.entries(op.vector))
+                    crdt.vector[site] = Math.max(crdt.vector[site] || 0, seq);
+                if (op.site)
+                    crdt.vector[op.site] =
+                        Math.max(crdt.vector[op.site] || 0, op.seq);
+                const id = p2pCellId(op.sheet, op.key);
+                const stamp = p2pOpStamp(op);
+                const reg = crdt.registers.get(id);
+                let changed = false;
+                if (!reg || p2pStampCompare(stamp, reg.stamp) > 0) {
+                    crdt.registers.set(id, {
+                        stamp, opId: op.id,
+                        cell: op.cell === null ? null : deepCopyJson(op.cell),
+                    });
+                    changed = true;
+                    crdt.stats.changed++;
+                }
+                return { accepted: true, changed };
+            };
+            crdt.snapshot = () => {
+                const out = {};
+                for (const id of [...crdt.registers.keys()].sort()) {
+                    const reg = crdt.registers.get(id);
+                    if (reg.cell !== null) out[id] = deepCopyJson(reg.cell);
+                }
+                return out;
+            };
+            crdt.compact = () => {
+                if (crdt.log.length <= P2P_LIMITS.maxLogOps) return false;
+                const keep = new Set([...crdt.registers.values()]
+                    .map(r => r.opId));
+                crdt.log = crdt.log.filter(op => keep.has(op.id));
+                return true;
+            };
+            return crdt;
+        }
+        const p2p = {
+            pc: null, dc: null, key: null, role: null,
+            site: p2pRandomId('s', 10), name: 'Guest', color: '#107c41',
+            roomId: '', tracking: false, status: 'idle', statusDetail: '',
+            crdt: null, known: new Map(), queue: [], // unacked local ops
+            peers: new Map(),      // site -> presence (ephemeral)
+            conns: new Map(),      // connId -> connection record
+            applying: false, connected: false, presenceTimer: null,
+            presenceThrottleTimer: null, lastPresenceAt: 0,
+            signaling: 'manual', ws: null, wsUrl: '',
+            useStun: false, useTurn: false,
+            turn: { url: '', username: '', credential: '' },
+            reconnectAttempts: 0, reconnectTimer: null,
+            manualDisconnect: false, session: p2pRandomId('', 12),
+            msgCounter: 0, seenMsgs: new Set(), seenMsgOrder: [],
+            diag: { sentOps: 0, receivedOps: 0, appliedOps: 0,
+                    duplicateOps: 0, droppedInvalid: 0, sentMsgs: 0,
+                    receivedMsgs: 0, lastSyncAt: null },
+            persistTimer: null, dialogRefresh: null,
+        };
+        p2p.crdt = createGridCrdt(p2p.site);
+        p2p.color = p2pColorForSite(p2p.site);
+        // Back-compat aliases for the previous register/clock shape.
+        Object.defineProperty(p2p, 'actor', { get: () => p2p.site });
+        Object.defineProperty(p2p, 'clock', { get: () => p2p.crdt.lamport });
+        Object.defineProperty(p2p, 'registers',
+            { get: () => p2p.crdt.registers });
+
+        function p2pSetStatus(status, detail) {
+            if (!P2P_STATUSES.includes(status)) status = 'error';
+            // navigator.onLine only proves there is no internet route;
+            // manual-signaling WebRTC can still work on a LAN, so only
+            // idle/reconnecting collapse to 'offline'.
+            if (!navigator.onLine &&
+                (status === 'idle' || status === 'reconnecting') &&
+                p2p.signaling === 'websocket') status = 'offline';
+            else if (!navigator.onLine && status === 'idle' &&
+                     !p2p.tracking) status = 'offline';
+            p2p.status = status;
+            p2p.statusDetail = detail || '';
+            p2pRenderPresence();
+            if (p2p.dialogRefresh) { try { p2p.dialogRefresh(); } catch (e) {} }
+        }
+        function p2pDiagnostics() {
+            return {
+                status: p2p.status, statusDetail: p2p.statusDetail,
+                roomId: p2p.roomId, siteId: p2p.site,
+                signaling: p2p.signaling, tracking: p2p.tracking,
+                peerCount: [...p2p.conns.values()]
+                    .filter(c => c.dc && c.dc.readyState === 'open').length,
+                participants: 1 + p2p.peers.size,
+                sentOps: p2p.diag.sentOps, receivedOps: p2p.diag.receivedOps,
+                appliedOps: p2p.diag.appliedOps,
+                duplicateOps: p2p.diag.duplicateOps,
+                droppedInvalid: p2p.diag.droppedInvalid,
+                sentMsgs: p2p.diag.sentMsgs,
+                receivedMsgs: p2p.diag.receivedMsgs,
+                queueLength: p2p.queue.length,
+                logLength: p2p.crdt.log.length,
+                lamport: p2p.crdt.lamport, vector: { ...p2p.crdt.vector },
+                reconnectAttempts: p2p.reconnectAttempts,
+                lastSyncAt: p2p.diag.lastSyncAt,
+            };
+        }
+        function p2pBackoffDelay(attempt) {
+            // Exponential backoff: 1s, 2s, 4s, ... capped at 30s,
+            // plus up to 250ms jitter (excluded from the base value
+            // returned when jitter is disabled for tests).
+            return Math.min(30000, 1000 * Math.pow(2, Math.max(0, attempt)));
+        }
+        function p2pInviteLink() {
+            if (!p2p.roomId) return '';
+            // Hash carries the room id only: no passphrase, no
+            // signaling credentials, no document content.
+            return location.href.split('#')[0] + '#room=' +
+                encodeURIComponent(p2p.roomId);
+        }
+        function p2pParseInviteHash(hash) {
+            const m = /(?:^#|[#&])room=([A-Za-z0-9_-]{4,32})(?:&|$)/.exec(hash || '');
+            return m && P2P_ROOM_RE.test(m[1]) ? m[1] : '';
         }
         function p2pSnapshotKnown() {
             p2p.known.clear();
@@ -13033,28 +13331,95 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     p2p.known.set(p2pCellId(sn, k),
                         JSON.stringify(p2pStripCell(sheets[sn].cells[k])));
         }
-        function p2pStampWins(clock, actor, reg) {
-            return !reg || clock > reg.clock ||
-                (clock === reg.clock && String(actor) > String(reg.actor));
+        function p2pPersistSoon() {
+            clearTimeout(p2p.persistTimer);
+            p2p.persistTimer = setTimeout(p2pPersist, 250);
         }
-        // Diff the workbook against the last synced state; stamp and
-        // broadcast every changed/deleted cell. Called from
-        // scheduleAutosave, which every mutation path already uses.
+        async function p2pPersist() {
+            if (!p2p.tracking) return;
+            p2p.crdt.compact();
+            try {
+                await kvPut(P2P_STORE_KEY, {
+                    v: 2, roomId: p2p.roomId, site: p2p.site,
+                    name: p2p.name, seq: p2p.crdt.seq,
+                    lamport: p2p.crdt.lamport, vector: p2p.crdt.vector,
+                    log: p2p.crdt.log, queue: p2p.queue,
+                    savedAt: Date.now(),
+                });
+            } catch (e) { /* queue stays in memory; autosave still holds cells */ }
+        }
+        async function p2pRestore() {
+            let data = null;
+            try { data = await kvGet(P2P_STORE_KEY); } catch (e) {}
+            if (!data || data.v !== 2 || !P2P_ROOM_RE.test(data.roomId || ''))
+                return false;
+            if (P2P_SITE_RE.test(data.site || '')) {
+                p2p.site = data.site;
+                p2p.color = p2pColorForSite(p2p.site);
+                p2p.crdt = createGridCrdt(p2p.site);
+            }
+            p2p.roomId = data.roomId;
+            if (typeof data.name === 'string' && data.name)
+                p2p.name = data.name.slice(0, 40);
+            for (const op of Array.isArray(data.log) ? data.log : [])
+                p2p.crdt.apply(op);
+            p2p.crdt.seq = Math.max(p2p.crdt.seq,
+                Number.isSafeInteger(data.seq) ? data.seq : 0,
+                p2p.crdt.vector[p2p.site] || 0);
+            p2p.queue = (Array.isArray(data.queue) ? data.queue : [])
+                .filter(op => p2pValidateOp(op) && op.site === p2p.site);
+            p2p.tracking = true;
+            p2pSnapshotKnown();
+            p2pSetStatus(navigator.onLine ? 'idle' : 'offline',
+                'Restored room ' + p2p.roomId + ' (' + p2p.queue.length +
+                ' queued op(s))');
+            return true;
+        }
+        function p2pStartTracking(roomId) {
+            if (roomId && P2P_ROOM_RE.test(roomId)) p2p.roomId = roomId;
+            if (!p2p.roomId) p2p.roomId = p2pRandomId('', 8);
+            if (!p2p.tracking) {
+                p2p.tracking = true;
+                p2pSnapshotKnown();
+            }
+            p2pPersistSoon();
+            return p2p.roomId;
+        }
+        function p2pRotateSite() {
+            // A fresh CRDT must not reuse op ids (site:seq) that
+            // peers may already have seen and would dedupe away.
+            p2p.site = p2pRandomId('s', 10);
+            p2p.color = p2pColorForSite(p2p.site);
+            p2p.crdt = createGridCrdt(p2p.site);
+        }
+        async function p2pLeaveRoom() {
+            p2pDisconnect(true);
+            p2p.tracking = false;
+            p2p.queue = [];
+            p2pRotateSite();
+            p2p.known.clear();
+            try { await kvDelete(P2P_STORE_KEY); } catch (e) {}
+            p2pSetStatus('idle', 'Left room; offline queue cleared');
+        }
+
+        // Diff the workbook against the last synced state; stamp,
+        // log, queue and broadcast every changed/deleted cell.
+        // Called from scheduleAutosave, which every mutation path
+        // already uses. Runs while disconnected too (offline queue),
+        // once a room session has started.
         function p2pObserveLocalChanges() {
-            if (!p2p.connected || p2p.applying) return;
+            if (!p2p.tracking || p2p.applying) return;
             const ops = [];
             const seen = new Set();
             for (const sn of Object.keys(sheets)) {
                 for (const k of Object.keys(sheets[sn].cells)) {
                     const id = p2pCellId(sn, k);
                     seen.add(id);
-                    const json = JSON.stringify(p2pStripCell(sheets[sn].cells[k]));
+                    const cell = p2pStripCell(sheets[sn].cells[k]);
+                    const json = JSON.stringify(cell);
                     if (p2p.known.get(id) !== json) {
                         p2p.known.set(id, json);
-                        const clock = ++p2p.clock;
-                        const cell = JSON.parse(json);
-                        p2p.registers.set(id, { clock, actor: p2p.actor, cell });
-                        ops.push({ sheet: sn, key: k, cell, clock, actor: p2p.actor });
+                        ops.push(p2p.crdt.makeLocal(sn, k, cell));
                     }
                 }
             }
@@ -13062,61 +13427,94 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 if (seen.has(id)) continue;
                 p2p.known.delete(id);
                 const [sn, k] = id.split('\u0001');
-                const clock = ++p2p.clock;
-                p2p.registers.set(id, { clock, actor: p2p.actor, cell: null });
-                ops.push({ sheet: sn, key: k, cell: null, clock, actor: p2p.actor });
+                ops.push(p2p.crdt.makeLocal(sn, k, null)); // tombstone
             }
-            if (ops.length) p2pSend({ type: 'ops', ops });
+            if (!ops.length) return;
+            p2p.queue.push(...ops);
+            p2pPersistSoon();
+            p2pBroadcastOps(ops);
+            if (p2p.dialogRefresh) { try { p2p.dialogRefresh(); } catch (e) {} }
         }
         function p2pApplyOps(ops) {
+            if (!Array.isArray(ops)) return false;
             let changed = false;
+            const ackIds = [];
             p2p.applying = true;
             try {
-                for (const op of ops || []) {
-                    if (!op || typeof op.sheet !== 'string' ||
-                        !/^[A-Z]+[1-9][0-9]*$/.test(op.key || '')) continue;
-                    p2p.clock = Math.max(p2p.clock, op.clock || 0);
-                    const id = p2pCellId(op.sheet, op.key);
-                    if (!p2pStampWins(op.clock, op.actor, p2p.registers.get(id))) continue;
-                    p2p.registers.set(id, { clock: op.clock, actor: op.actor, cell: op.cell });
+                for (const raw of ops.slice(0, P2P_LIMITS.maxOpsPerMessage)) {
+                    const op = p2pNormalizeIncomingOp(raw);
+                    if (!op) { p2p.diag.droppedInvalid++; continue; }
+                    p2p.diag.receivedOps++;
+                    const res = p2p.crdt.apply(op);
+                    if (res.duplicate) {
+                        p2p.diag.duplicateOps++;
+                        ackIds.push(op.id);
+                        continue;
+                    }
+                    if (!res.accepted) { p2p.diag.droppedInvalid++; continue; }
+                    p2p.diag.appliedOps++;
+                    ackIds.push(op.id);
+                    if (!res.changed) continue;
                     if (!sheets[op.sheet])
                         sheets[op.sheet] = normalizeWorkbook({ [op.sheet]:
                             { cells: {}, merges: [] } })[op.sheet];
-                    if (op.cell === null || op.cell === undefined) {
+                    const id = p2pCellId(op.sheet, op.key);
+                    if (op.cell === null) {
                         delete sheets[op.sheet].cells[op.key];
                         p2p.known.delete(id);
                     } else {
                         sheets[op.sheet].cells[op.key] = deepCopyJson(op.cell);
-                        p2p.known.set(id, JSON.stringify(p2pStripCell(op.cell)));
+                        p2p.known.set(id,
+                            JSON.stringify(p2pStripCell(op.cell)));
                     }
                     changed = true;
                 }
             } finally { p2p.applying = false; }
             if (changed) {
+                // Formulas depending on merged cells recalculate
+                // before anything is rendered or saved.
                 recalculateAllFormulas(); renderSheetTabs(); syncFormulaBar();
-                renderGrid(); scheduleAutosave();
+                renderGrid(); updateStatusBarStats(); scheduleAutosave();
             }
-            return changed;
+            if (ackIds.length) p2pPersistSoon();
+            return { changed, ackIds };
+        }
+        // Accepts v2 ops and (for interop) legacy v3.3 register ops.
+        function p2pNormalizeIncomingOp(raw) {
+            if (!raw || typeof raw !== 'object') return null;
+            if (raw.v === 2) return p2pValidateOp(raw) ? raw : null;
+            if (typeof raw.sheet === 'string' &&
+                typeof raw.key === 'string' &&
+                Number.isSafeInteger(raw.clock) && raw.clock >= 0 &&
+                typeof raw.actor === 'string' &&
+                (raw.cell === null || p2pValidCellValue(raw.cell))) {
+                const cell = raw.cell === undefined ? null : raw.cell;
+                const op = {
+                    v: 2,
+                    id: 'legacy:' + raw.actor + ':' + raw.clock + ':' +
+                        raw.sheet + '\u0001' + raw.key + ':' +
+                        p2pHashString(p2pCanonical(cell)),
+                    site: P2P_SITE_RE.test(raw.actor) ? raw.actor : '',
+                    seq: 0, lamport: raw.clock, vector: {}, deps: {},
+                    sheet: raw.sheet, key: raw.key, cell,
+                    tombstone: cell === null, ts: 0,
+                };
+                return p2pValidateOp(op) ? op : null;
+            }
+            return null;
         }
         function p2pAllOps() {
-            // Full register state for the initial sync. Cells that were
-            // never edited during a session get stamp (0, '') so any
-            // real edit wins over them.
-            const ops = [];
-            const covered = new Set();
-            for (const [id, reg] of p2p.registers) {
-                const [sn, k] = id.split('\u0001');
-                covered.add(id);
-                ops.push({ sheet: sn, key: k, cell: reg.cell,
-                           clock: reg.clock, actor: reg.actor });
-            }
+            // Full operation log (incl. tombstones) plus genesis ops
+            // for cells that predate the session, stamped (0, '') so
+            // any real edit wins over them deterministically.
+            const ops = [...p2p.crdt.log];
+            const covered = new Set(p2p.crdt.registers.keys());
             for (const sn of Object.keys(sheets))
                 for (const k of Object.keys(sheets[sn].cells)) {
                     const id = p2pCellId(sn, k);
                     if (covered.has(id)) continue;
-                    ops.push({ sheet: sn, key: k,
-                               cell: p2pStripCell(sheets[sn].cells[k]),
-                               clock: 0, actor: '' });
+                    ops.push(p2p.crdt.makeGenesis(sn, k,
+                        p2pStripCell(sheets[sn].cells[k])));
                 }
             return ops;
         }
@@ -13130,59 +13528,293 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 material, { name: 'AES-GCM', length: 256 }, false,
                 ['encrypt', 'decrypt']);
         }
-        const p2pB64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+        function p2pB64(buf) {
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i += 0x8000)
+                bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            return btoa(bin);
+        }
         const p2pUnb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-        function p2pSend(obj) {
-            if (!p2p.dc || p2p.dc.readyState !== 'open' || !p2p.key) return;
-            p2p.sendQueue = p2p.sendQueue.then(async () => {
+        function p2pOpenConns() {
+            return [...p2p.conns.values()]
+                .filter(c => c.dc && c.dc.readyState === 'open');
+        }
+        function p2pSendTo(conn, obj) {
+            if (!conn || !conn.dc || conn.dc.readyState !== 'open' ||
+                !p2p.key) return false;
+            const msg = {
+                ...obj,
+                v: 2, room: p2p.roomId, from: p2p.site,
+                session: p2p.session, counter: ++p2p.msgCounter,
+                mid: p2p.site + ':' + p2p.session + ':' + p2p.msgCounter,
+                ts: Date.now(),
+            };
+            conn.sendQueue = conn.sendQueue.then(async () => {
                 const iv = crypto.getRandomValues(new Uint8Array(12));
                 const data = await crypto.subtle.encrypt(
                     { name: 'AES-GCM', iv }, p2p.key,
-                    new TextEncoder().encode(JSON.stringify(obj)));
-                if (p2p.dc && p2p.dc.readyState === 'open')
-                    p2p.dc.send(JSON.stringify({ iv: p2pB64(iv), data: p2pB64(data) }));
+                    new TextEncoder().encode(JSON.stringify(msg)));
+                if (conn.dc && conn.dc.readyState === 'open') {
+                    conn.dc.send(JSON.stringify(
+                        { iv: p2pB64(iv), data: p2pB64(data) }));
+                    p2p.diag.sentMsgs++;
+                }
             }).catch(() => {});
+            return true;
         }
-        async function p2pOnMessage(raw) {
+        function p2pSend(obj) {
+            let sent = false;
+            for (const conn of p2pOpenConns())
+                sent = p2pSendTo(conn, obj) || sent;
+            return sent;
+        }
+        function p2pBroadcastOps(ops, onlyConn) {
+            const targets = onlyConn ? [onlyConn] : p2pOpenConns();
+            if (!targets.length || !ops.length) return 0;
+            let sent = 0;
+            for (let i = 0; i < ops.length; i += 100) {
+                const batch = ops.slice(i, i + 100);
+                for (const conn of targets)
+                    if (p2pSendTo(conn, { type: 'ops', ops: batch }))
+                        sent += batch.length;
+            }
+            p2p.diag.sentOps += sent;
+            return sent;
+        }
+        function p2pPruneQueueByAck(ids) {
+            if (!ids || !ids.length) return;
+            const acked = new Set(ids);
+            const before = p2p.queue.length;
+            p2p.queue = p2p.queue.filter(op => !acked.has(op.id));
+            if (p2p.queue.length !== before) p2pPersistSoon();
+        }
+        function p2pPruneQueueByVector(vector) {
+            if (!vector) return;
+            const covered = vector[p2p.site] || 0;
+            if (!covered) return;
+            const before = p2p.queue.length;
+            p2p.queue = p2p.queue.filter(op => op.seq > covered);
+            if (p2p.queue.length !== before) p2pPersistSoon();
+        }
+        function p2pRateOk(conn, kind, count) {
+            const now = Date.now();
+            const bucket = conn.rate[kind];
+            while (bucket.length && now - bucket[0] > P2P_LIMITS.windowMs)
+                bucket.shift();
+            const limit = kind === 'ops' ? P2P_LIMITS.opsPerWindow
+                : kind === 'presence' ? P2P_LIMITS.presencePerWindow
+                : P2P_LIMITS.msgsPerWindow;
+            if (bucket.length + (count || 1) > limit) return false;
+            for (let i = 0; i < (count || 1); i++) bucket.push(now);
+            return true;
+        }
+        function p2pDropInvalid(conn, why) {
+            p2p.diag.droppedInvalid++;
+            if (conn) {
+                conn.invalid++;
+                if (conn.invalid >= P2P_LIMITS.maxInvalidPerConn) {
+                    showToast('P2P: closing a peer connection after too ' +
+                        'many invalid messages', 'warning');
+                    p2pCloseConn(conn);
+                }
+            }
+            if (p2p.dialogRefresh) { try { p2p.dialogRefresh(); } catch (e) {} }
+            return why;
+        }
+        function p2pValidPresence(p) {
+            if (!p || typeof p !== 'object') return false;
+            if (typeof p.name !== 'string' || p.name.length > 40) return false;
+            if (!/^#[0-9a-fA-F]{6}$/.test(p.color || '')) return false;
+            if (!p2pValidSheetName(p.sheet)) return false;
+            const inRange = (r, c) => Number.isSafeInteger(r) &&
+                Number.isSafeInteger(c) && r >= 0 && r < TOTAL_ROWS &&
+                c >= 0 && c < TOTAL_COLS;
+            if (!inRange(p.r, p.c)) return false;
+            if (p.sel !== undefined && p.sel !== null) {
+                if (!inRange(p.sel.startR, p.sel.startC) ||
+                    !inRange(p.sel.endR, p.sel.endC)) return false;
+            }
+            if (p.editing !== undefined && typeof p.editing !== 'boolean')
+                return false;
+            return true;
+        }
+        async function p2pOnMessage(conn, raw) {
+            if (!p2p.conns.has(conn.id)) return; // stale/closed conn
+            if (typeof raw !== 'string' ||
+                raw.length > P2P_LIMITS.maxMessageBytes)
+                return p2pDropInvalid(conn, 'oversize');
+            if (!p2pRateOk(conn, 'msgs', 1))
+                return p2pDropInvalid(conn, 'rate');
             let msg;
             try {
                 const env = JSON.parse(raw);
+                if (!env || typeof env.iv !== 'string' ||
+                    typeof env.data !== 'string' ||
+                    env.iv.length > 64 || env.data.length >
+                        P2P_LIMITS.maxMessageBytes)
+                    throw new Error('bad envelope');
                 const plain = await crypto.subtle.decrypt(
-                    { name: 'AES-GCM', iv: p2pUnb64(env.iv) }, p2p.key, p2pUnb64(env.data));
+                    { name: 'AES-GCM', iv: p2pUnb64(env.iv) }, p2p.key,
+                    p2pUnb64(env.data));
                 msg = JSON.parse(new TextDecoder().decode(plain));
             } catch (e) {
-                showToast('P2P: could not decrypt a message — check both passphrases match', 'warning');
-                return;
+                const now = Date.now();
+                if (!conn.lastDecryptToast || now - conn.lastDecryptToast > 10000) {
+                    conn.lastDecryptToast = now;
+                    showToast('P2P: could not decrypt a message — check ' +
+                        'both passphrases match', 'warning');
+                }
+                return p2pDropInvalid(conn, 'decrypt');
             }
+            p2p.diag.receivedMsgs++;
+            // Legacy v3.3 messages carry no envelope metadata.
+            const legacy = msg && msg.v !== 2 && typeof msg.type === 'string';
+            if (!msg || typeof msg.type !== 'string' || msg.type.length > 32)
+                return p2pDropInvalid(conn, 'schema');
+            if (!legacy) {
+                if (msg.room !== p2p.roomId ||
+                    !P2P_SITE_RE.test(msg.from || '') ||
+                    msg.from === p2p.site ||
+                    typeof msg.mid !== 'string' || msg.mid.length > 160 ||
+                    !Number.isSafeInteger(msg.counter) || msg.counter < 1 ||
+                    !Number.isFinite(msg.ts) ||
+                    Math.abs(Date.now() - msg.ts) > 10 * 60 * 1000)
+                    return p2pDropInvalid(conn, 'envelope');
+                // Replay prevention: each message id is accepted once.
+                if (p2p.seenMsgs.has(msg.mid)) {
+                    p2p.diag.duplicateOps++;
+                    return p2pDropInvalid(conn, 'replay');
+                }
+                p2p.seenMsgs.add(msg.mid);
+                p2p.seenMsgOrder.push(msg.mid);
+                if (p2p.seenMsgOrder.length > 10000)
+                    p2p.seenMsgs.delete(p2p.seenMsgOrder.shift());
+                if (conn.remoteSite && conn.remoteSite !== msg.from)
+                    return p2pDropInvalid(conn, 'site-mismatch');
+                conn.remoteSite = msg.from;
+            }
+            const from = legacy ? msg.actor : msg.from;
+            conn.lastSeen = Date.now();
             if (msg.type === 'hello' || msg.type === 'state') {
-                p2p.peers.set(msg.actor, msg.presence || { name: 'Peer' });
-                p2pApplyOps(msg.ops);
+                if (msg.presence !== undefined &&
+                    !p2pValidPresence(msg.presence))
+                    return p2pDropInvalid(conn, 'presence');
+                if (from && msg.presence)
+                    p2p.peers.set(from,
+                        { ...msg.presence, lastSeen: Date.now() });
+                if (msg.vector && p2pValidVector(msg.vector))
+                    p2pPruneQueueByVector(msg.vector);
+                p2p.diag.lastSyncAt = Date.now();
+                if (!legacy)
+                    p2pSendTo(conn, { type: 'hello-ack',
+                        vector: { ...p2p.crdt.vector } });
+                if (p2p.queue.length) {
+                    // Peer may have missed our first flight; resend
+                    // unacked ops (dedupe/ack makes this safe).
+                    p2pBroadcastOps([...p2p.queue], conn);
+                    p2pSendTo(conn, { type: 'sync-complete',
+                        vector: { ...p2p.crdt.vector } });
+                }
+                if (Array.isArray(msg.ops)) {
+                    if (!p2pRateOk(conn, 'ops', msg.ops.length))
+                        return p2pDropInvalid(conn, 'ops-rate');
+                    const res = p2pApplyOps(msg.ops);
+                    if (res.ackIds.length)
+                        p2pSendTo(conn, { type: 'ack', ids: res.ackIds });
+                }
                 p2pRenderPresence();
-                if (msg.type === 'hello') {
-                    p2pSend({ type: 'state', actor: p2p.actor,
-                              presence: p2pPresence(), ops: p2pAllOps() });
-                    showToast('P2P peer connected: ' + ((msg.presence || {}).name || 'Peer'), 'success');
+                if (legacy && msg.type === 'hello') {
+                    p2pSendTo(conn, { type: 'state', actor: p2p.site,
+                        presence: p2pPresence(), ops: p2pAllOps() });
+                }
+                if (!conn.announced) {
+                    conn.announced = true;
+                    showToast('P2P peer connected: ' +
+                        ((msg.presence || {}).name || 'Peer'), 'success');
                 }
             } else if (msg.type === 'ops') {
-                p2pApplyOps(msg.ops);
+                if (!Array.isArray(msg.ops) ||
+                    msg.ops.length > P2P_LIMITS.maxOpsPerMessage)
+                    return p2pDropInvalid(conn, 'ops-schema');
+                if (!p2pRateOk(conn, 'ops', msg.ops.length))
+                    return p2pDropInvalid(conn, 'ops-rate');
+                const res = p2pApplyOps(msg.ops);
+                if (res.ackIds.length)
+                    p2pSendTo(conn, { type: 'ack', ids: res.ackIds });
+                p2p.diag.lastSyncAt = Date.now();
+            } else if (msg.type === 'ack') {
+                if (!Array.isArray(msg.ids) || msg.ids.length > 1000 ||
+                    !msg.ids.every(id => typeof id === 'string' &&
+                        id.length <= 200))
+                    return p2pDropInvalid(conn, 'ack-schema');
+                p2pPruneQueueByAck(msg.ids);
+                p2p.diag.lastSyncAt = Date.now();
+            } else if (msg.type === 'hello-ack') {
+                conn.helloAcked = true;
+                if (msg.vector && p2pValidVector(msg.vector))
+                    p2pPruneQueueByVector(msg.vector);
+                p2p.diag.lastSyncAt = Date.now();
+            } else if (msg.type === 'sync-complete') {
+                p2p.diag.lastSyncAt = Date.now();
+                p2p.reconnectAttempts = 0;
+                p2pSetStatus('connected', 'Synced with ' +
+                    p2pOpenConns().length + ' peer(s)');
             } else if (msg.type === 'presence') {
-                p2p.peers.set(msg.actor, msg.presence);
+                if (!p2pRateOk(conn, 'presence', 1))
+                    return p2pDropInvalid(conn, 'presence-rate');
+                if (!from || !p2pValidPresence(msg.presence))
+                    return p2pDropInvalid(conn, 'presence');
+                p2p.peers.set(from,
+                    { ...msg.presence, lastSeen: Date.now() });
                 p2pRenderPresence();
                 renderGrid();
             } else if (msg.type === 'bye') {
-                p2p.peers.delete(msg.actor);
+                if (from) p2p.peers.delete(from);
                 p2pRenderPresence();
                 renderGrid();
+            } else {
+                return p2pDropInvalid(conn, 'unknown-type');
             }
+            if (p2p.dialogRefresh) { try { p2p.dialogRefresh(); } catch (e) {} }
         }
         function p2pPresence() {
+            const ae = document.activeElement;
             return { name: p2p.name, color: p2p.color, sheet: currentSheetName,
                      r: activeCell.r, c: activeCell.c,
-                     sel: { ...selection }, at: Date.now() };
+                     sel: { ...selection },
+                     editing: !!isEditing ||
+                         (ae && (ae.id === 'cell-editor' ||
+                                 ae.id === 'formula-input')),
+                     at: Date.now() };
         }
-        function p2pBroadcastPresence() {
-            if (p2p.connected)
-                p2pSend({ type: 'presence', actor: p2p.actor, presence: p2pPresence() });
+        function p2pBroadcastPresence(force) {
+            if (!p2pOpenConns().length) return;
+            const now = Date.now();
+            const wait = P2P_LIMITS.presenceThrottleMs -
+                (now - p2p.lastPresenceAt);
+            if (!force && wait > 0) {
+                if (!p2p.presenceThrottleTimer) {
+                    p2p.presenceThrottleTimer = setTimeout(() => {
+                        p2p.presenceThrottleTimer = null;
+                        p2pBroadcastPresence(true);
+                    }, wait);
+                }
+                return;
+            }
+            p2p.lastPresenceAt = now;
+            p2pSend({ type: 'presence', presence: p2pPresence() });
+        }
+        function p2pPrunePresence() {
+            const now = Date.now();
+            let changed = false;
+            for (const [site, p] of [...p2p.peers]) {
+                if (p.lastSeen && now - p.lastSeen > P2P_LIMITS.presenceTtlMs) {
+                    p2p.peers.delete(site);
+                    changed = true;
+                }
+            }
+            if (changed) { p2pRenderPresence(); renderGrid(); }
         }
         function p2pRenderPresence() {
             let bar = document.getElementById('p2p-presence-bar');
@@ -13191,25 +13823,42 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 bar.id = 'p2p-presence-bar';
                 bar.style.cssText = 'position:fixed;top:6px;right:10px;z-index:55;' +
                     'display:flex;gap:6px;align-items:center;font-size:11px;' +
-                    'font-family:Segoe UI,sans-serif';
+                    'font-family:Segoe UI,sans-serif;flex-wrap:wrap;' +
+                    'justify-content:flex-end;max-width:70vw';
                 document.body.appendChild(bar);
             }
             bar.innerHTML = '';
-            if (!p2p.connected) { bar.style.display = 'none'; return; }
+            if (!p2p.tracking && !p2pOpenConns().length) {
+                bar.style.display = 'none';
+                return;
+            }
             bar.style.display = 'flex';
-            const chip = (label, color) => {
+            const status = v3El('span', '', 'P2P: ' + p2p.status +
+                (p2p.queue.length ? ' · ' + p2p.queue.length + ' queued' : ''));
+            status.id = 'p2p-status-chip';
+            status.style.cssText = 'background:rgba(255,255,255,.92);' +
+                'color:#242424;border:1px solid #c8c6c4;border-radius:10px;' +
+                'padding:2px 9px;font-weight:600';
+            bar.appendChild(status);
+            const chip = (label, color, title) => {
                 const el = v3El('span', '', label);
-                el.style.cssText = 'background:' + color + ';color:#fff;border-radius:10px;' +
-                    'padding:2px 9px;font-weight:600';
+                el.title = title || '';
+                el.style.cssText = 'background:' + color + ';color:#fff;' +
+                    'border-radius:10px;padding:2px 9px;font-weight:600';
                 return el;
             };
-            bar.appendChild(chip(p2p.name + ' (you)', p2p.color));
-            for (const p of p2p.peers.values())
-                bar.appendChild(chip(p.name || 'Peer', p.color || '#605e5c'));
+            bar.appendChild(chip(p2p.name + ' (you)', p2p.color,
+                p2p.roomId ? 'Room ' + p2p.roomId : ''));
+            for (const [site, p] of p2p.peers)
+                bar.appendChild(chip((p.name || 'Peer') +
+                    (p.editing ? ' ✎' : ''), p.color || '#605e5c',
+                    site + ' · ' + (p.sheet || '') + ' ' +
+                    coordsToCellKey(p.r || 0, p.c || 0) +
+                    (p.editing ? ' · editing' : '')));
         }
         // Draw remote cursors/selections; called at the end of renderGrid.
         function p2pDrawPresence() {
-            if (!p2p.connected || !ctx) return;
+            if (!p2p.peers.size || !ctx) return;
             const scale = currentZoom / 100;
             for (const p of p2p.peers.values()) {
                 if (!p || p.sheet !== currentSheetName) continue;
@@ -13219,33 +13868,51 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                                              Math.min(p.sel.startC, p.sel.endC), scale);
                     const b = cellScreenRect(Math.max(p.sel.startR, p.sel.endR),
                                              Math.max(p.sel.startC, p.sel.endC), scale);
+                    ctx.save();
                     ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+                    ctx.globalAlpha = 0.75;
                     ctx.strokeRect(a.x, a.y, b.x + b.w - a.x, b.y + b.h - a.y);
+                    ctx.restore();
                 }
                 const rc = cellScreenRect(p.r || 0, p.c || 0, scale);
+                ctx.save();
                 ctx.strokeStyle = color; ctx.lineWidth = 2;
+                if (p.editing) ctx.setLineDash([5, 3]);
                 ctx.strokeRect(rc.x, rc.y, rc.w, rc.h);
+                ctx.setLineDash([]);
                 ctx.font = `bold ${10 * scale}px Segoe UI, sans-serif`;
-                const label = p.name || 'Peer';
+                const label = (p.name || 'Peer') + (p.editing ? ' ✎' : '');
                 const w = ctx.measureText(label).width + 8;
                 ctx.fillStyle = color;
                 ctx.fillRect(rc.x, Math.max(0, rc.y - 14 * scale), w, 14 * scale);
                 ctx.fillStyle = '#ffffff';
                 ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
                 ctx.fillText(label, rc.x + 4, Math.max(0, rc.y - 14 * scale) + 7 * scale);
+                ctx.restore();
             }
         }
+
         function p2pEncodeSignal(obj) {
             const bytes = new TextEncoder().encode(JSON.stringify(obj));
             let bin = '';
-            bytes.forEach(b => { bin += String.fromCharCode(b); });
-            return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+            for (let i = 0; i < bytes.length; i += 0x8000)
+                bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_')
+                .replace(/=+$/, '');
         }
         function p2pDecodeSignal(code) {
+            if (typeof code !== 'string' || code.length > 200000)
+                throw new Error('Signal code is missing or too large');
             const b64 = code.trim().replace(/-/g, '+').replace(/_/g, '/');
             const bin = atob(b64 + '='.repeat((4 - b64.length % 4) % 4));
-            return JSON.parse(new TextDecoder().decode(
+            const obj = JSON.parse(new TextDecoder().decode(
                 Uint8Array.from(bin, c => c.charCodeAt(0))));
+            if (!obj || (obj.kind !== 'offer' && obj.kind !== 'answer') ||
+                typeof obj.sdp !== 'string' || obj.sdp.length > 100000 ||
+                (obj.room !== undefined && !P2P_ROOM_RE.test(obj.room)) ||
+                (obj.from !== undefined && !P2P_SITE_RE.test(obj.from)))
+                throw new Error('That code is not a valid Grids signal');
+            return obj;
         }
         function p2pWaitIce(pc) {
             return new Promise(resolve => {
@@ -13257,56 +13924,371 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 });
             });
         }
-        function p2pSetupChannel(dc) {
+        function p2pIceServers() {
+            // No external server is contacted unless the user has
+            // explicitly enabled STUN and/or TURN in the dialog.
+            const servers = [];
+            if (p2p.useStun)
+                servers.push({ urls: 'stun:stun.l.google.com:19302' });
+            if (p2p.useTurn && p2p.turn.url) {
+                const turn = { urls: p2p.turn.url };
+                if (p2p.turn.username) turn.username = p2p.turn.username;
+                if (p2p.turn.credential) turn.credential = p2p.turn.credential;
+                servers.push(turn);
+            }
+            return servers;
+        }
+        function p2pNewConn(remoteSite) {
+            const conn = {
+                id: p2pRandomId('c', 8), pc: null, dc: null,
+                remoteSite: remoteSite || null, announced: false,
+                invalid: 0, lastSeen: 0, lastDecryptToast: 0,
+                sendQueue: Promise.resolve(),
+                rate: { msgs: [], ops: [], presence: [] },
+            };
+            const pc = new RTCPeerConnection({ iceServers: p2pIceServers() });
+            conn.pc = pc;
+            p2p.conns.set(conn.id, conn);
+            p2p.pc = pc;
+            pc.ondatachannel = e => p2pSetupChannel(conn, e.channel);
+            pc.onconnectionstatechange = () => {
+                if (['failed', 'disconnected', 'closed']
+                        .includes(pc.connectionState))
+                    p2pConnLost(conn, pc.connectionState);
+            };
+            return conn;
+        }
+        function p2pSetupChannel(conn, dc) {
+            conn.dc = dc;
             p2p.dc = dc;
             dc.onopen = () => {
                 p2p.connected = true;
-                p2pSnapshotKnown();
-                p2pSend({ type: 'hello', actor: p2p.actor,
-                          presence: p2pPresence(), ops: p2pAllOps() });
+                p2p.manualDisconnect = false;
+                p2pSetStatus('syncing', 'Channel open — exchanging ' +
+                    'operation log');
+                const sendHello = () => {
+                    p2pSendTo(conn, { type: 'hello', actor: p2p.site,
+                        presence: p2pPresence(),
+                        vector: { ...p2p.crdt.vector } });
+                    // Full log (incl. tombstones + genesis), then any
+                    // still-unacked offline ops, then sync-complete.
+                    // Receivers dedupe by op id and ack what they hold.
+                    p2pBroadcastOps(p2pAllOps(), conn);
+                    if (p2p.queue.length)
+                        p2pBroadcastOps([...p2p.queue], conn);
+                    p2pSendTo(conn, { type: 'sync-complete',
+                        vector: { ...p2p.crdt.vector } });
+                };
+                sendHello();
+                // If the peer's hello never arrives (lost first
+                // flight), resend; dedupe/ack makes this safe.
+                let helloRetries = 0;
+                clearInterval(conn.helloTimer);
+                conn.helloTimer = setInterval(() => {
+                    if ((conn.helloAcked && !p2p.queue.length) || !conn.dc ||
+                        conn.dc.readyState !== 'open' ||
+                        ++helloRetries > 10) {
+                        clearInterval(conn.helloTimer);
+                        return;
+                    }
+                    sendHello();
+                }, 1200);
                 p2pRenderPresence();
                 clearInterval(p2p.presenceTimer);
-                p2p.presenceTimer = setInterval(p2pBroadcastPresence, 4000);
+                p2p.presenceTimer = setInterval(() => {
+                    p2pPrunePresence();
+                    p2pBroadcastPresence(true);
+                }, 4000);
+                setTimeout(() => {
+                    if (p2p.status === 'syncing' && p2pOpenConns().length)
+                        p2pSetStatus('connected', 'Connected to ' +
+                            p2pOpenConns().length + ' peer(s)');
+                }, 2500);
                 showToast('P2P channel open — syncing workbook', 'success');
             };
-            dc.onmessage = e => p2pOnMessage(e.data);
-            dc.onclose = () => {
-                p2p.connected = false;
-                p2p.peers.clear();
-                clearInterval(p2p.presenceTimer);
-                p2pRenderPresence();
-                renderGrid();
-                showToast('P2P peer disconnected', 'info');
-            };
+            dc.onmessage = e => p2pOnMessage(conn, e.data);
+            dc.onclose = () => p2pConnLost(conn, 'closed');
+            dc.onerror = () => p2pConnLost(conn, 'error');
         }
-        function p2pNewPeerConnection(useStun) {
-            p2pDisconnect(true);
-            const pc = new RTCPeerConnection(useStun
-                ? { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
-                : { iceServers: [] });
-            p2p.pc = pc;
-            pc.ondatachannel = e => p2pSetupChannel(e.channel);
-            pc.onconnectionstatechange = () => {
-                if (['failed', 'disconnected', 'closed'].includes(pc.connectionState) &&
-                    p2p.connected) {
-                    p2p.connected = false;
-                    p2p.peers.clear();
-                    p2pRenderPresence();
-                    renderGrid();
-                }
-            };
-            return pc;
+        function p2pCloseConn(conn) {
+            clearInterval(conn.helloTimer);
+            try { if (conn.dc) conn.dc.close(); } catch (e) {}
+            try { if (conn.pc) conn.pc.close(); } catch (e) {}
+            p2p.conns.delete(conn.id);
+            if (conn.remoteSite) p2p.peers.delete(conn.remoteSite);
+            p2p.connected = p2pOpenConns().length > 0;
+            if (p2p.pc === conn.pc) p2p.pc = null;
+            if (p2p.dc === conn.dc) p2p.dc = null;
+        }
+        function p2pConnLost(conn, why) {
+            const wasOpen = conn.dc && conn.dc.readyState === 'open';
+            const remote = conn.remoteSite;
+            p2pCloseConn(conn);
+            p2pRenderPresence();
+            renderGrid();
+            if (p2p.manualDisconnect) {
+                p2pSetStatus('idle', 'Disconnected (edits keep queueing)');
+                return;
+            }
+            if (!navigator.onLine && p2p.signaling === 'websocket') {
+                p2pSetStatus('offline', 'Offline — edits are queued locally');
+                return;
+            }
+            if (p2pOpenConns().length) {
+                p2pSetStatus('connected', 'Connected to ' +
+                    p2pOpenConns().length + ' peer(s)');
+                return;
+            }
+            if (p2p.signaling === 'websocket' && p2p.wsUrl) {
+                p2pScheduleReconnect('Connection ' + why);
+            } else if (wasOpen || why === 'failed') {
+                p2pSetStatus('reconnecting',
+                    'Peer connection ' + why + ' — press Reconnect and ' +
+                    'exchange a fresh code');
+                showToast('P2P peer disconnected — edits keep queueing',
+                    'info');
+            }
+            if (remote) p2pRenderPresence();
+        }
+        function p2pScheduleReconnect(why) {
+            if (p2p.manualDisconnect || !navigator.onLine) {
+                p2pSetStatus(navigator.onLine ? 'idle' : 'offline', why || '');
+                return;
+            }
+            if (p2p.reconnectAttempts >= 8) {
+                p2pSetStatus('error', 'Reconnect failed after 8 attempts — ' +
+                    'press Reconnect to try again');
+                return;
+            }
+            const delay = p2pBackoffDelay(p2p.reconnectAttempts) +
+                Math.floor(Math.random() * 250);
+            p2p.reconnectAttempts++;
+            p2pSetStatus('reconnecting', (why ? why + '. ' : '') +
+                'Retry ' + p2p.reconnectAttempts + ' in ' +
+                Math.round(delay / 100) / 10 + 's');
+            clearTimeout(p2p.reconnectTimer);
+            p2p.reconnectTimer = setTimeout(() => {
+                if (p2p.signaling === 'websocket')
+                    p2pConnectWebSocket().catch(e =>
+                        p2pScheduleReconnect(e.message));
+            }, delay);
+        }
+        async function p2pReconnect() {
+            p2p.manualDisconnect = false;
+            p2p.reconnectAttempts = 0;
+            clearTimeout(p2p.reconnectTimer);
+            if (!navigator.onLine && p2p.signaling === 'websocket') {
+                p2pSetStatus('offline', 'Offline — will reconnect when ' +
+                    'the network returns');
+                return false;
+            }
+            if (!p2p.key) {
+                openP2PDialog();
+                showToast('Enter the shared passphrase to reconnect',
+                    'warning');
+                return false;
+            }
+            p2pStartTracking(p2p.roomId);
+            if (p2p.signaling === 'websocket' && p2p.wsUrl) {
+                p2pSetStatus('connecting', 'Reconnecting via WebSocket ' +
+                    'signaling');
+                await p2pConnectWebSocket();
+                return true;
+            }
+            // Manual signaling: an ICE-restart offer still has to be
+            // exchanged by hand, so surface it in the dialog.
+            p2pSetStatus('reconnecting', 'Create a fresh invite code and ' +
+                'exchange it with your peer');
+            openP2PDialog();
+            const hostBtn = document.getElementById('p2p-host');
+            if (hostBtn) hostBtn.click();
+            return true;
         }
         function p2pDisconnect(silent) {
-            if (p2p.connected) p2pSend({ type: 'bye', actor: p2p.actor });
+            p2p.manualDisconnect = true;
+            clearTimeout(p2p.reconnectTimer);
             clearInterval(p2p.presenceTimer);
-            try { if (p2p.dc) p2p.dc.close(); } catch (e) {}
-            try { if (p2p.pc) p2p.pc.close(); } catch (e) {}
-            p2p.pc = null; p2p.dc = null; p2p.connected = false;
+            if (p2pOpenConns().length)
+                p2pSend({ type: 'bye', actor: p2p.site });
+            for (const conn of [...p2p.conns.values()]) p2pCloseConn(conn);
+            if (p2p.ws) { try { p2p.ws.close(); } catch (e) {} p2p.ws = null; }
+            p2p.connected = false;
             p2p.peers.clear();
             p2pRenderPresence();
+            p2pSetStatus('idle', 'Disconnected (edits keep queueing)');
             if (!silent) { renderGrid(); showToast('P2P disconnected', 'info'); }
         }
+        // Optional WebSocket signaling. Protocol (JSON, relayed by a
+        // server the user supplies): client sends
+        //   {type:'join', room, site}
+        //   {type:'signal', room, from, to, kind:'offer'|'answer', sdp}
+        // server relays 'signal' to the addressed peer and may send
+        //   {type:'peers', peers:[site,...]} / {type:'peer-joined', site}
+        // Cell data itself never goes over the WebSocket; it stays on
+        // the encrypted WebRTC data channel.
+        async function p2pConnectWebSocket() {
+            if (!navigator.onLine) {
+                p2pSetStatus('offline', 'Offline — not connecting');
+                throw new Error('Offline');
+            }
+            let url;
+            try { url = new URL(p2p.wsUrl); } catch (e) {
+                throw new Error('WebSocket URL is not valid');
+            }
+            if (url.protocol !== 'wss:' &&
+                !(url.protocol === 'ws:' &&
+                  ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
+                throw new Error('Use a wss:// signaling URL ' +
+                    '(ws:// is allowed only for localhost)');
+            if (p2p.ws) { try { p2p.ws.close(); } catch (e) {} }
+            p2pSetStatus('connecting', 'Connecting to signaling server');
+            const ws = new WebSocket(url.href);
+            p2p.ws = ws;
+            ws.onopen = () => {
+                ws.send(JSON.stringify({ type: 'join', room: p2p.roomId,
+                                         site: p2p.site }));
+                p2pSetStatus('connecting', 'In room ' + p2p.roomId +
+                    ' — waiting for peers');
+            };
+            ws.onmessage = async (e) => {
+                let msg;
+                try {
+                    if (typeof e.data !== 'string' || e.data.length > 200000)
+                        return;
+                    msg = JSON.parse(e.data);
+                } catch (err) { return; }
+                if (!msg || (msg.room !== undefined &&
+                             msg.room !== p2p.roomId)) return;
+                try {
+                    if (msg.type === 'peers' && Array.isArray(msg.peers)) {
+                        for (const site of msg.peers.slice(0, 32))
+                            if (P2P_SITE_RE.test(site) && site !== p2p.site &&
+                                p2p.site < site)
+                                await p2pWsOffer(site);
+                    } else if (msg.type === 'peer-joined' &&
+                               P2P_SITE_RE.test(msg.site || '') &&
+                               msg.site !== p2p.site && p2p.site < msg.site) {
+                        await p2pWsOffer(msg.site);
+                    } else if (msg.type === 'signal' &&
+                               msg.to === p2p.site &&
+                               P2P_SITE_RE.test(msg.from || '')) {
+                        if (msg.kind === 'offer') {
+                            const conn = p2pNewConn(msg.from);
+                            p2p.role = 'guest';
+                            await conn.pc.setRemoteDescription(
+                                { type: 'offer', sdp: String(msg.sdp || '') });
+                            await conn.pc.setLocalDescription(
+                                await conn.pc.createAnswer());
+                            await p2pWaitIce(conn.pc);
+                            ws.send(JSON.stringify({
+                                type: 'signal', room: p2p.roomId,
+                                from: p2p.site, to: msg.from, kind: 'answer',
+                                sdp: conn.pc.localDescription.sdp }));
+                        } else if (msg.kind === 'answer') {
+                            const conn = [...p2p.conns.values()].find(c =>
+                                c.remoteSite === msg.from &&
+                                c.pc.signalingState === 'have-local-offer');
+                            if (conn) await conn.pc.setRemoteDescription(
+                                { type: 'answer', sdp: String(msg.sdp || '') });
+                        }
+                    }
+                } catch (err) {
+                    p2pSetStatus('error', 'Signaling error: ' + err.message);
+                }
+            };
+            ws.onclose = () => {
+                if (p2p.ws === ws) p2p.ws = null;
+                if (!p2p.manualDisconnect && !p2pOpenConns().length)
+                    p2pScheduleReconnect('Signaling socket closed');
+            };
+            ws.onerror = () => {
+                p2pSetStatus('error', 'Signaling socket error');
+            };
+            return ws;
+        }
+        async function p2pWsOffer(remoteSite) {
+            const conn = p2pNewConn(remoteSite);
+            p2p.role = 'host';
+            p2pSetupChannel(conn, conn.pc.createDataChannel('comfy-grids'));
+            await conn.pc.setLocalDescription(await conn.pc.createOffer());
+            await p2pWaitIce(conn.pc);
+            if (p2p.ws && p2p.ws.readyState === WebSocket.OPEN)
+                p2p.ws.send(JSON.stringify({
+                    type: 'signal', room: p2p.roomId, from: p2p.site,
+                    to: remoteSite, kind: 'offer',
+                    sdp: conn.pc.localDescription.sdp }));
+        }
+        // Pure CRDT self-test on isolated instances (never touches
+        // the workbook): concurrent same-cell edits, duplicates,
+        // shuffled delivery, tombstones, offline-then-reconnect
+        // merge, and a 5-peer mesh all must converge identically.
+        function runCrdtSelfTest() {
+            const results = [];
+            const check = (name, ok) => results.push({ name, ok: !!ok });
+            const snapEq = (a, b) =>
+                p2pCanonical(a.snapshot()) === p2pCanonical(b.snapshot());
+            const shuffle = (arr, seed) => {
+                const out = [...arr];
+                let s = seed;
+                for (let i = out.length - 1; i > 0; i--) {
+                    s = (s * 1103515245 + 12345) % 2147483648;
+                    const j = s % (i + 1);
+                    [out[i], out[j]] = [out[j], out[i]];
+                }
+                return out;
+            };
+            // Concurrent same-cell edits: higher site wins at equal clock.
+            const a = createGridCrdt('siteA'), b = createGridCrdt('siteB');
+            const opA = a.makeLocal('Sheet1', 'A1', { raw: 'from-A' });
+            const opB = b.makeLocal('Sheet1', 'A1', { raw: 'from-B' });
+            a.apply(opB); b.apply(opA);
+            check('concurrent same-cell converges', snapEq(a, b));
+            check('deterministic winner (clock, then site)',
+                a.snapshot()[p2pCellId('Sheet1', 'A1')].raw === 'from-B');
+            // Duplicates + shuffled delivery.
+            const c = createGridCrdt('siteC');
+            const ops = [];
+            const src = createGridCrdt('siteSrc');
+            for (let i = 1; i <= 30; i++)
+                ops.push(src.makeLocal('Sheet1', 'A' + i, { raw: String(i) }));
+            ops.push(src.makeLocal('Sheet1', 'A1', null)); // tombstone
+            for (const op of shuffle([...ops, ...ops], 42)) c.apply(op);
+            check('duplicates + out-of-order converge', snapEq(c, src));
+            check('tombstone removes cell',
+                !c.snapshot()[p2pCellId('Sheet1', 'A1')]);
+            check('invalid op rejected',
+                c.apply({ v: 2, id: 'x', site: 'siteX', seq: 1, lamport: 1,
+                          vector: {}, deps: {}, sheet: 'Sheet1', key: 'A1',
+                          cell: { raw: 'evil' }, tombstone: false }).invalid);
+            // Offline edits merge after reconnect (log exchange).
+            const d = createGridCrdt('siteD'), e = createGridCrdt('siteE');
+            const seed = d.makeLocal('Sheet1', 'B1', { raw: '1' });
+            e.apply(seed);
+            const dOps = [d.makeLocal('Sheet1', 'B2', { raw: '=B1+1' }),
+                          d.makeLocal('Sheet1', 'B1', { raw: '10' })];
+            const eOps = [e.makeLocal('Sheet1', 'C1', { raw: 'peer' })];
+            for (const op of shuffle(eOps, 7)) d.apply(op);
+            for (const op of shuffle(dOps, 9)) e.apply(op);
+            check('offline edits merge on reconnect', snapEq(d, e));
+            // 5-peer mesh, every op delivered shuffled + duplicated.
+            const peers = ['p1', 'p2', 'p3', 'p4', 'p5']
+                .map(s => createGridCrdt(s));
+            const all = [];
+            peers.forEach((p, i) => {
+                all.push(p.makeLocal('Sheet1', 'A1', { raw: 'peer' + i }));
+                all.push(p.makeLocal('Sheet1', 'D' + (i + 1),
+                                     { raw: String(i * 10) }));
+                all.push(p.makeLocal('Sheet1', 'E1', { raw: '=SUM(D1:D5)' }));
+            });
+            peers.forEach((p, i) => {
+                for (const op of shuffle([...all, ...all], 100 + i))
+                    p.apply(op);
+            });
+            check('5-peer mesh converges',
+                peers.every(p => snapEq(p, peers[0])));
+            return { ok: results.every(r => r.ok), results };
+        }
+
         function openP2PDialog() {
             if (!window.RTCPeerConnection || !crypto.subtle) {
                 showToast('WebRTC/WebCrypto is not available in this browser context', 'warning');
@@ -13315,24 +14297,72 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             const body = document.createElement('div');
             body.id = 'p2p-dialog';
             body.appendChild(v3El('p', 'v3-muted',
-                'Co-edit this workbook peer-to-peer. No server: exchange the codes below ' +
-                'by any channel. All cell data is AES-GCM encrypted with your shared ' +
-                'passphrase; edits merge with last-writer-wins CRDT registers. ' +
-                'Without STUN this works on the same LAN/VPN; enable STUN for internet peers.'));
+                'Co-edit this workbook peer-to-peer. Cell data travels on an ' +
+                'AES-GCM-encrypted WebRTC data channel and merges with an ' +
+                'operation-log CRDT (deterministic last-writer-wins per ' +
+                'cell, tombstones for deletions). Edits made while ' +
+                'disconnected are queued in IndexedDB and resent on ' +
+                'reconnect. Signaling is manual copy/paste by default; ' +
+                'WebSocket signaling, STUN and TURN stay off until you ' +
+                'explicitly enable them.'));
             const nameIn = v3Input(p2p.name, 'Your display name');
             nameIn.id = 'p2p-name';
             const passIn = v3Input('', 'Shared passphrase (both peers, min 8 chars)');
             passIn.type = 'password';
             passIn.id = 'p2p-passphrase';
-            const stunCb = v3Checkbox('Use public STUN server (internet peers)', false);
+            const roomIn = v3Input(p2p.roomId || p2pRandomId('', 8), 'Room ID');
+            roomIn.id = 'p2p-room';
+            const inviteIn = v3Input('', 'Invite link (room id only)');
+            inviteIn.id = 'p2p-invite-link';
+            inviteIn.readOnly = true;
+            const syncInvite = () => {
+                const room = roomIn.value.trim();
+                inviteIn.value = P2P_ROOM_RE.test(room)
+                    ? location.href.split('#')[0] + '#room=' +
+                      encodeURIComponent(room)
+                    : '';
+            };
+            roomIn.addEventListener('input', syncInvite);
+            syncInvite();
+            const signalingSel = v3Select(
+                [['manual', 'Manual codes (default, no server)'],
+                 ['websocket', 'WebSocket signaling server (opt-in)']],
+                p2p.signaling);
+            signalingSel.id = 'p2p-signaling';
+            const wsIn = v3Input(p2p.wsUrl, 'wss://your-signaling-server.example');
+            wsIn.id = 'p2p-ws-url';
+            const stunCb = v3Checkbox(
+                'Use public STUN server (internet peers)', p2p.useStun);
             stunCb.checkbox.id = 'p2p-stun';
+            const turnCb = v3Checkbox('Use TURN relay (opt-in)', p2p.useTurn);
+            turnCb.checkbox.id = 'p2p-turn';
+            const turnUrlIn = v3Input(p2p.turn.url, 'turn:host:3478');
+            turnUrlIn.id = 'p2p-turn-url';
+            const turnUserIn = v3Input(p2p.turn.username, 'TURN username');
+            turnUserIn.id = 'p2p-turn-user';
+            const turnPassIn = v3Input('', 'TURN credential');
+            turnPassIn.type = 'password';
+            turnPassIn.id = 'p2p-turn-pass';
             body.append(v3Field('Display name', nameIn),
-                        v3Field('Passphrase', passIn), stunCb);
-            const status = v3El('p', 'v3-muted',
-                p2p.connected ? 'Connected to ' + p2p.peers.size + ' peer(s).'
-                              : 'Not connected.');
+                        v3Field('Passphrase', passIn),
+                        v3Field('Room ID', roomIn),
+                        v3Field('Invite link (contains only the room ID)',
+                                inviteIn),
+                        v3Field('Signaling', signalingSel),
+                        v3Field('WebSocket signaling URL', wsIn),
+                        stunCb, turnCb,
+                        v3Field('TURN URL', turnUrlIn),
+                        v3Field('TURN username', turnUserIn),
+                        v3Field('TURN credential', turnPassIn));
+            const status = v3El('p', 'v3-muted', '');
             status.id = 'p2p-status';
-            body.appendChild(status);
+            const participants = v3El('div', '');
+            participants.id = 'p2p-participants';
+            const diagnostics = v3El('pre', 'v3-muted', '');
+            diagnostics.id = 'p2p-diagnostics';
+            diagnostics.style.cssText = 'white-space:pre-wrap;font-size:11px';
+            body.append(status, v3Field('Participants', participants),
+                        v3Field('Diagnostics', diagnostics));
             const outCode = document.createElement('textarea');
             outCode.className = 'v3-input';
             outCode.id = 'p2p-out-code';
@@ -13347,12 +14377,86 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             inCode.style.width = '100%';
             body.append(v3Field('Your code (send this)', outCode),
                         v3Field('Peer code (paste here)', inCode));
+            const refresh = () => {
+                if (!document.body.contains(body)) {
+                    p2p.dialogRefresh = null;
+                    return;
+                }
+                const d = p2pDiagnostics();
+                status.textContent = 'Status: ' + d.status +
+                    (d.statusDetail ? ' — ' + d.statusDetail : '') +
+                    ' · Room ' + (d.roomId || '(none)') +
+                    ' · ' + d.peerCount + ' peer connection(s)';
+                participants.innerHTML = '';
+                const addChip = (label, color) => {
+                    const el = v3El('span', '', label);
+                    el.style.cssText = 'display:inline-block;margin:0 4px 4px 0;' +
+                        'background:' + color + ';color:#fff;border-radius:10px;' +
+                        'padding:2px 9px;font-size:11px;font-weight:600';
+                    participants.appendChild(el);
+                };
+                addChip(p2p.name + ' (you)', p2p.color);
+                for (const p of p2p.peers.values())
+                    addChip((p.name || 'Peer') + ' · ' + (p.sheet || '') +
+                        ' ' + coordsToCellKey(p.r || 0, p.c || 0) +
+                        (p.editing ? ' ✎ editing' : ''),
+                        p.color || '#605e5c');
+                diagnostics.textContent =
+                    'status=' + d.status +
+                    ' peers=' + d.peerCount +
+                    ' participants=' + d.participants + '\n' +
+                    'sentOps=' + d.sentOps +
+                    ' receivedOps=' + d.receivedOps +
+                    ' appliedOps=' + d.appliedOps +
+                    ' duplicates=' + d.duplicateOps +
+                    ' droppedInvalid=' + d.droppedInvalid + '\n' +
+                    'queue=' + d.queueLength +
+                    ' log=' + d.logLength +
+                    ' lamport=' + d.lamport +
+                    ' reconnectAttempts=' + d.reconnectAttempts + '\n' +
+                    'lastSync=' + (d.lastSyncAt
+                        ? new Date(d.lastSyncAt).toLocaleTimeString()
+                        : 'never') +
+                    ' signaling=' + d.signaling +
+                    ' site=' + d.siteId;
+            };
+            p2p.dialogRefresh = refresh;
+            const refreshTimer = setInterval(() => {
+                if (!document.body.contains(body)) {
+                    clearInterval(refreshTimer);
+                    if (p2p.dialogRefresh === refresh)
+                        p2p.dialogRefresh = null;
+                    return;
+                }
+                refresh();
+            }, 1000);
             const prepare = async () => {
-                p2p.name = nameIn.value.trim() || 'Guest';
-                if (passIn.value.length < 8)
+                p2p.name = nameIn.value.trim().slice(0, 40) || 'Guest';
+                if (passIn.value.length < 8 && !p2p.key)
                     throw new Error('Passphrase must be at least 8 characters');
-                p2p.key = await p2pDeriveKey(passIn.value);
-                return stunCb.checkbox.checked;
+                const room = roomIn.value.trim();
+                if (!P2P_ROOM_RE.test(room))
+                    throw new Error('Room ID must be 4-32 letters, digits, ' +
+                        '"-" or "_"');
+                p2p.signaling = signalingSel.value === 'websocket'
+                    ? 'websocket' : 'manual';
+                p2p.wsUrl = wsIn.value.trim();
+                p2p.useStun = stunCb.checkbox.checked;
+                p2p.useTurn = turnCb.checkbox.checked;
+                p2p.turn = { url: turnUrlIn.value.trim(),
+                              username: turnUserIn.value.trim(),
+                              credential: turnPassIn.value };
+                if (p2p.useTurn &&
+                    !/^(turn|turns):[^\s]+$/.test(p2p.turn.url))
+                    throw new Error('TURN URL must look like turn:host:3478');
+                if (!navigator.onLine && p2p.signaling === 'websocket')
+                    throw new Error('You are offline — WebSocket signaling ' +
+                        'needs a network; edits queue locally meanwhile');
+                if (passIn.value.length >= 8)
+                    p2p.key = await p2pDeriveKey(passIn.value);
+                p2pStartTracking(room);
+                p2p.manualDisconnect = false;
+                refresh();
             };
             const row = v3El('div', 'v3-row');
             row.style.flexWrap = 'wrap';
@@ -13360,60 +14464,202 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             hostBtn.id = 'p2p-host';
             hostBtn.onclick = async () => {
                 try {
-                    const useStun = await prepare();
-                    const pc = p2pNewPeerConnection(useStun);
+                    await prepare();
+                    p2pSetStatus('connecting', 'Invite created — waiting ' +
+                        'for the answer code');
+                    const conn = p2pNewConn();
                     p2p.role = 'host';
-                    p2pSetupChannel(pc.createDataChannel('comfy-grids'));
-                    await pc.setLocalDescription(await pc.createOffer());
-                    await p2pWaitIce(pc);
-                    outCode.value = p2pEncodeSignal({ kind: 'offer', sdp: pc.localDescription.sdp });
+                    p2pSetupChannel(conn,
+                        conn.pc.createDataChannel('comfy-grids'));
+                    await conn.pc.setLocalDescription(
+                        await conn.pc.createOffer());
+                    await p2pWaitIce(conn.pc);
+                    outCode.value = p2pEncodeSignal({
+                        kind: 'offer', room: p2p.roomId, from: p2p.site,
+                        sdp: conn.pc.localDescription.sdp });
                     outCode.select();
-                    status.textContent = 'Invite created. Send it to your peer, then paste their answer code below and press "3. Accept answer".';
-                } catch (e) { showToast(e.message, 'warning'); }
+                    status.textContent = 'Invite created. Send it to your ' +
+                        'peer, then paste their answer code below and ' +
+                        'press "3. Accept answer".';
+                    refresh();
+                } catch (e) {
+                    p2pSetStatus(navigator.onLine ? 'error' : 'offline',
+                        e.message);
+                    showToast(e.message, 'warning');
+                }
             };
             const joinBtn = v3El('button', 'v3-btn', '2. Join with invite (guest)');
             joinBtn.id = 'p2p-join';
             joinBtn.onclick = async () => {
                 try {
-                    const useStun = await prepare();
+                    await prepare();
                     const sig = p2pDecodeSignal(inCode.value);
-                    if (sig.kind !== 'offer') throw new Error('That code is not an invite (offer)');
-                    const pc = p2pNewPeerConnection(useStun);
+                    if (sig.kind !== 'offer')
+                        throw new Error('That code is not an invite (offer)');
+                    if (sig.room && sig.room !== p2p.roomId)
+                        throw new Error('That invite is for room ' + sig.room +
+                            ', not ' + p2p.roomId);
+                    p2pSetStatus('connecting', 'Answer created — waiting ' +
+                        'for the host');
+                    const conn = p2pNewConn(sig.from || null);
                     p2p.role = 'guest';
-                    await pc.setRemoteDescription({ type: 'offer', sdp: sig.sdp });
-                    await pc.setLocalDescription(await pc.createAnswer());
-                    await p2pWaitIce(pc);
-                    outCode.value = p2pEncodeSignal({ kind: 'answer', sdp: pc.localDescription.sdp });
+                    await conn.pc.setRemoteDescription(
+                        { type: 'offer', sdp: sig.sdp });
+                    await conn.pc.setLocalDescription(
+                        await conn.pc.createAnswer());
+                    await p2pWaitIce(conn.pc);
+                    outCode.value = p2pEncodeSignal({
+                        kind: 'answer', room: p2p.roomId, from: p2p.site,
+                        sdp: conn.pc.localDescription.sdp });
                     outCode.select();
-                    status.textContent = 'Answer created. Send it back to the host; the connection opens once they accept it.';
-                } catch (e) { showToast('Join failed: ' + e.message, 'warning'); }
+                    status.textContent = 'Answer created. Send it back to ' +
+                        'the host; the connection opens once they accept it.';
+                    refresh();
+                } catch (e) {
+                    p2pSetStatus('error', e.message);
+                    showToast('Join failed: ' + e.message, 'warning');
+                }
             };
             const acceptBtn = v3El('button', 'v3-btn', '3. Accept answer (host)');
             acceptBtn.id = 'p2p-accept';
             acceptBtn.onclick = async () => {
                 try {
-                    if (!p2p.pc || p2p.role !== 'host')
-                        throw new Error('Create an invite first');
                     const sig = p2pDecodeSignal(inCode.value);
-                    if (sig.kind !== 'answer') throw new Error('That code is not an answer');
-                    await p2p.pc.setRemoteDescription({ type: 'answer', sdp: sig.sdp });
-                    status.textContent = 'Connecting…';
-                } catch (e) { showToast('Accept failed: ' + e.message, 'warning'); }
+                    if (sig.kind !== 'answer')
+                        throw new Error('That code is not an answer');
+                    if (sig.room && sig.room !== p2p.roomId)
+                        throw new Error('That answer is for room ' + sig.room +
+                            ', not ' + p2p.roomId);
+                    const conn = [...p2p.conns.values()].reverse().find(c =>
+                        c.pc.signalingState === 'have-local-offer');
+                    if (!conn) throw new Error('Create an invite first');
+                    if (sig.from) conn.remoteSite = sig.from;
+                    await conn.pc.setRemoteDescription(
+                        { type: 'answer', sdp: sig.sdp });
+                    p2pSetStatus('connecting', 'Answer accepted — connecting');
+                    refresh();
+                } catch (e) {
+                    p2pSetStatus('error', e.message);
+                    showToast('Accept failed: ' + e.message, 'warning');
+                }
+            };
+            const wsBtn = v3El('button', 'v3-btn',
+                'Connect via WebSocket signaling');
+            wsBtn.id = 'p2p-ws-connect';
+            wsBtn.onclick = async () => {
+                try {
+                    signalingSel.value = 'websocket';
+                    await prepare();
+                    if (!p2p.wsUrl)
+                        throw new Error('Enter a WebSocket signaling URL');
+                    await p2pConnectWebSocket();
+                    refresh();
+                } catch (e) {
+                    p2pSetStatus(navigator.onLine ? 'error' : 'offline',
+                        e.message);
+                    showToast(e.message, 'warning');
+                }
             };
             const copyBtn = v3El('button', 'v3-btn small', 'Copy my code');
             copyBtn.onclick = () => {
                 outCode.select();
-                if (navigator.clipboard) navigator.clipboard.writeText(outCode.value);
+                if (navigator.clipboard)
+                    navigator.clipboard.writeText(outCode.value);
                 showToast('Code copied', 'success');
             };
-            const discBtn = v3El('button', 'v3-btn small danger', 'Disconnect');
-            discBtn.onclick = () => {
-                p2pDisconnect();
-                status.textContent = 'Not connected.';
+            const copyInviteBtn = v3El('button', 'v3-btn small',
+                'Copy invite link');
+            copyInviteBtn.id = 'p2p-copy-invite';
+            copyInviteBtn.onclick = () => {
+                syncInvite();
+                inviteIn.select();
+                if (navigator.clipboard)
+                    navigator.clipboard.writeText(inviteIn.value);
+                showToast('Invite link copied (room ID only)', 'success');
             };
-            row.append(hostBtn, joinBtn, acceptBtn, copyBtn, discBtn);
+            const reconnectBtn = v3El('button', 'v3-btn small', 'Reconnect');
+            reconnectBtn.id = 'p2p-reconnect';
+            reconnectBtn.onclick = async () => {
+                try {
+                    // Re-read dialog settings so Reconnect honors them.
+                    if (passIn.value.length >= 8) await prepare();
+                    await p2pReconnect();
+                    refresh();
+                } catch (e) { showToast(e.message, 'warning'); }
+            };
+            const discBtn = v3El('button', 'v3-btn small danger', 'Disconnect');
+            discBtn.id = 'p2p-disconnect';
+            discBtn.onclick = () => { p2pDisconnect(); refresh(); };
+            const leaveBtn = v3El('button', 'v3-btn small danger',
+                'Leave room (clear queue)');
+            leaveBtn.id = 'p2p-leave';
+            leaveBtn.onclick = async () => {
+                await p2pLeaveRoom();
+                refresh();
+                showToast('Left room; offline queue cleared', 'info');
+            };
+            const testBtn = v3El('button', 'v3-btn small',
+                'Run CRDT self-test');
+            testBtn.id = 'p2p-selftest';
+            testBtn.onclick = () => {
+                const res = runCrdtSelfTest();
+                diagnostics.textContent = res.results
+                    .map(r => (r.ok ? 'PASS ' : 'FAIL ') + r.name).join('\n');
+                showToast(res.ok ? 'CRDT self-test passed'
+                                 : 'CRDT self-test FAILED',
+                          res.ok ? 'success' : 'warning');
+            };
+            row.append(hostBtn, joinBtn, acceptBtn, wsBtn, copyBtn,
+                       copyInviteBtn, reconnectBtn, discBtn, leaveBtn,
+                       testBtn);
             body.appendChild(row);
             v3OpenDialog('P2P Co-editing', body, [{ label: 'Close', primary: true }]);
+            refresh();
+        }
+        async function p2pInit() {
+            const roomFromHash = p2pParseInviteHash(location.hash);
+            const restored = await p2pRestore();
+            if (roomFromHash && roomFromHash !== p2p.roomId &&
+                p2p.queue.length) {
+                showToast('Invite link is for room ' + roomFromHash +
+                    ', but room ' + p2p.roomId + ' still has ' +
+                    p2p.queue.length + ' queued op(s). Reconnect to sync ' +
+                    'them, or Leave room first.', 'warning');
+            } else if (roomFromHash && roomFromHash !== p2p.roomId) {
+                // Invite link: adopt the room and start queueing
+                // edits, but never auto-connect — the user still
+                // enters the passphrase and chooses signaling.
+                p2pRotateSite();
+                p2p.queue = [];
+                p2pStartTracking(roomFromHash);
+                p2pSetStatus(navigator.onLine ? 'idle' : 'offline',
+                    'Invite link for room ' + roomFromHash +
+                    ' — open P2P Co-edit to join');
+                showToast('Invite link: room ' + roomFromHash +
+                    '. Open Review → P2P Co-edit and enter the shared ' +
+                    'passphrase.', 'info');
+            } else if (!restored) {
+                p2pSetStatus(navigator.onLine ? 'idle' : 'offline', '');
+            }
+            window.addEventListener('offline', () => {
+                p2pSetStatus('offline', 'Offline — edits are queued locally');
+            });
+            window.addEventListener('online', () => {
+                if (p2pOpenConns().length) {
+                    p2pSetStatus('connected', 'Back online');
+                } else if (p2p.tracking && p2p.key &&
+                           p2p.signaling === 'websocket' && p2p.wsUrl &&
+                           !p2p.manualDisconnect) {
+                    p2pScheduleReconnect('Back online');
+                } else {
+                    p2pSetStatus('idle', p2p.tracking
+                        ? 'Back online — press Reconnect to resync'
+                        : '');
+                }
+            });
+            document.addEventListener('focusin', () => p2pBroadcastPresence());
+            document.addEventListener('focusout', () => p2pBroadcastPresence());
+            p2pRenderPresence();
         }
 
         // --- v3.2 SETUP: ribbon buttons + presence hooks ---
@@ -13437,16 +14683,26 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 openChartEditor);
             v31RibbonButton('ribbon-review', 'P2P Co-edit',
                 'Peer-to-peer co-editing (WebRTC, encrypted)', openP2PDialog);
-            document.addEventListener('selectionchange', p2pBroadcastPresence);
+            document.addEventListener('selectionchange', () => p2pBroadcastPresence());
             const canvasEl = document.getElementById('gridCanvas');
             if (canvasEl) {
-                canvasEl.addEventListener('mouseup', p2pBroadcastPresence);
-                canvasEl.addEventListener('keyup', p2pBroadcastPresence);
+                canvasEl.addEventListener('mouseup', () => p2pBroadcastPresence());
+                canvasEl.addEventListener('mousemove', () => p2pBroadcastPresence());
+                canvasEl.addEventListener('keyup', () => p2pBroadcastPresence());
             }
             window.ComfyGrids = { version: APP_VERSION,
                 formulaCatalog: FORMULA_CATALOG,
                 detectCircularReferences, openChartEditor, openP2PDialog,
-                p2p, p2pApplyOps, p2pAllOps };
+                p2p, p2pApplyOps, p2pAllOps, p2pDiagnostics,
+                p2pStartTracking, p2pReconnect, p2pDisconnect,
+                p2pLeaveRoom, p2pInviteLink, p2pParseInviteHash,
+                p2pBackoffDelay, p2pValidateOp, createGridCrdt,
+                runCrdtSelfTest, P2P_STATUSES,
+                // Debug/testing hooks (console access already implies
+                // full local access): allow injecting a channel to
+                // exercise the encrypted protocol without WebRTC.
+                p2pNewConn, p2pSetupChannel };
+            p2pInit().catch(() => {});
         }
 
         function setupV3() {
@@ -13485,7 +14741,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "3.3";
+  var CURRENT_VERSION = "3.4";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
@@ -13516,6 +14772,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     document.body.appendChild(bar);
   }
   function check() {
+    if (!navigator.onLine) return; // offline: no connection attempts
     var controller = ("AbortController" in window) ? new AbortController() : null;
     var timer = controller ? setTimeout(function () { controller.abort(); }, 5000) : null;
     var opts = { cache: "no-store" };
