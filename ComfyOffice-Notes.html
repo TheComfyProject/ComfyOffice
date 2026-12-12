@@ -399,6 +399,14 @@
         #print-preview-wrap{flex:1;overflow:auto;background:#525659;display:flex;justify-content:center}
         #print-preview-frame{border:none;background:#525659;flex:none}
         .p2p-code{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.65rem;border:1px solid #d1d5db;border-radius:6px;padding:.45rem;word-break:break-all}
+        .remote-selection{position:absolute;pointer-events:none;z-index:19;border-radius:2px;opacity:.28}
+        .p2p-badge{display:inline-block;font-size:.68rem;font-weight:700;border-radius:999px;padding:.12rem .55rem;background:#e5e7eb;color:#374151}
+        .p2p-badge[data-state="Connected"],.p2p-badge[data-state="Sync complete"]{background:#dcfce7;color:#166534}
+        .p2p-badge[data-state="Connecting"],.p2p-badge[data-state="Reconnecting"],.p2p-badge[data-state="Synchronizing"]{background:#fef9c3;color:#854d0e}
+        .p2p-badge[data-state="Offline"],.p2p-badge[data-state="Disconnected"]{background:#fee2e2;color:#991b1b}
+        .p2p-diag{display:grid;grid-template-columns:1fr 1fr;gap:.15rem .8rem;font-size:.7rem;color:#4b5563;background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:.5rem .65rem;margin-bottom:.65rem}
+        body.dark-mode .p2p-diag{background:#2d2d30;border-color:#52525b;color:#d1d5db}
+        .p2p-diag b{color:inherit;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
         @media print{#doc-tabs-bar,.ctx-toolbar,#image-resize-handle,#print-modal,#p2p-modal,#docs-modal,.remote-caret{display:none!important}}
 
         /* v3.3: upright icons (the <i> element default italic made Font Awesome
@@ -1017,7 +1025,7 @@
             </button>
             <span class="hidden sm:inline border-l border-gray-300 pl-4"><i class="fa-solid fa-language mr-1"></i><span id="doc-language">English</span></span>
             <button onclick="openStatsModal()" class="hidden sm:inline border-l border-gray-300 pl-4 hover:text-blue-600" title="Estimated reading time"><i class="fa-solid fa-book-open mr-1"></i><span id="stat-reading-time">0 min read</span></button>
-            <span class="hidden md:inline border-l border-gray-300 pl-4">ComfyOffice Notes v3.3</span>
+            <span class="hidden md:inline border-l border-gray-300 pl-4">ComfyOffice Notes v3.4</span>
             <button onclick="openHistoryModal()" class="hidden md:inline border-l border-gray-300 pl-4 hover:text-blue-600" title="Storage usage, snapshots and backup"><span id="storage-usage">Storage: …</span></button>
             
         </div>
@@ -1076,7 +1084,7 @@
 
             <div class="text-xs text-blue-300">
                 <p class="font-semibold">ComfyOffice Notes</p>
-                <p>Version 3.3</p>
+                <p>Version 3.4</p>
             </div>
         </div>
 
@@ -1454,22 +1462,47 @@
         <div id="print-preview-wrap"><iframe id="print-preview-frame" title="Print preview pages"></iframe></div>
     </div>
 
-    <!-- P2P CO-EDITING (v3.2) -->
+    <!-- P2P CO-EDITING (v3.4) -->
     <div id="p2p-modal" role="dialog" aria-modal="true" aria-label="P2P co-editing" class="fixed inset-0 bg-black/40 z-50 hidden flex items-center justify-center p-4 no-print">
         <div class="bg-white rounded-lg shadow-2xl w-full max-w-lg max-h-[94vh] overflow-y-auto p-5 border border-gray-200">
             <div class="flex items-center justify-between border-b pb-2 mb-3">
-                <h3 class="font-bold text-gray-800 text-sm"><i class="fa-solid fa-user-group text-green-600 mr-2"></i>Co-edit (P2P, no server)</h3>
+                <h3 class="font-bold text-gray-800 text-sm"><i class="fa-solid fa-user-group text-green-600 mr-2"></i>Co-edit (P2P)</h3>
+                <span id="p2p-conn-state" class="p2p-badge" data-state="Disconnected" role="status">Disconnected</span>
                 <button onclick="closeP2P()" class="text-gray-400 hover:text-gray-600" aria-label="Close co-editing"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <p class="text-xs text-gray-500 mb-3">Exchange codes with your peer through any channel (chat, email). The connection is direct WebRTC and every message is AES-GCM encrypted with the room password — both sides must enter the same password. Codes contain network candidates, so only share them with your peer.</p>
+            <p class="text-xs text-gray-500 mb-3">Default: manual code exchange, no server. The connection is direct WebRTC and every message is AES-GCM encrypted with the room password — both sides must enter the same password. Codes contain network candidates, so only share them with your peer. Edits made while disconnected are queued on this device and resent on reconnect.</p>
             <div class="grid grid-cols-2 gap-2 text-xs mb-3">
-                <label>Your name<input id="p2p-name" type="text" placeholder="e.g. Alex" class="w-full border border-gray-300 rounded px-2 py-1.5 mt-1"></label>
+                <label>Your name<input id="p2p-name" type="text" maxlength="80" placeholder="e.g. Alex" class="w-full border border-gray-300 rounded px-2 py-1.5 mt-1"></label>
                 <label>Room password<input id="p2p-password" type="password" placeholder="Same on both sides" class="w-full border border-gray-300 rounded px-2 py-1.5 mt-1"></label>
             </div>
-            <label class="flex items-center gap-2 text-xs text-gray-600 mb-3">
+            <div class="grid grid-cols-2 gap-2 text-xs mb-2">
+                <label>Room ID<input id="p2p-room-input" type="text" maxlength="80" placeholder="Created by host / from invite link" class="w-full border border-gray-300 rounded px-2 py-1.5 mt-1"></label>
+                <label>Invite link (room only — no document, password or keys)
+                    <span class="flex gap-1 mt-1"><input id="p2p-invite-link" type="text" readonly placeholder="Create an invite first" class="flex-1 min-w-0 border border-gray-300 rounded px-2 py-1.5">
+                    <button id="p2p-copy-link" type="button" class="v31-btn">Copy link</button></span></label>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-gray-600 mb-2">
                 <input id="p2p-stun" type="checkbox" checked class="rounded">
-                Use a public STUN server to find a path across networks (uncheck for same-network / LAN-only)
+                Use a public STUN server to find a path across networks (external connection; uncheck for same-network / LAN-only)
             </label>
+            <details class="text-xs text-gray-600 mb-3 border border-gray-200 rounded p-2">
+                <summary class="font-semibold cursor-pointer">Optional signaling / TURN (off by default)</summary>
+                <p class="mt-2">Nothing connects externally unless you enable an option below and press its connect button (STUN above aside). While offline, no external connection is attempted at all (signaling/STUN/TURN are skipped; manual codes can still connect on a LAN).</p>
+                <label class="flex items-center gap-2 mt-2"><input id="p2p-ws-enabled" type="checkbox" class="rounded"> Use my WebSocket signaling server instead of manual codes</label>
+                <div class="grid grid-cols-2 gap-2 mt-1">
+                    <label>Signaling URL (wss://…)<input id="p2p-ws-url" type="url" placeholder="wss://example.com/signal" class="w-full border border-gray-300 rounded px-2 py-1.5 mt-1"></label>
+                    <label>Role<select id="p2p-ws-role" class="w-full border border-gray-300 rounded px-2 py-1.5 mt-1"><option value="host">Host (create room)</option><option value="guest">Guest (join room ID)</option></select></label>
+                </div>
+                <p class="mt-1">The server only relays join/offer/answer JSON for the room; document traffic stays on the encrypted WebRTC channel.</p>
+                <button onclick="connectViaWebSocket()" class="v31-btn mt-2">Connect via signaling server</button>
+                <label class="flex items-center gap-2 mt-3"><input id="p2p-turn-enabled" type="checkbox" class="rounded"> Use my TURN server (relay when direct connection fails)</label>
+                <div class="grid grid-cols-2 gap-2 mt-1">
+                    <label>TURN URL(s), comma-separated<input id="p2p-turn-urls" type="text" placeholder="turn:example.com:3478" class="w-full border border-gray-300 rounded px-2 py-1.5 mt-1"></label>
+                    <label>TURN username<input id="p2p-turn-user" type="text" autocomplete="off" class="w-full border border-gray-300 rounded px-2 py-1.5 mt-1"></label>
+                    <label>TURN credential<input id="p2p-turn-cred" type="password" autocomplete="off" class="w-full border border-gray-300 rounded px-2 py-1.5 mt-1"></label>
+                </div>
+                <p class="mt-1">TURN settings are used only for sessions you start, are never put in invite links/codes, and are not saved.</p>
+            </details>
             <div class="flex flex-wrap gap-2 mb-3">
                 <button onclick="createInvite()" class="v31-btn v31-btn-primary">1. Create invite code (host)</button>
                 <button onclick="createAnswer()" class="v31-btn">Create answer code (guest)</button>
@@ -1482,10 +1515,21 @@
             </div>
             <label class="block text-xs font-semibold text-gray-600 mb-1">Code received from your peer</label>
             <textarea id="p2p-in-code" rows="3" class="p2p-code mb-3" placeholder="Paste the invite code (guest) or answer code (host) here"></textarea>
+            <div class="text-xs font-semibold text-gray-600 mb-1">Participants</div>
             <div id="p2p-peers" class="mb-2"></div>
             <p id="p2p-status" class="text-xs text-gray-600 mb-3" role="status">Not connected.</p>
+            <div class="text-xs font-semibold text-gray-600 mb-1">Diagnostics</div>
+            <div id="p2p-diagnostics" class="p2p-diag" aria-label="Co-editing diagnostics">
+                <span>Connection</span><b id="diag-state">Disconnected</b>
+                <span>Peers</span><b id="diag-peers">0</b>
+                <span>Operations sent</span><b id="diag-sent">0</b>
+                <span>Operations received</span><b id="diag-recv">0</b>
+                <span>Offline queue</span><b id="diag-queue">0</b>
+                <span>Last sync</span><b id="diag-sync">never</b>
+                <span>Dropped (invalid / rate)</span><b id="diag-dropped">0</b>
+            </div>
             <div class="flex flex-wrap gap-2">
-                <button id="p2p-reconnect" onclick="reconnectP2P()" class="v31-btn hidden">Reconnect</button>
+                <button id="p2p-reconnect" onclick="reconnectP2P()" class="v31-btn">Reconnect</button>
                 <button onclick="disconnectP2P()" class="v31-btn">Disconnect</button>
                 <span class="flex-1"></span>
                 <button onclick="closeP2P()" class="v31-btn">Close</button>
@@ -4263,7 +4307,7 @@
         }
         async function workspaceJson() {
             return JSON.stringify({
-                app: 'ComfyOffice Notes', format: 'comfyoffice-notes-workspace', version: '3.3',
+                app: 'ComfyOffice Notes', format: 'comfyoffice-notes-workspace', version: '3.4',
                 documents: (window.__notesDocs ? window.__notesDocs.exportAll() : null),
                 exportedAt: new Date().toISOString(),
                 document: {
@@ -7772,7 +7816,7 @@ async function exportDocxBlob(title){
     +'<dc:language>en-US</dc:language></cp:coreProperties>';
   const wordCount=(editor.innerText||'').split(/\s+/).filter(Boolean).length;
   const appXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">'
-    +'<Application>ComfyOffice Notes</Application><AppVersion>3.3</AppVersion><Words>'+wordCount+'</Words>'
+    +'<Application>ComfyOffice Notes</Application><AppVersion>3.4</AppVersion><Words>'+wordCount+'</Words>'
     +'<Paragraphs>'+editor.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li').length+'</Paragraphs></Properties>';
   zip.file('[Content_Types].xml',contentTypes);
   zip.folder('_rels').file('.rels',rootRels);
@@ -7812,7 +7856,10 @@ window.__notesDocx={importDocx,exportDocxBlob};
 
 </script>
 
-    <!-- ComfyOffice Notes v3.3: upright icons, unified Save locally (time) status,
+    <!-- ComfyOffice Notes v3.4: hardened P2P co-editing (op-log CRDT with Lamport/vector
+         clocks, IndexedDB offline queue, reconnect backoff, invite links, optional
+         WebSocket signaling / TURN, diagnostics). Save locally (time) status kept.
+         (v3.3: upright icons, unified Save locally (time) status,
          SVG chart rendering, layout-aware SmartArt, EMF/WMF replay rendering,
          OLE cards, code/callout/to-do DOCX approximation via shading+borders.
          (v3.2: multi-document, reading time, print preview, table/image tools,
@@ -8355,25 +8402,341 @@ window.__notesDocx={importDocx,exportDocxBlob};
             refreshPrintPreview();
         }
 
-        /* ================= P2P co-editing =================
-           Manual WebRTC signaling (copy/paste codes, no server), AES-GCM
-           encrypted data channel (PBKDF2 key from the room password),
-           block-level last-writer-wins CRDT-style sync with tombstones,
-           presence + remote caret markers, ICE-restart reconnect. */
+        /* ================= P2P co-editing (v3.4) =================
+           Manual WebRTC signaling by default (copy/paste codes, no server);
+           optional user-supplied WebSocket signaling and TURN, both off by
+           default and only contacted on an explicit user action. AES-GCM
+           encrypted data channel (PBKDF2 key from the room password).
+           Block-level LWW CRDT with an operation log: every op has a unique
+           opId, site ID, Lamport clock, vector clock + causal deps, nonce
+           and timestamp. Duplicates are dropped by opId, out-of-order ops
+           converge by (lamport, site, opId) last-writer-wins per block, and
+           tombstones are retained so late upserts cannot resurrect deletes.
+           Local ops are captured even while disconnected and persisted in an
+           IndexedDB offline queue until the peer acknowledges them.
+           Presence (name/colour/caret/selection) is throttled and never
+           persisted. Passwords, keys and TURN credentials are never stored,
+           never put in invite links, and never logged. */
         const SITE_ID = uid('site');
         const SITE_COLORS = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#db2777'];
         const siteColor = SITE_COLORS[Math.floor(Math.random() * SITE_COLORS.length)];
+        const CONN_STATES = ['Connected', 'Connecting', 'Disconnected', 'Reconnecting', 'Offline', 'Synchronizing', 'Sync complete'];
         const p2p = { pc: null, dc: null, role: null, roomId: null, key: null,
             peers: new Map(), sendChain: Promise.resolve(), chunks: new Map(),
-            heartbeat: null, applyingRemote: false, decryptFails: 0, wantReconnect: false };
-        const crdt = { clock: 0, blocks: new Map(), baseline: new Map(), titleClock: 0, titleSite: SITE_ID, syncedOnce: false };
-        let broadcastTimer = null;
+            heartbeat: null, applyingRemote: false, decryptFails: 0, wantReconnect: false,
+            connState: 'Disconnected', manualDisconnect: false, signalingMode: 'manual', ws: null,
+            queue: new Map(), sentOps: 0, recvOps: 0, dropped: 0, lastSyncAt: null,
+            reconnectAttempt: 0, reconnectTimer: null, reconnectCodeReady: false,
+            seenNonces: new Map(), rate: { start: 0, chunks: 0, msgs: 0, ops: 0, presence: 0 },
+            lastPresenceAt: 0, presenceTimer: null, syncTimer: null, restoredFor: null };
+        const crdt = { site: SITE_ID, clock: 0, seq: 0, vector: {}, blocks: new Map(),
+            baseline: new Map(), title: '', titleClock: 0, titleSite: SITE_ID, titleOpId: '',
+            seenOps: new Set(), opLog: [], syncedOnce: false, initialSyncDone: false, sessionEver: false };
+        let broadcastTimer = null, titleTimer = null, metaTimer = null;
+        const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+        const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+        const REPLAY_WINDOW_MS = 10 * 60 * 1000;
 
         function blockHash(s) {
             let h1 = 5381, h2 = 52711;
             for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = ((h1 << 5) + h1 + c) >>> 0; h2 = ((h2 << 5) - h2 + c) >>> 0; }
             return h1.toString(36) + h2.toString(36);
         }
+        function randomNonce() {
+            const a = crypto.getRandomValues(new Uint8Array(12));
+            return [...a].map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        function docKey() {
+            try { return (docsState && docsState.activeId) || 'default-doc'; } catch (e) { return 'default-doc'; }
+        }
+        /* ---------- connection state + diagnostics ---------- */
+        function setP2PStatus(text) { const el = $('p2p-status'); if (el) el.textContent = text; }
+        function setConnState(state, detail) {
+            if (!CONN_STATES.includes(state)) state = 'Disconnected';
+            p2p.connState = state;
+            const badge = $('p2p-conn-state');
+            if (badge) { badge.textContent = state; badge.dataset.state = state; }
+            if (detail) setP2PStatus(detail);
+            updateDiagnostics();
+        }
+        function updateDiagnostics() {
+            const set = (id, v) => { const el = $(id); if (el) el.textContent = String(v); };
+            set('diag-state', p2p.connState);
+            set('diag-peers', p2p.peers.size);
+            set('diag-sent', p2p.sentOps);
+            set('diag-recv', p2p.recvOps);
+            set('diag-queue', p2p.queue.size);
+            set('diag-sync', p2p.lastSyncAt ? new Date(p2p.lastSyncAt).toLocaleTimeString() : 'never');
+            set('diag-dropped', p2p.dropped);
+        }
+        function inviteLinkFor(roomId) {
+            if (!roomId) return '';
+            // Room info only: no document content, password, key or credentials.
+            return location.href.split('#')[0] + '#co-room=' + encodeURIComponent(roomId);
+        }
+        function updateRoomUi() {
+            const input = $('p2p-room-input'), link = $('p2p-invite-link');
+            if (input && p2p.roomId && input.value !== p2p.roomId) input.value = p2p.roomId;
+            if (link) link.value = inviteLinkFor(p2p.roomId);
+        }
+        function parseInviteHash() {
+            const m = /[#&]co-room=([^&]+)/.exec(location.hash || '');
+            if (!m) return null;
+            let roomId = '';
+            try { roomId = decodeURIComponent(m[1]); } catch (e) { return null; }
+            return ID_RE.test(roomId) ? roomId : null;
+        }
+        /* ---------- CRDT core (shared by the live document and replicas) ---------- */
+        function compareStamp(aClock, aSite, aOpId, b) {
+            if (!b) return 1;
+            if (aClock !== b.clock) return aClock > b.clock ? 1 : -1;
+            if (String(aSite) !== String(b.site)) return String(aSite) > String(b.site) ? 1 : -1;
+            const ao = String(aOpId || ''), bo = String(b.opId || '');
+            return ao === bo ? 0 : (ao > bo ? 1 : -1);
+        }
+        function validVector(v) {
+            if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+            const keys = Object.keys(v);
+            if (keys.length > 64) return null;
+            const out = {};
+            for (const k of keys) {
+                if (!ID_RE.test(k) || !Number.isInteger(v[k]) || v[k] < 0 || v[k] > 1e9) return null;
+                out[k] = v[k];
+            }
+            return out;
+        }
+        // Validate + normalise one op. Returns null for anything malformed;
+        // callers drop nulls. Legacy (pre-v3.4) ops without opId/ts are
+        // accepted with a synthesised deterministic opId for dedup.
+        function validateOp(raw) {
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+            const type = raw.type || (raw.deleted ? 'delete' : 'upsert');
+            if (!['upsert', 'delete', 'title'].includes(type)) return null;
+            const id = type === 'title' ? '__title__' : raw.id;
+            if (type !== 'title' && (typeof id !== 'string' || !ID_RE.test(id))) return null;
+            const site = raw.site;
+            if (typeof site !== 'string' || !ID_RE.test(site)) return null;
+            const clock = raw.lamport != null ? raw.lamport : raw.clock;
+            if (!Number.isInteger(clock) || clock < 0 || clock > 1e9) return null;
+            const seq = raw.seq == null ? 0 : raw.seq;
+            if (!Number.isInteger(seq) || seq < 0 || seq > 1e9) return null;
+            let opId = raw.opId;
+            if (opId == null) opId = 'legacy:' + site + ':' + clock + ':' + id;
+            if (typeof opId !== 'string' || opId.length < 1 || opId.length > 200 || /[\s<>]/.test(opId)) return null;
+            const ts = raw.ts == null ? null : raw.ts;
+            // Freshness/replay window is enforced on the message envelope
+            // (nonce + timestamp) and by opId dedup; an op itself may be old
+            // because it sat in the offline queue, so only reject future or
+            // absurd timestamps here.
+            if (ts !== null && (!Number.isFinite(ts) || ts > Date.now() + REPLAY_WINDOW_MS ||
+                ts < Date.now() - 90 * 24 * 3600 * 1000)) return null;
+            const nonce = raw.nonce == null ? '' : raw.nonce;
+            if (typeof nonce !== 'string' || nonce.length > 64 || /[^A-Za-z0-9._:-]/.test(nonce)) return null;
+            const vector = raw.vector == null ? {} : validVector(raw.vector);
+            if (!vector) return null;
+            const deps = raw.deps == null ? {} : validVector(raw.deps);
+            if (!deps) return null;
+            const op = { opId, type, id, site, seq, lamport: clock, clock, vector, deps, ts, nonce,
+                deleted: type === 'delete' };
+            if (type === 'upsert') {
+                if (typeof raw.html !== 'string' || raw.html.length > 262144) return null;
+                op.html = raw.html;
+                op.afterId = raw.afterId == null ? null : raw.afterId;
+                if (op.afterId !== null && (typeof op.afterId !== 'string' || !ID_RE.test(op.afterId))) return null;
+                op.pos = Number.isInteger(raw.pos) && raw.pos >= 0 && raw.pos <= 100000 ? raw.pos : 0;
+            }
+            if (type === 'title') {
+                if (typeof raw.title !== 'string' || raw.title.length > 500) return null;
+                op.title = raw.title;
+            }
+            return op;
+        }
+        function mergeVector(state, vector) {
+            Object.entries(vector || {}).forEach(([k, v]) => {
+                state.vector[k] = Math.max(state.vector[k] || 0, v);
+            });
+        }
+        // Apply one op to a CRDT state. Idempotent (opId dedup) and
+        // order-independent (per-block LWW + retained tombstones).
+        function applyOpToState(state, rawOp) {
+            const op = validateOp(rawOp);
+            if (!op) return { applied: false, invalid: true };
+            if (state.seenOps.has(op.opId)) return { applied: false, duplicate: true, op };
+            state.seenOps.add(op.opId);
+            if (state.seenOps.size > 20000) { // bound memory; LWW stamps still guard convergence
+                const it = state.seenOps.values();
+                for (let i = 0; i < 5000; i++) state.seenOps.delete(it.next().value);
+            }
+            state.clock = Math.max(state.clock, op.clock);
+            mergeVector(state, op.vector);
+            if (op.seq) state.vector[op.site] = Math.max(state.vector[op.site] || 0, op.seq);
+            state.opLog.push(op);
+            if (state.opLog.length > 5000) state.opLog.splice(0, state.opLog.length - 5000);
+            if (op.type === 'title') {
+                const known = { clock: state.titleClock, site: state.titleSite, opId: state.titleOpId };
+                if (compareStamp(op.clock, op.site, op.opId, known) <= 0) return { applied: false, stale: true, op };
+                state.title = op.title; state.titleClock = op.clock;
+                state.titleSite = op.site; state.titleOpId = op.opId;
+                return { applied: true, op };
+            }
+            const known = state.blocks.get(op.id);
+            if (compareStamp(op.clock, op.site, op.opId, known) <= 0) return { applied: false, stale: true, op };
+            state.blocks.set(op.id, { clock: op.clock, site: op.site, opId: op.opId,
+                deleted: op.deleted, html: op.deleted ? (known && known.html) || '' : op.html,
+                afterId: op.deleted ? (known && known.afterId) || null : op.afterId,
+                pos: op.deleted ? (known && known.pos) || 0 : op.pos });
+            return { applied: true, op };
+        }
+        function makeLocalOp(state, fields) {
+            const deps = { ...state.vector };
+            state.seq += 1;
+            state.clock += 1;
+            state.vector[state.site] = state.seq;
+            const op = { ...fields, opId: state.site + ':' + state.seq + ':' + randomNonce().slice(0, 8),
+                site: state.site, seq: state.seq, lamport: state.clock, clock: state.clock,
+                vector: { ...state.vector }, deps, ts: Date.now(), nonce: randomNonce() };
+            applyOpToState(state, op);
+            return op;
+        }
+        // Deterministic block order from afterId links: DFS, siblings sorted
+        // by (pos, site, id); orphans/cycles appended in id order. Same op
+        // set => same order on every peer, whatever the delivery order was.
+        function orderBlockIds(blocks) {
+            const alive = [...blocks.entries()].filter(([, v]) => !v.deleted);
+            const aliveIds = new Set(alive.map(([id]) => id));
+            const children = new Map();
+            alive.forEach(([id, v]) => {
+                const parent = v.afterId && v.afterId !== id && aliveIds.has(v.afterId) ? v.afterId : null;
+                if (!children.has(parent)) children.set(parent, []);
+                children.get(parent).push(id);
+            });
+            const byKey = (a, b) => {
+                const va = blocks.get(a), vb = blocks.get(b);
+                return ((va.pos || 0) - (vb.pos || 0)) ||
+                    String(va.site).localeCompare(String(vb.site)) || a.localeCompare(b);
+            };
+            children.forEach(list => list.sort(byKey));
+            const out = [], seen = new Set();
+            const visit = id => {
+                if (seen.has(id)) return;
+                seen.add(id); out.push(id);
+                (children.get(id) || []).forEach(visit);
+            };
+            (children.get(null) || []).forEach(visit);
+            alive.map(([id]) => id).sort().forEach(visit);
+            return out;
+        }
+        function createReplica(site) {
+            return { site, clock: 0, seq: 0, vector: {}, blocks: new Map(), title: '',
+                titleClock: 0, titleSite: site, titleOpId: '', seenOps: new Set(), opLog: [] };
+        }
+        function replicaSnapshot(state) {
+            return { title: state.title,
+                blocks: orderBlockIds(state.blocks).map(id => [id, state.blocks.get(id).html]),
+                tombstones: [...state.blocks.entries()].filter(([, v]) => v.deleted).map(([id]) => id).sort() };
+        }
+        /* ---------- IndexedDB offline queue + CRDT metadata ----------
+           Queue entries and metadata (room id, clocks, block stamps incl.
+           tombstones, seen op ids) persist per document so disconnected
+           edits survive reloads. Presence, passwords, keys and TURN
+           credentials are never written here. */
+        let collabDbPromise = null;
+        function openCollabDb() {
+            if (collabDbPromise) return collabDbPromise;
+            collabDbPromise = new Promise((resolve, reject) => {
+                if (!window.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
+                const req = indexedDB.open('comfyoffice-notes-collab', 1);
+                req.onupgradeneeded = () => {
+                    req.result.createObjectStore('queue', { keyPath: 'opId' });
+                    req.result.createObjectStore('meta', { keyPath: 'key' });
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+                req.onblocked = () => reject(new Error('IndexedDB blocked'));
+            });
+            collabDbPromise.catch(() => { collabDbPromise = null; });
+            return collabDbPromise;
+        }
+        async function collabTx(store, mode, fn) {
+            const db = await openCollabDb();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(store, mode);
+                const req = fn(tx.objectStore(store));
+                tx.oncomplete = () => resolve(req && req.result);
+                tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+            });
+        }
+        async function persistQueuedOps(ops) {
+            if (!ops.length || !p2p.roomId) return;
+            const dk = docKey(), roomId = p2p.roomId;
+            try {
+                await collabTx('queue', 'readwrite', store => {
+                    ops.forEach(op => store.put({ opId: op.opId, roomId, docKey: dk, op, queuedAt: Date.now() }));
+                });
+            } catch (e) { /* in-memory queue still holds them for this session */ }
+        }
+        async function deleteQueuedOps(opIds) {
+            if (!opIds.length) return;
+            try { await collabTx('queue', 'readwrite', store => { opIds.forEach(id => store.delete(id)); }); }
+            catch (e) {}
+        }
+        function persistMeta() {
+            clearTimeout(metaTimer);
+            metaTimer = setTimeout(async () => {
+                if (!crdt.sessionEver || !p2p.roomId) return;
+                const meta = { key: docKey(), roomId: p2p.roomId, clock: crdt.clock, seq: crdt.seq,
+                    vector: crdt.vector, title: crdt.title, titleClock: crdt.titleClock,
+                    titleSite: crdt.titleSite, titleOpId: crdt.titleOpId,
+                    blocks: [...crdt.blocks.entries()], seenOps: [...crdt.seenOps].slice(-2000),
+                    updatedAt: Date.now() };
+                try { await collabTx('meta', 'readwrite', store => store.put(meta)); } catch (e) {}
+            }, 300);
+        }
+        async function restoreCollabState() {
+            for (let i = 0; i < 50; i++) { // wait for multi-doc init to settle
+                try { if (docsReady) break; } catch (e) { break; }
+                await new Promise(r => setTimeout(r, 100));
+            }
+            const dk = docKey(); // only meaningful once docs are initialised
+            if (p2p.restoredFor === dk && crdt.sessionEver) return;
+            let meta = null, queued = [];
+            try {
+                meta = await collabTx('meta', 'readonly', store => store.get(dk));
+                const all = await collabTx('queue', 'readonly', store => store.getAll());
+                queued = (all || []).filter(e => e && e.docKey === dk && e.op && validateOp(e.op));
+            } catch (e) { /* no persisted state: fresh start */ }
+            if (docKey() !== dk) return; // document changed while loading
+            const hashRoom = parseInviteHash();
+            if (meta && meta.roomId && ID_RE.test(meta.roomId) && !crdt.sessionEver) {
+                p2p.roomId = meta.roomId;
+                crdt.sessionEver = true;
+                crdt.clock = Math.max(crdt.clock, meta.clock || 0);
+                crdt.vector = validVector(meta.vector) || {};
+                crdt.title = meta.title || ''; crdt.titleClock = meta.titleClock || 0;
+                crdt.titleSite = meta.titleSite || SITE_ID; crdt.titleOpId = meta.titleOpId || '';
+                (meta.blocks || []).forEach(([id, v]) => { if (ID_RE.test(id) && v) crdt.blocks.set(id, v); });
+                (meta.seenOps || []).forEach(id => crdt.seenOps.add(id));
+                ensureBlockIds();
+                crdtResetBaseline();
+            }
+            queued.filter(e => e.roomId === p2p.roomId).forEach(e => p2p.queue.set(e.opId, e.op));
+            p2p.restoredFor = dk;
+            if (hashRoom && hashRoom !== p2p.roomId) {
+                const input = $('p2p-room-input'); if (input) input.value = hashRoom;
+                const roleSel = $('p2p-ws-role'); if (roleSel) roleSel.value = 'guest';
+                openP2P();
+                setConnState(navigator.onLine ? 'Disconnected' : 'Offline',
+                    'Invite link for room ' + hashRoom + '. Enter the room password, then paste the host invite code (or connect via your signaling server if enabled).');
+            } else if (crdt.sessionEver) {
+                setConnState(navigator.onLine ? 'Disconnected' : 'Offline',
+                    p2p.queue.size
+                        ? p2p.queue.size + ' queued operation(s) from earlier editing will be sent when you reconnect to room ' + p2p.roomId + '.'
+                        : 'Previous co-editing room restored. Reconnect to resume syncing.');
+            }
+            updateRoomUi(); updateDiagnostics(); renderPresence();
+        }
+        /* ---------- document <-> CRDT ---------- */
         function ensureBlockIds() {
             // Before the first sync, ids are deterministic (content hash + occurrence)
             // so both peers starting from the same document merge instead of duplicating it.
@@ -8386,7 +8749,7 @@ window.__notesDocx={importDocx,exportDocxBlob};
                     ed.insertBefore(el, node); el.appendChild(node);
                 } else if (node.nodeType === 1) el = node;
                 if (!el || el.dataset.crdtId) return;
-                if (crdt.syncedOnce) { el.dataset.crdtId = uid('b'); return; }
+                if (crdt.syncedOnce || crdt.sessionEver) { el.dataset.crdtId = uid('b'); return; }
                 const base = 'b-' + blockHash(el.outerHTML);
                 let occ = 1;
                 while (ed.querySelector(':scope > [data-crdt-id="' + base + '-' + occ + '"]')) occ++;
@@ -8403,89 +8766,126 @@ window.__notesDocx={importDocx,exportDocxBlob};
             ensureBlockIds();
             return [...editorEl().children].filter(el => el.dataset.crdtId)
                 .map((el, i, arr) => ({ id: el.dataset.crdtId, html: blockHtml(el),
-                    afterId: i ? arr[i - 1].dataset.crdtId : null }));
+                    afterId: i ? arr[i - 1].dataset.crdtId : null, pos: i }));
         }
         function crdtResetAll() {
-            crdt.clock = 0; crdt.blocks = new Map(); crdt.titleClock = 0;
-            crdt.titleSite = SITE_ID; crdt.syncedOnce = false; crdt.initialSyncDone = false;
+            crdt.clock = 0; crdt.seq = 0; crdt.vector = {}; crdt.blocks = new Map();
+            crdt.title = ''; crdt.titleClock = 0; crdt.titleSite = SITE_ID; crdt.titleOpId = '';
+            crdt.seenOps = new Set(); crdt.opLog = []; crdt.syncedOnce = false;
+            crdt.initialSyncDone = false; crdt.sessionEver = false;
+            p2p.roomId = null; p2p.queue = new Map(); p2p.peers.clear(); p2p.restoredFor = null;
+            p2p.sentOps = 0; p2p.recvOps = 0; p2p.lastSyncAt = null;
             crdtResetBaseline();
+            updateRoomUi(); updateDiagnostics();
+            // A different document may have its own persisted queue/room.
+            setTimeout(() => { restoreCollabState().catch(() => {}); }, 50);
         }
         function crdtResetBaseline() {
             crdt.baseline = new Map();
             try {
-                [...editorEl().children].forEach(el => {
-                    if (el.dataset && el.dataset.crdtId) crdt.baseline.set(el.dataset.crdtId, blockHtml(el));
-                });
+                currentBlocks().forEach(b => crdt.baseline.set(b.id, { html: b.html, afterId: b.afterId, pos: b.pos }));
             } catch (e) {}
         }
-        function newer(clock, site, known) {
-            return !known || clock > known.clock || (clock === known.clock && String(site) > String(known.site));
-        }
         function scheduleBroadcast() {
-            if (!p2p.dc || p2p.dc.readyState !== 'open' || p2p.applyingRemote) return;
+            if (p2p.applyingRemote) return;
+            if (!crdt.sessionEver && !p2p.roomId) return; // never co-edited: nothing to queue
             clearTimeout(broadcastTimer);
-            broadcastTimer = setTimeout(broadcastLocalChanges, 300);
+            broadcastTimer = setTimeout(captureLocalChanges, 300);
         }
-        function broadcastLocalChanges() {
-            if (!p2p.dc || p2p.dc.readyState !== 'open') return;
+        function enqueueOps(ops) {
+            if (!ops.length) return;
+            ops.forEach(op => p2p.queue.set(op.opId, op));
+            persistQueuedOps(ops);
+            persistMeta();
+            updateDiagnostics();
+            flushQueue();
+        }
+        function captureLocalChanges() {
+            if (p2p.applyingRemote || (!crdt.sessionEver && !p2p.roomId)) return;
             const blocks = currentBlocks();
-            const ops = [];
-            const seen = new Set();
+            const ops = [], seen = new Set();
             blocks.forEach(b => {
                 seen.add(b.id);
-                if (crdt.baseline.get(b.id) !== b.html) {
-                    crdt.clock++;
-                    crdt.blocks.set(b.id, { clock: crdt.clock, site: SITE_ID, deleted: false });
-                    ops.push({ id: b.id, html: b.html, afterId: b.afterId, clock: crdt.clock, site: SITE_ID });
+                const base = crdt.baseline.get(b.id);
+                if (!base || base.html !== b.html || base.afterId !== b.afterId) {
+                    ops.push(makeLocalOp(crdt, { type: 'upsert', id: b.id, html: b.html, afterId: b.afterId, pos: b.pos }));
                 }
             });
             [...crdt.baseline.keys()].forEach(id => {
-                if (!seen.has(id)) {
-                    crdt.clock++;
-                    crdt.blocks.set(id, { clock: crdt.clock, site: SITE_ID, deleted: true });
-                    ops.push({ id, deleted: true, clock: crdt.clock, site: SITE_ID });
-                }
+                if (!seen.has(id)) ops.push(makeLocalOp(crdt, { type: 'delete', id }));
             });
-            crdt.baseline = new Map(blocks.map(b => [b.id, b.html]));
-            if (ops.length) p2pSend({ kind: 'ops', ops });
+            crdt.baseline = new Map(blocks.map(b => [b.id, { html: b.html, afterId: b.afterId, pos: b.pos }]));
+            if (ops.length) enqueueOps(ops);
+        }
+        function captureTitleChange() {
+            if (p2p.applyingRemote || (!crdt.sessionEver && !p2p.roomId)) return;
+            clearTimeout(titleTimer);
+            titleTimer = setTimeout(() => {
+                const title = $('doc-title').value;
+                if (title === crdt.title && crdt.titleClock > 0) return;
+                enqueueOps([makeLocalOp(crdt, { type: 'title', id: '__title__', title })]);
+            }, 400);
+        }
+        function flushQueue() {
+            if (!p2p.dc || p2p.dc.readyState !== 'open' || !p2p.queue.size) return;
+            const ops = [...p2p.queue.values()];
+            for (let i = 0; i < ops.length; i += 100) {
+                if (p2pSend({ kind: 'ops', ops: ops.slice(i, i + 100) })) {
+                    p2p.sentOps += Math.min(100, ops.length - i);
+                }
+            }
+            updateDiagnostics();
+        }
+        function snapshotOps() {
+            // Full-state snapshot for (re)connect: current blocks + retained
+            // tombstones + title, stamped so stale copies lose deterministically.
+            const ops = currentBlocks().map(b => {
+                const known = crdt.blocks.get(b.id);
+                const clock = known ? known.clock : 0, site = known ? known.site : SITE_ID;
+                return { type: 'upsert', id: b.id, html: b.html, afterId: b.afterId, pos: b.pos,
+                    clock, lamport: clock, site, seq: 0, vector: { ...crdt.vector }, deps: {},
+                    ts: Date.now(), nonce: randomNonce(),
+                    opId: 'snap:' + site + ':' + b.id + ':' + clock + ':' + blockHash(b.html + '|' + (b.afterId || '')) };
+            });
+            [...crdt.blocks.entries()].filter(([, v]) => v.deleted).forEach(([id, v]) => {
+                ops.push({ type: 'delete', id, clock: v.clock, lamport: v.clock, site: v.site, seq: 0,
+                    vector: { ...crdt.vector }, deps: {}, ts: Date.now(), nonce: randomNonce(),
+                    opId: 'snap:' + v.site + ':' + id + ':' + v.clock + ':del' });
+            });
+            ops.push({ type: 'title', id: '__title__', title: $('doc-title').value,
+                clock: crdt.titleClock, lamport: crdt.titleClock, site: crdt.titleSite, seq: 0,
+                vector: { ...crdt.vector }, deps: {}, ts: Date.now(), nonce: randomNonce(),
+                opId: 'snap:' + crdt.titleSite + ':__title__:' + crdt.titleClock + ':' + blockHash($('doc-title').value) });
+            return ops;
         }
         function sendFullSync() {
-            // stamp edits/deletions made while disconnected so they win over stale copies
-            const pre = currentBlocks(); const preIds = new Set(pre.map(b => b.id));
-            pre.forEach(b => {
-                if (crdt.baseline.has(b.id) && crdt.baseline.get(b.id) !== b.html) {
-                    crdt.clock++;
-                    crdt.blocks.set(b.id, { clock: crdt.clock, site: SITE_ID, deleted: false });
-                }
-            });
-            [...crdt.baseline.keys()].forEach(id => {
-                if (!preIds.has(id) && !(crdt.blocks.get(id) || {}).deleted) {
-                    crdt.clock++;
-                    crdt.blocks.set(id, { clock: crdt.clock, site: SITE_ID, deleted: true });
-                }
-            });
-            const blocks = pre.map(b => {
-                const known = crdt.blocks.get(b.id);
-                return { ...b, clock: known ? known.clock : 0, site: known ? known.site : SITE_ID };
-            });
-            const tombstones = [...crdt.blocks.entries()]
-                .filter(([, v]) => v.deleted)
-                .map(([id, v]) => ({ id, deleted: true, clock: v.clock, site: v.site }));
-            crdt.baseline = new Map(blocks.map(b => [b.id, b.html]));
-            p2pSend({ kind: 'sync', role: p2p.role, ops: [...blocks, ...tombstones],
-                title: $('doc-title').value, titleClock: crdt.titleClock, titleSite: crdt.titleSite });
+            captureLocalChanges(); // stamp offline edits before snapshotting
+            const ops = snapshotOps();
+            if (p2pSend({ kind: 'sync', role: p2p.role, ops })) p2p.sentOps += ops.length;
+            flushQueue();
+            updateDiagnostics();
         }
         function selectionAnchor() {
             const sel = window.getSelection();
             if (!sel.rangeCount || !editorEl().contains(sel.anchorNode)) return null;
-            let n = sel.anchorNode.nodeType !== 1 ? sel.anchorNode.parentElement : sel.anchorNode;
-            while (n && n.parentElement !== editorEl()) n = n.parentElement;
-            if (!n || !n.dataset.crdtId) return null;
-            // text offset of caret within the block
-            const range = document.createRange();
-            range.selectNodeContents(n);
-            range.setEnd(sel.anchorNode, sel.anchorOffset);
-            return { blockId: n.dataset.crdtId, offset: range.toString().length };
+            const locate = (node, offset) => {
+                let n = node.nodeType !== 1 ? node.parentElement : node;
+                while (n && n.parentElement !== editorEl()) n = n.parentElement;
+                if (!n || !n.dataset.crdtId) return null;
+                const range = document.createRange();
+                range.selectNodeContents(n);
+                try { range.setEnd(node, offset); } catch (e) { return null; }
+                return { blockId: n.dataset.crdtId, offset: range.toString().length };
+            };
+            const a = locate(sel.anchorNode, sel.anchorOffset);
+            if (!a) return null;
+            const f = locate(sel.focusNode, sel.focusOffset);
+            let selStart = a.offset, selEnd = a.offset;
+            if (f && f.blockId === a.blockId) {
+                selStart = Math.min(a.offset, f.offset);
+                selEnd = Math.max(a.offset, f.offset);
+            }
+            return { blockId: a.blockId, offset: a.offset, selStart, selEnd };
         }
         function restoreSelection(anchor) {
             if (!anchor) return;
@@ -8504,42 +8904,54 @@ window.__notesDocx={importDocx,exportDocxBlob};
             range.collapse(true);
             sel.removeAllRanges(); sel.addRange(range);
         }
+        function reorderDomBlocks() {
+            const ed = editorEl();
+            // whitespace text nodes between blocks would otherwise collect
+            // at the top when blocks are moved, diverging the saved HTML
+            [...ed.childNodes].forEach(n => {
+                if (n.nodeType === 3 && !n.textContent.trim()) n.remove();
+            });
+            const byId = new Map([...ed.children].filter(el => el.dataset.crdtId)
+                .map(el => [el.dataset.crdtId, el]));
+            orderBlockIds(crdt.blocks).forEach(id => { if (byId.has(id)) ed.appendChild(byId.get(id)); });
+        }
         function applyRemoteOps(ops, titleInfo) {
-            if (!Array.isArray(ops)) return;
+            if (!Array.isArray(ops)) return [];
             const anchor = selectionAnchor();
+            const ackIds = [];
             p2p.applyingRemote = true;
             try {
-                ops.slice().sort((a, b) => (a.clock - b.clock) || String(a.site).localeCompare(String(b.site))).forEach(op => {
-                    if (!op || !op.id) return;
-                    crdt.clock = Math.max(crdt.clock, op.clock || 0);
-                    const known = crdt.blocks.get(op.id);
-                    const existingEl = editorEl().querySelector(':scope > [data-crdt-id="' + CSS.escape(op.id) + '"]');
-                    if (!newer(op.clock || 0, op.site || '', known)) return;
-                    crdt.blocks.set(op.id, { clock: op.clock || 0, site: op.site || '', deleted: !!op.deleted });
-                    const existing = existingEl;
+                const sorted = ops.map(validateOp).filter(Boolean)
+                    .sort((a, b) => (a.clock - b.clock) || String(a.site).localeCompare(String(b.site)) ||
+                        a.opId.localeCompare(b.opId));
+                sorted.forEach(op => {
+                    ackIds.push(op.opId);
+                    const res = applyOpToState(crdt, op);
+                    if (!res.applied) return;
+                    if (op.type === 'title') { $('doc-title').value = op.title; return; }
+                    const existing = editorEl().querySelector(':scope > [data-crdt-id="' + CSS.escape(op.id) + '"]');
                     if (op.deleted) { if (existing) existing.remove(); return; }
                     const holder = document.createElement('div');
                     holder.innerHTML = sanitizeHtml(op.html || '<p><br></p>');
                     const el = holder.firstElementChild || document.createElement('p');
                     el.dataset.crdtId = op.id;
-                    if (existing) existing.replaceWith(el);
-                    else {
-                        const after = op.afterId && editorEl().querySelector(':scope > [data-crdt-id="' + CSS.escape(op.afterId) + '"]');
-                        if (after) after.after(el); else editorEl().appendChild(el);
-                    }
+                    if (existing) existing.replaceWith(el); else editorEl().appendChild(el);
                 });
-                if (titleInfo && titleInfo.title && newer(titleInfo.titleClock || 0, titleInfo.titleSite || '',
-                        { clock: crdt.titleClock, site: crdt.titleSite })) {
-                    crdt.titleClock = titleInfo.titleClock || 0; crdt.titleSite = titleInfo.titleSite || '';
-                    $('doc-title').value = titleInfo.title;
+                if (titleInfo && typeof titleInfo.title === 'string') { // legacy title field
+                    const res = applyOpToState(crdt, { type: 'title', id: '__title__', title: titleInfo.title,
+                        clock: titleInfo.titleClock || 0, site: titleInfo.titleSite || 'legacy-peer' });
+                    if (res.applied) $('doc-title').value = titleInfo.title;
                 }
+                reorderDomBlocks();
             } finally { p2p.applyingRemote = false; }
             restoreSelection(anchor);
             crdtResetBaseline();
+            persistMeta();
             try { userEdited = true; markDirty(); updateStatistics(); } catch (e) {}
             updateReadingTime(); scheduleDocCapture(); renderPresence();
+            return ackIds;
         }
-        /* ---- crypto + transport ---- */
+        /* ---------- crypto + transport ---------- */
         const b64encode = buf => {
             const bytes = new Uint8Array(buf); let bin = '';
             for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
@@ -8551,6 +8963,7 @@ window.__notesDocx={importDocx,exportDocxBlob};
         }
         function b64urlDecode(s) {
             s = String(s).trim().replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+            if (s.length > 262144) throw new Error('Code is too large.');
             while (s.length % 4) s += '=';
             return decodeURIComponent(escape(atob(s)));
         }
@@ -8561,11 +8974,12 @@ window.__notesDocx={importDocx,exportDocxBlob};
                 base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
         }
         function p2pSend(obj) {
-            if (!p2p.dc || p2p.dc.readyState !== 'open' || !p2p.key) return;
+            if (!p2p.dc || p2p.dc.readyState !== 'open' || !p2p.key) return false;
+            const envelope = { ...obj, _from: SITE_ID, _nonce: randomNonce(), _ts: Date.now() };
             p2p.sendChain = p2p.sendChain.then(async () => {
                 const iv = crypto.getRandomValues(new Uint8Array(12));
                 const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, p2p.key,
-                    new TextEncoder().encode(JSON.stringify(obj)));
+                    new TextEncoder().encode(JSON.stringify(envelope)));
                 const payload = JSON.stringify({ iv: b64encode(iv), ct: b64encode(ct) });
                 const CHUNK = 60000, id = uid('m');
                 const total = Math.ceil(payload.length / CHUNK);
@@ -8574,43 +8988,152 @@ window.__notesDocx={importDocx,exportDocxBlob};
                     p2p.dc.send(JSON.stringify({ chunk: id, i, total, data: payload.slice(i * CHUNK, (i + 1) * CHUNK) }));
                 }
             }).catch(() => {});
+            return true;
+        }
+        function rateOk(kind, n) {
+            const now = Date.now();
+            if (now - p2p.rate.start > 60000) p2p.rate = { start: now, chunks: 0, msgs: 0, ops: 0, presence: 0 };
+            const limits = { chunks: 3000, msgs: 600, ops: 3000, presence: 120 };
+            p2p.rate[kind] += n || 1;
+            if (p2p.rate[kind] > limits[kind]) { p2p.dropped++; updateDiagnostics(); return false; }
+            return true;
+        }
+        function validEnvelope(obj) {
+            if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+            if (!['ops', 'sync', 'title', 'presence', 'bye', 'ack'].includes(obj.kind)) return false;
+            if (obj._nonce != null) { // replay protection: fresh timestamp + unseen nonce
+                if (typeof obj._nonce !== 'string' || obj._nonce.length > 64) return false;
+                if (!Number.isFinite(obj._ts) || Math.abs(Date.now() - obj._ts) > REPLAY_WINDOW_MS) return false;
+                if (p2p.seenNonces.has(obj._nonce)) return false;
+                p2p.seenNonces.set(obj._nonce, Date.now());
+                if (p2p.seenNonces.size > 5000) {
+                    const cutoff = Date.now() - REPLAY_WINDOW_MS;
+                    [...p2p.seenNonces.entries()].forEach(([k, t]) => { if (t < cutoff) p2p.seenNonces.delete(k); });
+                }
+            }
+            if (obj._from != null && (typeof obj._from !== 'string' || !ID_RE.test(obj._from))) return false;
+            return true;
         }
         async function onP2PMessage(raw) {
+            if (typeof raw !== 'string' || raw.length > 131072) { p2p.dropped++; updateDiagnostics(); return; }
+            if (!rateOk('chunks')) return;
             let msg;
-            try { msg = JSON.parse(raw); } catch (e) { return; }
-            if (msg.chunk) {
+            try { msg = JSON.parse(raw); } catch (e) { p2p.dropped++; updateDiagnostics(); return; }
+            if (msg && msg.chunk) {
+                if (typeof msg.chunk !== 'string' || msg.chunk.length > 80 ||
+                    !Number.isInteger(msg.i) || !Number.isInteger(msg.total) ||
+                    msg.total < 1 || msg.total > 256 || msg.i < 0 || msg.i >= msg.total ||
+                    typeof msg.data !== 'string' || msg.data.length > 70000) {
+                    p2p.dropped++; updateDiagnostics(); return;
+                }
                 let entry = p2p.chunks.get(msg.chunk);
-                if (!entry) { entry = { parts: new Array(msg.total), got: 0, total: msg.total }; p2p.chunks.set(msg.chunk, entry); }
+                if (!entry) {
+                    if (p2p.chunks.size > 32) { p2p.dropped++; updateDiagnostics(); return; }
+                    entry = { parts: new Array(msg.total), got: 0, total: msg.total, at: Date.now() };
+                    p2p.chunks.set(msg.chunk, entry);
+                }
+                if (entry.total !== msg.total) { p2p.dropped++; updateDiagnostics(); return; }
                 if (entry.parts[msg.i] === undefined) { entry.parts[msg.i] = msg.data; entry.got++; }
                 if (entry.got < entry.total) return;
                 p2p.chunks.delete(msg.chunk);
-                msg = JSON.parse(entry.parts.join(''));
+                try { msg = JSON.parse(entry.parts.join('')); } catch (e) { p2p.dropped++; updateDiagnostics(); return; }
+            }
+            if (!msg || typeof msg.iv !== 'string' || typeof msg.ct !== 'string' ||
+                msg.iv.length > 64 || msg.ct.length > 16 * 1024 * 1024 || !p2p.key) {
+                p2p.dropped++; updateDiagnostics(); return;
             }
             let obj;
             try {
                 const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64decode(msg.iv) }, p2p.key, b64decode(msg.ct));
                 obj = JSON.parse(new TextDecoder().decode(plain));
             } catch (e) {
-                p2p.decryptFails++;
+                p2p.decryptFails++; p2p.dropped++; updateDiagnostics();
                 setP2PStatus('Could not decrypt peer messages — check that both sides use the same room password.');
                 return;
             }
-            if (obj.kind === 'ops') applyRemoteOps(obj.ops);
-            else if (obj.kind === 'sync') { applyRemoteOps(obj.ops, obj); crdt.initialSyncDone = true; }
-            else if (obj.kind === 'title') applyRemoteOps([], obj);
-            else if (obj.kind === 'presence') {
-                p2p.peers.set(obj.site, { name: obj.name || 'Peer', color: obj.color || '#2563eb',
-                    blockId: obj.blockId, offset: obj.offset, seen: Date.now() });
-                renderPresence();
+            if (!validEnvelope(obj) || !rateOk('msgs')) { p2p.dropped++; updateDiagnostics(); return; }
+            if (obj.kind === 'ops' || obj.kind === 'sync') {
+                if (!Array.isArray(obj.ops) || obj.ops.length > 2000 || !rateOk('ops', obj.ops.length)) {
+                    p2p.dropped++; updateDiagnostics(); return;
+                }
+                const before = obj.ops.length;
+                const ackIds = applyRemoteOps(obj.ops, obj.kind === 'sync' ? obj : null);
+                p2p.recvOps += ackIds.length;
+                p2p.dropped += before - ackIds.length;
+                if (obj.kind === 'sync') crdt.initialSyncDone = true;
+                p2p.lastSyncAt = Date.now();
+                if (ackIds.length) p2pSend({ kind: 'ack', opIds: ackIds.slice(0, 2000) });
+                maybeSyncComplete();
+                updateDiagnostics();
+            } else if (obj.kind === 'ack') {
+                if (!Array.isArray(obj.opIds) || obj.opIds.length > 2000 ||
+                    obj.opIds.some(id => typeof id !== 'string' || id.length > 200)) {
+                    p2p.dropped++; updateDiagnostics(); return;
+                }
+                const done = obj.opIds.filter(id => p2p.queue.delete(id));
+                if (done.length) { deleteQueuedOps(done); p2p.lastSyncAt = Date.now(); }
+                maybeSyncComplete();
+                updateDiagnostics();
+            } else if (obj.kind === 'title') {
+                applyRemoteOps([], obj);
+            } else if (obj.kind === 'presence') {
+                if (!rateOk('presence')) return;
+                if (typeof obj.site !== 'string' || !ID_RE.test(obj.site) || obj.site === SITE_ID) {
+                    p2p.dropped++; updateDiagnostics(); return;
+                }
+                p2p.peers.set(obj.site, {
+                    name: typeof obj.name === 'string' ? obj.name.slice(0, 80) : 'Peer',
+                    color: COLOR_RE.test(obj.color || '') ? obj.color : '#2563eb',
+                    blockId: typeof obj.blockId === 'string' && ID_RE.test(obj.blockId) ? obj.blockId : null,
+                    offset: Number.isInteger(obj.offset) ? Math.max(0, Math.min(obj.offset, 1000000)) : 0,
+                    selStart: Number.isInteger(obj.selStart) ? Math.max(0, Math.min(obj.selStart, 1000000)) : null,
+                    selEnd: Number.isInteger(obj.selEnd) ? Math.max(0, Math.min(obj.selEnd, 1000000)) : null,
+                    seen: Date.now() });
+                renderPresence(); updateDiagnostics();
             } else if (obj.kind === 'bye') {
-                p2p.peers.delete(obj.site); renderPresence();
+                if (typeof obj.site === 'string') p2p.peers.delete(obj.site);
+                renderPresence(); updateDiagnostics();
             }
         }
-        function myName() { return ($('p2p-name').value || '').trim() || 'Anonymous'; }
+        function maybeSyncComplete() {
+            if (p2p.connState !== 'Synchronizing') return;
+            if (p2p.queue.size > 0) return;
+            setConnState('Sync complete', 'Sync complete. Edits sync automatically (AES-GCM encrypted).');
+            clearTimeout(p2p.syncTimer);
+            p2p.syncTimer = setTimeout(() => {
+                if (p2p.dc && p2p.dc.readyState === 'open') setConnState('Connected');
+            }, 2000);
+        }
+        /* ---------- presence (ephemeral, throttled, never persisted) ---------- */
+        function myName() { return (($('p2p-name') && $('p2p-name').value) || '').trim().slice(0, 80) || 'Anonymous'; }
         function sendPresence() {
+            if (!p2p.dc || p2p.dc.readyState !== 'open') return;
+            const now = Date.now(), wait = 250 - (now - p2p.lastPresenceAt);
+            if (wait > 0) {
+                clearTimeout(p2p.presenceTimer);
+                p2p.presenceTimer = setTimeout(sendPresence, wait);
+                return;
+            }
+            p2p.lastPresenceAt = now;
             const a = selectionAnchor();
             p2pSend({ kind: 'presence', site: SITE_ID, name: myName(), color: siteColor,
-                blockId: a && a.blockId, offset: a && a.offset });
+                blockId: a && a.blockId, offset: a && a.offset,
+                selStart: a && a.selStart, selEnd: a && a.selEnd });
+        }
+        function rangeForOffsets(block, start, end) {
+            const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+            let pos = 0, startNode = null, startOff = 0, endNode = null, endOff = 0, node;
+            while ((node = walker.nextNode())) {
+                const len = node.textContent.length;
+                if (!startNode && start <= pos + len) { startNode = node; startOff = start - pos; }
+                if (end <= pos + len) { endNode = node; endOff = end - pos; break; }
+                pos += len;
+            }
+            if (!startNode) return null;
+            if (!endNode) { endNode = startNode; endOff = startNode.textContent.length; }
+            const range = document.createRange();
+            try { range.setStart(startNode, startOff); range.setEnd(endNode, endOff); } catch (e) { return null; }
+            return range;
         }
         function renderPresence() {
             const list = $('p2p-peers');
@@ -8633,14 +9156,27 @@ window.__notesDocx={importDocx,exportDocxBlob};
                 headerChip.classList.toggle('hidden', !(p2p.dc && p2p.dc.readyState === 'open'));
                 headerChip.textContent = n ? ('● ' + (n + 1) + ' editing') : '● connected';
             }
-            // remote caret markers (overlay outside the editable DOM)
-            document.querySelectorAll('.remote-caret').forEach(el => el.remove());
+            // remote caret + selection overlays (outside the editable DOM)
+            document.querySelectorAll('.remote-caret,.remote-selection').forEach(el => el.remove());
             const page = $('page-container'); if (!page) return;
             const pageRect = page.getBoundingClientRect();
             p2p.peers.forEach(p => {
                 if (!p.blockId) return;
                 const block = editorEl().querySelector(':scope > [data-crdt-id="' + CSS.escape(p.blockId) + '"]');
                 if (!block) return;
+                if (p.selStart != null && p.selEnd != null && p.selEnd > p.selStart) {
+                    const range = rangeForOffsets(block, p.selStart, p.selEnd);
+                    if (range) [...range.getClientRects()].forEach(r => {
+                        const hl = document.createElement('div');
+                        hl.className = 'remote-selection no-print';
+                        hl.style.background = p.color;
+                        hl.style.left = (r.left - pageRect.left) + 'px';
+                        hl.style.top = (r.top - pageRect.top) + 'px';
+                        hl.style.width = Math.max(2, r.width) + 'px';
+                        hl.style.height = Math.max(10, r.height) + 'px';
+                        page.appendChild(hl);
+                    });
+                }
                 const r = block.getBoundingClientRect();
                 const marker = document.createElement('div');
                 marker.className = 'remote-caret no-print';
@@ -8653,11 +9189,29 @@ window.__notesDocx={importDocx,exportDocxBlob};
                 page.appendChild(marker);
             });
         }
-        function setP2PStatus(text) { const el = $('p2p-status'); if (el) el.textContent = text; }
+        /* ---------- signaling (manual default; optional WebSocket / TURN) ---------- */
+        function assertOnline() {
+            // External connections (WebSocket signaling) are never attempted
+            // while offline. Manual code exchange is user-initiated and can
+            // still work on a LAN, with STUN/TURN skipped (see rtcConfig).
+            if (!navigator.onLine) {
+                setConnState('Offline', 'You are offline. No external connection is attempted; edits keep queueing on this device.');
+                throw new Error('Offline — external signaling is not attempted; edits are queued locally.');
+            }
+        }
         function rtcConfig() {
-            return $('p2p-stun').checked
-                ? { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
-                : { iceServers: [] };
+            const servers = [];
+            if ($('p2p-turn-enabled') && $('p2p-turn-enabled').checked) {
+                const urls = ($('p2p-turn-urls').value || '').split(',').map(u => u.trim()).filter(Boolean);
+                if (!urls.length || urls.some(u => !/^turns?:[^\s]+$/.test(u))) {
+                    throw new Error('TURN is enabled but its URL(s) are missing or invalid (expected turn:host:port).');
+                }
+                servers.push({ urls, username: $('p2p-turn-user').value || undefined,
+                    credential: $('p2p-turn-cred').value || undefined });
+            }
+            if (!navigator.onLine) return { iceServers: [] }; // offline: no STUN/TURN contact at all
+            if ($('p2p-stun') && $('p2p-stun').checked) servers.unshift({ urls: 'stun:stun.l.google.com:19302' });
+            return { iceServers: servers };
         }
         function waitIce(pc) {
             return new Promise(resolve => {
@@ -8671,31 +9225,52 @@ window.__notesDocx={importDocx,exportDocxBlob};
         function wirePeerConnection(pc) {
             pc.addEventListener('connectionstatechange', () => {
                 const st = pc.connectionState;
-                if (st === 'connected') { setP2PStatus('Connected. Edits sync automatically (AES-GCM encrypted).'); p2p.wantReconnect = false; }
-                else if (st === 'disconnected' || st === 'failed') {
-                    setP2PStatus('Connection ' + st + '. Use Reconnect to exchange a fresh code — your document and pending edits are kept.');
-                    $('p2p-reconnect').classList.remove('hidden');
+                if (st === 'connected') {
+                    p2p.wantReconnect = false; p2p.reconnectAttempt = 0; p2p.reconnectCodeReady = false;
+                    if (p2p.connState !== 'Synchronizing' && p2p.connState !== 'Sync complete') {
+                        setConnState('Connected', 'Connected. Edits sync automatically (AES-GCM encrypted).');
+                    }
+                } else if (st === 'connecting' || st === 'new') {
+                    if (p2p.connState !== 'Reconnecting') setConnState('Connecting', 'Connecting…');
+                } else if (st === 'disconnected' || st === 'failed' || st === 'closed') {
                     renderPresence();
-                } else setP2PStatus('Connection state: ' + st);
+                    if (!p2p.manualDisconnect && crdt.sessionEver) scheduleReconnect('Connection ' + st + '.');
+                    else setConnState(navigator.onLine ? 'Disconnected' : 'Offline',
+                        'Connection ' + st + '. Your document and queued edits are kept — use Reconnect.');
+                }
             });
         }
         function wireDataChannel(dc) {
             p2p.dc = dc;
             dc.addEventListener('open', () => {
-                crdt.syncedOnce = true;
-                setP2PStatus('Connected. Edits sync automatically (AES-GCM encrypted).');
-                $('p2p-reconnect').classList.add('hidden');
+                crdt.syncedOnce = true; crdt.sessionEver = true;
+                p2p.manualDisconnect = false; p2p.reconnectAttempt = 0; p2p.reconnectCodeReady = false;
+                clearTimeout(p2p.reconnectTimer);
+                setConnState('Synchronizing', 'Connected — synchronizing queued operations…');
                 sendFullSync(); sendPresence();
                 clearInterval(p2p.heartbeat);
-                p2p.heartbeat = setInterval(() => { sendPresence(); renderPresence(); }, 5000);
-                renderPresence();
+                p2p.heartbeat = setInterval(() => { sendPresence(); renderPresence(); updateDiagnostics(); }, 5000);
+                renderPresence(); updateDiagnostics();
+                clearTimeout(p2p.syncTimer);
+                p2p.syncTimer = setTimeout(() => {
+                    if (p2p.dc && p2p.dc.readyState === 'open' && p2p.connState === 'Synchronizing') {
+                        setConnState('Connected', p2p.queue.size
+                            ? 'Connected. ' + p2p.queue.size + ' operation(s) still awaiting acknowledgement.'
+                            : 'Connected. Edits sync automatically (AES-GCM encrypted).');
+                    }
+                }, 10000);
+                maybeSyncComplete();
             });
             dc.addEventListener('message', e => onP2PMessage(e.data));
             dc.addEventListener('close', () => {
                 clearInterval(p2p.heartbeat);
-                setP2PStatus('Peer disconnected. Use Reconnect to exchange a fresh code — edits made meanwhile will merge.');
-                $('p2p-reconnect').classList.remove('hidden');
-                renderPresence();
+                renderPresence(); updateDiagnostics();
+                if (!p2p.manualDisconnect && crdt.sessionEver) {
+                    scheduleReconnect('Peer disconnected.');
+                } else {
+                    setConnState(navigator.onLine ? 'Disconnected' : 'Offline',
+                        'Disconnected. Edits made meanwhile are queued and will merge on reconnect.');
+                }
             });
         }
         async function prepareSession(roomId) {
@@ -8703,103 +9278,312 @@ window.__notesDocx={importDocx,exportDocxBlob};
             if (!password || password.length < 4) throw new Error('Set a room password (4+ characters) — both sides must use the same one.');
             if (!window.RTCPeerConnection) throw new Error('WebRTC is not available in this browser.');
             if (!crypto.subtle) throw new Error('WebCrypto is not available (needs a secure context).');
+            if (!ID_RE.test(roomId || '')) throw new Error('Invalid room ID.');
             ensureBlockIds();
             // seed equal-clock entries so simultaneous first syncs resolve
             // deterministically by site id on both sides (no divergence)
             currentBlocks().forEach(b => {
-                if (!crdt.blocks.has(b.id)) crdt.blocks.set(b.id, { clock: 0, site: SITE_ID, deleted: false });
+                if (!crdt.blocks.has(b.id)) {
+                    crdt.blocks.set(b.id, { clock: 0, site: SITE_ID, opId: '', deleted: false,
+                        html: b.html, afterId: b.afterId, pos: b.pos });
+                }
             });
             if (!crdt.baseline.size) crdtResetBaseline();
+            if (p2p.roomId !== roomId) { // queue is per-room: never leak ops into another room
+                p2p.queue = new Map();
+                restoreQueueForRoom(roomId);
+            }
             p2p.roomId = roomId;
+            crdt.sessionEver = true;
             p2p.key = await deriveKey(password, roomId);
             p2p.decryptFails = 0;
+            updateRoomUi(); persistMeta(); updateDiagnostics();
         }
-        async function createInvite() {
+        async function restoreQueueForRoom(roomId) {
             try {
+                const all = await collabTx('queue', 'readonly', store => store.getAll());
+                (all || []).filter(e => e && e.roomId === roomId && e.docKey === docKey() && e.op && validateOp(e.op))
+                    .forEach(e => p2p.queue.set(e.opId, e.op));
+                updateDiagnostics();
+            } catch (e) {}
+        }
+        function parseSignalCode(expectRole) {
+            const data = JSON.parse(b64urlDecode($('p2p-in-code').value));
+            if (!data || data.app !== 'comfyoffice-notes' || data.role !== expectRole ||
+                !ID_RE.test(data.roomId || '') || !data.sdp ||
+                !['offer', 'answer'].includes(data.sdp.type) ||
+                typeof data.sdp.sdp !== 'string' || data.sdp.sdp.length > 131072) {
+                throw new Error('That is not a valid ' + expectRole + ' code.');
+            }
+            return data;
+        }
+        async function createInvite(opts) {
+            opts = opts || {};
+            try {
+                const keepRoom = opts.keepRoom && p2p.roomId;
                 disconnectP2P(true);
-                const roomId = uid('room');
+                p2p.signalingMode = 'manual'; p2p.manualDisconnect = false;
+                const roomId = keepRoom ? p2p.roomId : uid('room');
                 await prepareSession(roomId);
                 p2p.role = 'host';
+                setConnState(opts.reconnect ? 'Reconnecting' : 'Connecting', 'Gathering network candidates…');
                 const pc = new RTCPeerConnection(rtcConfig());
                 p2p.pc = pc; wirePeerConnection(pc);
                 wireDataChannel(pc.createDataChannel('comfyoffice-notes'));
                 await pc.setLocalDescription(await pc.createOffer());
-                setP2PStatus('Gathering network candidates…');
                 await waitIce(pc);
                 $('p2p-out-code').value = b64urlEncode(JSON.stringify(
-                    { v: 1, app: 'comfyoffice-notes', role: 'offer', roomId, sdp: pc.localDescription }));
-                setP2PStatus('Invite code ready. Send it to your peer, then paste their answer code below.');
-            } catch (e) { setP2PStatus(e.message); toast(e.message, 'warning'); }
+                    { v: 2, app: 'comfyoffice-notes', role: 'offer', roomId, sdp: pc.localDescription }));
+                updateRoomUi();
+                setConnState(opts.reconnect ? 'Reconnecting' : 'Connecting',
+                    'Invite code ready for room ' + roomId + '. Send the code (or invite link + code) to your peer, then paste their answer code below.');
+            } catch (e) {
+                setConnState(navigator.onLine ? 'Disconnected' : 'Offline', e.message);
+                toast(e.message, 'warning');
+            }
         }
         async function acceptAnswer() {
             try {
                 if (!p2p.pc) throw new Error('Create an invite code first.');
-                const data = JSON.parse(b64urlDecode($('p2p-in-code').value));
-                if (data.app !== 'comfyoffice-notes' || data.role !== 'answer') throw new Error('That is not an answer code.');
+                const data = parseSignalCode('answer');
+                if (data.roomId !== p2p.roomId) throw new Error('That answer is for a different room.');
+                setConnState('Connecting', 'Answer accepted — connecting…');
                 await p2p.pc.setRemoteDescription(data.sdp);
-                setP2PStatus('Answer accepted — connecting…');
             } catch (e) { setP2PStatus('Could not accept answer: ' + e.message); }
         }
         async function createAnswer() {
             try {
-                const data = JSON.parse(b64urlDecode($('p2p-in-code').value));
-                if (data.app !== 'comfyoffice-notes' || data.role !== 'offer') throw new Error('That is not an invite code.');
+                const data = parseSignalCode('offer');
                 disconnectP2P(true);
+                p2p.signalingMode = 'manual'; p2p.manualDisconnect = false;
                 await prepareSession(data.roomId);
                 p2p.role = 'guest';
+                setConnState('Connecting', 'Gathering network candidates…');
                 const pc = new RTCPeerConnection(rtcConfig());
                 p2p.pc = pc; wirePeerConnection(pc);
                 pc.addEventListener('datachannel', e => wireDataChannel(e.channel));
                 await pc.setRemoteDescription(data.sdp);
                 await pc.setLocalDescription(await pc.createAnswer());
-                setP2PStatus('Gathering network candidates…');
                 await waitIce(pc);
                 $('p2p-out-code').value = b64urlEncode(JSON.stringify(
-                    { v: 1, app: 'comfyoffice-notes', role: 'answer', roomId: data.roomId, sdp: pc.localDescription }));
-                setP2PStatus('Answer code ready. Send it back to the host; the session starts when they paste it.');
-            } catch (e) { setP2PStatus('Could not create answer: ' + e.message); toast(e.message, 'warning'); }
-        }
-        async function reconnectP2P() {
-            // ICE restart when possible; otherwise a fresh manual exchange.
-            // CRDT state is kept either way, so offline edits merge on resync.
-            p2p.wantReconnect = true;
-            if (p2p.role === 'host') {
-                if (p2p.pc && p2p.pc.signalingState !== 'closed') {
-                    try {
-                        await p2p.pc.setLocalDescription(await p2p.pc.createOffer({ iceRestart: true }));
-                        await waitIce(p2p.pc);
-                        $('p2p-out-code').value = b64urlEncode(JSON.stringify(
-                            { v: 1, app: 'comfyoffice-notes', role: 'offer', roomId: p2p.roomId, sdp: p2p.pc.localDescription }));
-                        setP2PStatus('Reconnect invite ready (ICE restart). Send it to your peer and paste their new answer.');
-                        return;
-                    } catch (e) { /* fall through to fresh invite */ }
-                }
-                await createInvite();
-            } else {
-                setP2PStatus('Ask the host for a fresh invite code, paste it above, then choose “Create answer code”.');
-                $('p2p-in-code').focus();
+                    { v: 2, app: 'comfyoffice-notes', role: 'answer', roomId: data.roomId, sdp: pc.localDescription }));
+                updateRoomUi();
+                setConnState('Connecting',
+                    'Answer code ready. Send it back to the host; the session starts when they paste it.');
+            } catch (e) {
+                setConnState(navigator.onLine ? 'Disconnected' : 'Offline', 'Could not create answer: ' + e.message);
+                toast(e.message, 'warning');
             }
         }
+        /* Optional WebSocket signaling: only ever contacted when the user has
+           enabled it above and pressed connect (or reconnects a session that
+           was started that way). Protocol: client sends
+           {type:'join',roomId,site,role}; server relays offer/answer JSON
+           between room members and may send {type:'peer-joined'}. */
+        async function connectViaWebSocket(isReconnect) {
+            try {
+                if (!$('p2p-ws-enabled').checked) {
+                    throw new Error('WebSocket signaling is off. Enable it above first — manual codes are the default.');
+                }
+                const url = ($('p2p-ws-url').value || '').trim();
+                let parsed;
+                try { parsed = new URL(url); } catch (e) { throw new Error('Enter a valid signaling URL (wss://…).'); }
+                const localWs = parsed.protocol === 'ws:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+                if (parsed.protocol !== 'wss:' && !localWs) {
+                    throw new Error('Signaling URL must be wss:// (ws:// is allowed only for localhost).');
+                }
+                assertOnline();
+                const role = isReconnect && p2p.role ? p2p.role : $('p2p-ws-role').value;
+                let roomId = p2p.roomId || ($('p2p-room-input').value || '').trim() || parseInviteHash();
+                if (role === 'host' && !roomId) roomId = uid('room');
+                if (!roomId || !ID_RE.test(roomId)) throw new Error('Guest needs a room ID (from the invite link).');
+                disconnectP2P(true);
+                p2p.signalingMode = 'websocket'; p2p.manualDisconnect = false; p2p.role = role;
+                await prepareSession(roomId);
+                setConnState(isReconnect ? 'Reconnecting' : 'Connecting',
+                    'Connecting to your signaling server for room ' + roomId + '…');
+                const pc = new RTCPeerConnection(rtcConfig());
+                p2p.pc = pc; wirePeerConnection(pc);
+                if (role === 'host') wireDataChannel(pc.createDataChannel('comfyoffice-notes'));
+                else pc.addEventListener('datachannel', e => wireDataChannel(e.channel));
+                const ws = new WebSocket(url);
+                p2p.ws = ws;
+                const sendSignal = obj => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); };
+                const makeOffer = async () => {
+                    if (pc.signalingState !== 'stable') return;
+                    await pc.setLocalDescription(await pc.createOffer());
+                    await waitIce(pc);
+                    sendSignal({ type: 'offer', roomId, from: SITE_ID, sdp: pc.localDescription });
+                };
+                ws.addEventListener('open', () => {
+                    sendSignal({ type: 'join', roomId, site: SITE_ID, role });
+                    if (role === 'host') makeOffer().catch(() => {});
+                });
+                ws.addEventListener('message', async ev => {
+                    if (typeof ev.data !== 'string' || ev.data.length > 262144) { p2p.dropped++; updateDiagnostics(); return; }
+                    let m;
+                    try { m = JSON.parse(ev.data); } catch (e) { p2p.dropped++; updateDiagnostics(); return; }
+                    if (!m || m.roomId !== roomId || m.from === SITE_ID) return;
+                    try {
+                        if (m.type === 'peer-joined' && role === 'host') await makeOffer();
+                        else if (m.type === 'offer' && role === 'guest' && m.sdp && m.sdp.type === 'offer' &&
+                                 typeof m.sdp.sdp === 'string' && m.sdp.sdp.length <= 131072) {
+                            await pc.setRemoteDescription(m.sdp);
+                            await pc.setLocalDescription(await pc.createAnswer());
+                            await waitIce(pc);
+                            sendSignal({ type: 'answer', roomId, from: SITE_ID, sdp: pc.localDescription });
+                        } else if (m.type === 'answer' && role === 'host' && m.sdp && m.sdp.type === 'answer' &&
+                                   typeof m.sdp.sdp === 'string' && m.sdp.sdp.length <= 131072) {
+                            await pc.setRemoteDescription(m.sdp);
+                        }
+                    } catch (e) { setP2PStatus('Signaling error: ' + e.message); }
+                });
+                ws.addEventListener('close', () => {
+                    if (p2p.ws === ws) p2p.ws = null;
+                    if (!p2p.manualDisconnect && crdt.sessionEver &&
+                        !(p2p.dc && p2p.dc.readyState === 'open')) {
+                        scheduleReconnect('Signaling connection closed.');
+                    }
+                });
+                ws.addEventListener('error', () => setP2PStatus('Signaling server connection error.'));
+                updateRoomUi();
+            } catch (e) {
+                setConnState(navigator.onLine ? 'Disconnected' : 'Offline', e.message);
+                toast(e.message, 'warning');
+            }
+        }
+        /* ---------- reconnect with exponential backoff ---------- */
+        function scheduleReconnect(reason) {
+            if (p2p.manualDisconnect || !crdt.sessionEver) return;
+            if (!navigator.onLine && p2p.signalingMode === 'websocket') {
+                // External signaling is never attempted offline; the
+                // 'online' event restarts reconnect. Manual LAN code
+                // preparation below contacts nothing external.
+                setConnState('Offline', (reason || '') + ' You are offline; edits keep queueing and reconnect starts when you are back online.');
+                return;
+            }
+            clearTimeout(p2p.reconnectTimer);
+            p2p.reconnectAttempt += 1;
+            const delay = Math.min(30000, 1000 * Math.pow(2, p2p.reconnectAttempt - 1)) +
+                Math.floor(Math.random() * 250);
+            setConnState('Reconnecting',
+                (reason || 'Disconnected.') + ' Reconnect attempt ' + p2p.reconnectAttempt +
+                ' in ' + Math.round(delay / 100) / 10 + 's. Queued edits are kept; Reconnect retries now.');
+            p2p.reconnectTimer = setTimeout(() => attemptReconnect(true), delay);
+        }
+        async function attemptReconnect(auto) {
+            if (p2p.dc && p2p.dc.readyState === 'open') return;
+            if (!navigator.onLine && p2p.signalingMode === 'websocket') {
+                setConnState('Offline', 'Offline — external signaling reconnect will start when you are back online.');
+                return;
+            }
+            p2p.wantReconnect = true;
+            if (p2p.signalingMode === 'websocket') {
+                await connectViaWebSocket(true); // ws close reschedules with backoff on failure
+                return;
+            }
+            // Manual signaling cannot exchange codes by itself: prepare one
+            // fresh code (same room, so queued ops still apply), then back
+            // off with reminders instead of invalidating the code in flight.
+            if (p2p.role === 'host') {
+                if (!p2p.reconnectCodeReady) {
+                    p2p.reconnectCodeReady = true;
+                    await createInvite({ keepRoom: true, reconnect: true });
+                } else {
+                    setConnState('Reconnecting',
+                        'Still waiting: send the reconnect invite code to your peer and paste their new answer. Queued edits are kept.');
+                }
+            } else {
+                setConnState('Reconnecting',
+                    'Ask the host for a fresh invite code for room ' + (p2p.roomId || '') +
+                    ', paste it above, then choose “Create answer code”. Queued edits are kept.');
+                if (!auto) $('p2p-in-code').focus();
+            }
+            if (auto && !(p2p.dc && p2p.dc.readyState === 'open')) scheduleReconnect('Not reconnected yet.');
+        }
+        async function reconnectP2P() {
+            clearTimeout(p2p.reconnectTimer);
+            p2p.reconnectAttempt = 0;
+            p2p.reconnectCodeReady = false;
+            p2p.manualDisconnect = false;
+            if (!crdt.sessionEver && !p2p.roomId) {
+                openP2P();
+                setConnState(navigator.onLine ? 'Disconnected' : 'Offline',
+                    'No previous room to reconnect to — create an invite or paste one from your peer.');
+                return;
+            }
+            // ICE restart first when the peer connection is still usable.
+            if (p2p.signalingMode === 'manual' && p2p.role === 'host' &&
+                p2p.pc && p2p.pc.signalingState !== 'closed') {
+                try {
+                    setConnState('Reconnecting', 'Trying ICE restart…');
+                    await p2p.pc.setLocalDescription(await p2p.pc.createOffer({ iceRestart: true }));
+                    await waitIce(p2p.pc);
+                    $('p2p-out-code').value = b64urlEncode(JSON.stringify(
+                        { v: 2, app: 'comfyoffice-notes', role: 'offer', roomId: p2p.roomId, sdp: p2p.pc.localDescription }));
+                    p2p.reconnectCodeReady = true;
+                    setConnState('Reconnecting', 'Reconnect invite ready (ICE restart, same room). Send it to your peer and paste their new answer.');
+                    return;
+                } catch (e) { /* fall through to a fresh invite in the same room */ }
+            }
+            await attemptReconnect(false);
+        }
         function disconnectP2P(silent) {
+            const manual = !silent;
+            if (manual) {
+                p2p.manualDisconnect = true;
+                clearTimeout(p2p.reconnectTimer);
+                captureLocalChanges(); // queue anything not yet captured
+            }
             try { if (p2p.dc && p2p.dc.readyState === 'open') p2pSend({ kind: 'bye', site: SITE_ID }); } catch (e) {}
             clearInterval(p2p.heartbeat);
+            try { p2p.ws && p2p.ws.close(); } catch (e) {}
             try { p2p.dc && p2p.dc.close(); } catch (e) {}
             try { p2p.pc && p2p.pc.close(); } catch (e) {}
-            p2p.pc = null; p2p.dc = null; p2p.peers.clear();
-            document.querySelectorAll('.remote-caret').forEach(el => el.remove());
-            renderPresence();
-            if (!silent) setP2PStatus('Disconnected.');
+            p2p.ws = null; p2p.pc = null; p2p.dc = null; p2p.peers.clear();
+            document.querySelectorAll('.remote-caret,.remote-selection').forEach(el => el.remove());
+            renderPresence(); updateDiagnostics();
+            if (manual) {
+                setConnState(navigator.onLine ? 'Disconnected' : 'Offline',
+                    'Disconnected. ' + (p2p.queue.size
+                        ? p2p.queue.size + ' queued operation(s) will be sent on reconnect.'
+                        : 'Reconnect resumes the same room.'));
+            }
         }
-        function openP2P() { $('p2p-modal').classList.remove('hidden'); renderPresence(); }
+        function openP2P() { $('p2p-modal').classList.remove('hidden'); updateRoomUi(); updateDiagnostics(); renderPresence(); }
         function closeP2P() { $('p2p-modal').classList.add('hidden'); }
+        async function copyInviteLink() {
+            updateRoomUi();
+            const link = $('p2p-invite-link').value;
+            if (!link) { toast('Create an invite first — the link carries the room ID only', 'warning'); return; }
+            try { await navigator.clipboard.writeText(link); toast('Invite link copied (room ID only)', 'success'); }
+            catch (e) { $('p2p-invite-link').select(); document.execCommand('copy'); toast('Invite link copied (room ID only)', 'success'); }
+        }
+        window.addEventListener('offline', () => {
+            clearTimeout(p2p.reconnectTimer);
+            setConnState('Offline', 'You are offline. No external connection is attempted; edits keep queueing on this device.');
+        });
+        window.addEventListener('online', () => {
+            if (p2p.dc && p2p.dc.readyState === 'open') { setConnState('Connected'); flushQueue(); }
+            else if (crdt.sessionEver && !p2p.manualDisconnect) scheduleReconnect('Back online.');
+            else setConnState('Disconnected');
+        });
         window.__notesP2P = { createInvite, createAnswer, acceptAnswer, reconnectP2P, disconnectP2P,
-            state: () => ({ role: p2p.role, dc: p2p.dc && p2p.dc.readyState, peers: p2p.peers.size, clock: crdt.clock }) };
+            connectViaWebSocket, copyInviteLink, captureLocalChanges, restoreCollabState, snapshotOps,
+            state: () => ({ role: p2p.role, roomId: p2p.roomId, connState: p2p.connState,
+                dc: p2p.dc && p2p.dc.readyState, peers: p2p.peers.size, clock: crdt.clock,
+                queue: p2p.queue.size, sentOps: p2p.sentOps, recvOps: p2p.recvOps,
+                dropped: p2p.dropped, lastSyncAt: p2p.lastSyncAt, sessionEver: crdt.sessionEver }),
+            crdt: { createReplica, makeLocalOp, applyOp: applyOpToState, validateOp,
+                snapshot: replicaSnapshot, orderBlockIds } };
+
 
         /* ================= Init / wiring ================= */
         Object.assign(window, {
             openDocManager, closeDocManager, newDocument, duplicateDocument,
             openPrintPreview, closePrintPreview, printFromPreview, refreshPrintPreview, applyPrintSetting,
             openP2P, closeP2P, createInvite, createAnswer, acceptAnswer, reconnectP2P,
+            connectViaWebSocket, copyInviteLink,
             disconnectP2P: () => disconnectP2P(false),
             tableOp, setCellShading, setCellAlign, imageOp, resizeImageTo, applyHeadingLevel
         });
@@ -8816,10 +9600,7 @@ window.__notesDocx={importDocx,exportDocxBlob};
             });
             $('doc-title').addEventListener('input', () => {
                 scheduleDocCapture();
-                if (p2p.dc && p2p.dc.readyState === 'open' && !p2p.applyingRemote) {
-                    crdt.titleClock = ++crdt.clock; crdt.titleSite = SITE_ID;
-                    p2pSend({ kind: 'title', title: $('doc-title').value, titleClock: crdt.titleClock, titleSite: SITE_ID });
-                }
+                captureTitleChange(); // queued offline too, resent on reconnect
             });
             // capture template/import/snapshot replacements into the active document
             let mutTimer = null;
@@ -8843,12 +9624,7 @@ window.__notesDocx={importDocx,exportDocxBlob};
                 const cell = cellOf(window.getSelection().anchorNode);
                 if (cell) { currentCell = cell; positionTableToolbar(); }
             });
-            document.addEventListener('selectionchange', () => {
-                if (p2p.dc && p2p.dc.readyState === 'open') {
-                    clearTimeout(window.__presenceTimer);
-                    window.__presenceTimer = setTimeout(sendPresence, 400);
-                }
-            });
+            document.addEventListener('selectionchange', () => { sendPresence(); }); // throttled inside
             const scroller = $('editor-container');
             if (scroller) scroller.addEventListener('scroll', () => { positionTableToolbar(); positionImageTools(); renderPresence(); }, { passive: true });
             window.addEventListener('resize', () => { positionTableToolbar(); positionImageTools(); renderPresence(); });
@@ -8887,6 +9663,8 @@ window.__notesDocx={importDocx,exportDocxBlob};
                 zoomBtn.textContent = printZoomFit ? 'Fit width' : '100%';
                 refreshPrintPreview();
             });
+            const copyLinkBtn = $('p2p-copy-link');
+            if (copyLinkBtn) copyLinkBtn.addEventListener('click', copyInviteLink);
             const copyBtn = $('p2p-copy');
             if (copyBtn) copyBtn.addEventListener('click', async () => {
                 const code = $('p2p-out-code').value;
@@ -8895,6 +9673,9 @@ window.__notesDocx={importDocx,exportDocxBlob};
                 catch (e) { $('p2p-out-code').select(); document.execCommand('copy'); toast('Code copied', 'success'); }
             });
             renderPresence();
+            updateDiagnostics();
+            if (!navigator.onLine) setConnState('Offline', 'You are offline. No external connection is attempted; edits keep queueing on this device.');
+            restoreCollabState().catch(() => {});
         });
     })();
     </script>
@@ -8902,7 +9683,7 @@ window.__notesDocx={importDocx,exportDocxBlob};
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "3.3";
+  var CURRENT_VERSION = "3.4";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
