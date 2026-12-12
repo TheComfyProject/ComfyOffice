@@ -359,7 +359,48 @@
         body.dark-mode .side-panel-head{color:#e5e7eb;border-color:#3f3f46}
         body.dark-mode .outline-item{color:#d4d4d4}
         @media print{.side-panel,#history-modal{display:none!important}}
-</style>
+
+        /* v3.1: documents, print preview, table/image tools, P2P presence */
+        #doc-tabs-bar{display:flex;align-items:center;gap:.35rem;padding:.3rem .6rem;background:#e8e6e3;border-bottom:1px solid #d1d5db;overflow-x:auto;flex:none}
+        body.dark-mode #doc-tabs-bar{background:#1f1f1f;border-color:#3f3f46}
+        #doc-tabs{display:flex;gap:.3rem;align-items:center;flex:1;min-width:0;overflow-x:auto}
+        .doc-tab{display:flex;align-items:center;gap:.15rem;background:#fff;border:1px solid #d1d5db;border-radius:999px;padding:.12rem .3rem .12rem .65rem;max-width:220px;flex:none}
+        body.dark-mode .doc-tab{background:#2d2d30;border-color:#52525b}
+        .doc-tab-active{border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb;font-weight:600}
+        .doc-tab-label{font-size:.72rem;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
+        body.dark-mode .doc-tab-label{color:#e5e7eb}
+        .doc-tab-x{font-size:.8rem;line-height:1;color:#9ca3af;border-radius:999px;width:16px;height:16px}
+        .doc-tab-x:hover{background:#fee2e2;color:#b91c1c}
+        .v31-btn{font-size:.72rem;padding:.28rem .65rem;border:1px solid #d1d5db;border-radius:6px;background:#fff;color:#374151;white-space:nowrap}
+        .v31-btn:hover{background:#eff6ff;border-color:#93c5fd}
+        .v31-btn-primary{background:#2563eb;color:#fff;border-color:#2563eb}
+        .v31-btn-primary:hover{background:#1d4ed8;color:#fff}
+        body.dark-mode .v31-btn{background:#2d2d30;color:#e5e7eb;border-color:#52525b}
+        .doc-row{display:flex;align-items:center;gap:.45rem;border:1px solid #e5e7eb;border-radius:8px;padding:.5rem .7rem;margin:.45rem 0}
+        .doc-row-info{flex:1;min-width:0}
+        .doc-row-title{font-size:.82rem;font-weight:600;color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .doc-row-meta{font-size:.68rem;color:#6b7280}
+        body.dark-mode .doc-row-title{color:#e5e7eb}
+        .ctx-toolbar{position:fixed;z-index:60;display:flex;align-items:center;gap:.25rem;background:#111827;color:#f9fafb;border-radius:8px;padding:.3rem .45rem;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:.7rem;max-width:96vw;overflow-x:auto}
+        .ctx-toolbar.hidden{display:none}
+        .ctx-toolbar button{padding:.22rem .45rem;border-radius:5px;white-space:nowrap;color:#f9fafb}
+        .ctx-toolbar button:hover{background:#374151}
+        .ctx-toolbar .ctx-sep{width:1px;height:16px;background:#4b5563;flex:none}
+        .ctx-toolbar input[type=color]{width:24px;height:20px;padding:0;border:none;background:none;cursor:pointer}
+        .ctx-toolbar input[type=range]{width:110px}
+        #editor img.v31-img-selected{outline:2px solid #2563eb;outline-offset:2px}
+        #image-resize-handle{position:fixed;z-index:61;width:18px;height:18px;margin:0;border-radius:4px;background:#2563eb;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);cursor:nwse-resize;touch-action:none}
+        #image-resize-handle.hidden{display:none}
+        .presence-chip{display:inline-flex;align-items:center;gap:.3rem;font-size:.7rem;border:1px solid #d1d5db;border-radius:999px;padding:.15rem .55rem;margin:.15rem .25rem .15rem 0;background:#fff;color:#374151}
+        .presence-chip i{width:9px;height:9px;border-radius:999px;display:inline-block}
+        body.dark-mode .presence-chip{background:#2d2d30;color:#e5e7eb;border-color:#52525b}
+        .remote-caret{position:absolute;left:6px;width:0;border-left:3px solid #2563eb;pointer-events:none;z-index:20}
+        .remote-caret span{position:absolute;top:-14px;left:-3px;font-size:9px;color:#fff;padding:0 5px;border-radius:3px;white-space:nowrap}
+        #print-preview-wrap{flex:1;overflow:auto;background:#525659;display:flex;justify-content:center}
+        #print-preview-frame{border:none;background:#525659;flex:none}
+        .p2p-code{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.65rem;border:1px solid #d1d5db;border-radius:6px;padding:.45rem;word-break:break-all}
+        @media print{#doc-tabs-bar,.ctx-toolbar,#image-resize-handle,#print-modal,#p2p-modal,#docs-modal,.remote-caret{display:none!important}}
+    </style>
 <link rel="icon" type="image/png" href="data:image/png;base64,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"></head>
 <body class="bg-gray-100 text-gray-800 antialiased flex flex-col h-screen">
 
@@ -390,7 +431,7 @@
                 <button onclick="execCmd('redo')" class="p-1.5 hover:bg-white/10 rounded text-xs text-blue-100 hover:text-white" title="Redo (Ctrl+Y)">
                     <i class="fa-solid fa-rotate-right text-base"></i>
                 </button>
-                <button onclick="window.print()" class="p-1.5 hover:bg-white/10 rounded text-xs text-blue-100 hover:text-white" title="Print Document (Ctrl+P)">
+                <button onclick="openPrintPreview()" class="p-1.5 hover:bg-white/10 rounded text-xs text-blue-100 hover:text-white" title="Print Preview (Ctrl+P)">
                     <i class="fa-solid fa-print text-base"></i>
                 </button>
             </div>
@@ -406,6 +447,8 @@
 
         <!-- User & Share Actions -->
         <div class="flex items-center space-x-2">
+            <span id="presence-chip" class="hidden text-[11px] bg-green-600 text-white px-2 py-0.5 rounded-full" title="P2P co-editing session"></span>
+            <button onclick="openP2P()" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 rounded text-xs text-white font-medium" title="Co-edit with a peer over WebRTC (manual code exchange, encrypted)"><i class="fa-solid fa-user-group mr-1"></i>Share</button>
             <button onclick="openStatsModal()" class="w-7 h-7 rounded-full bg-blue-800 border border-blue-400 flex items-center justify-center text-xs text-white cursor-pointer" title="Document statistics (local document)" aria-label="Document statistics"><i class="fa-solid fa-user"></i></button>
         </div>
     </header>
@@ -565,6 +608,10 @@
                     <button onclick="applyHeading('h2')" class="p-1.5 border border-gray-200 hover:border-blue-500 rounded text-xs text-center min-w-[55px] bg-white text-blue-600 font-semibold">
                         <span class="block">Heading 2</span>
                     </button>
+                    <button onclick="applyHeading('h3')" class="p-1.5 border border-gray-200 hover:border-blue-500 rounded text-xs text-center min-w-[42px] bg-white text-blue-600 font-semibold" title="Heading 3 (Ctrl+Alt+3)"><span class="block">H3</span></button>
+                    <button onclick="applyHeading('h4')" class="p-1.5 border border-gray-200 hover:border-blue-500 rounded text-xs text-center min-w-[42px] bg-white text-blue-600 font-semibold" title="Heading 4 (Ctrl+Alt+4)"><span class="block">H4</span></button>
+                    <button onclick="applyHeading('h5')" class="p-1.5 border border-gray-200 hover:border-blue-500 rounded text-xs text-center min-w-[42px] bg-white text-blue-600 font-semibold" title="Heading 5 (Ctrl+Alt+5)"><span class="block">H5</span></button>
+                    <button onclick="applyHeading('h6')" class="p-1.5 border border-gray-200 hover:border-blue-500 rounded text-xs text-center min-w-[42px] bg-white text-blue-600 font-semibold" title="Heading 6 (Ctrl+Alt+6)"><span class="block">H6</span></button>
                     <button onclick="applyHeading('blockquote')" class="p-1.5 border border-gray-200 hover:border-blue-500 rounded text-xs text-center min-w-[50px] bg-white italic">
                         <span class="block">Quote</span>
                     </button>
@@ -826,8 +873,17 @@
                         <i class="fa-solid fa-comments text-amber-600 text-sm"></i><span class="text-[10px]">Comments</span>
                     </button>
                     <button onclick="openHistoryModal()" class="p-1.5 hover:bg-gray-100 rounded text-xs flex flex-col items-center text-gray-700" title="Snapshots, backup, storage (Ctrl+Shift+H)">
-                        <i class="fa-solid fa-clock-rotate-left text-indigo-600 text-sm"></i><span class="text-[10px]">History</span>
-                    </button>
+                    <i class="fa-solid fa-clock-rotate-left text-indigo-600 text-sm"></i><span class="text-[10px]">History</span>
+                </button>
+                <button onclick="openDocManager()" class="p-1.5 hover:bg-gray-100 rounded text-xs flex flex-col items-center text-gray-700" title="All documents (Ctrl+Shift+D)">
+                    <i class="fa-solid fa-folder-open text-amber-600 text-sm"></i><span class="text-[10px]">Documents</span>
+                </button>
+                <button onclick="openPrintPreview()" class="p-1.5 hover:bg-gray-100 rounded text-xs flex flex-col items-center text-gray-700" title="Print preview (Ctrl+P)">
+                    <i class="fa-solid fa-print text-blue-600 text-sm"></i><span class="text-[10px]">Print Preview</span>
+                </button>
+                <button onclick="openP2P()" class="p-1.5 hover:bg-gray-100 rounded text-xs flex flex-col items-center text-gray-700" title="P2P co-editing (WebRTC, encrypted)">
+                    <i class="fa-solid fa-user-group text-green-600 text-sm"></i><span class="text-[10px]">Co-edit</span>
+                </button>
                 </div>
                 <span class="text-[9px] text-gray-400 uppercase tracking-wider font-semibold">Panels</span>
             </div>
@@ -850,6 +906,14 @@
         <div id="ruler-inner" class="h-full ruler-ticks-h relative bg-gray-100 border-x border-gray-400 flex items-center justify-between text-[8px] text-gray-500 px-2" style="width:816px">
             <span>1"</span><span>2"</span><span>3"</span><span>4"</span><span>5"</span><span>6"</span><span>7"</span><span>8"</span>
         </div>
+    </div>
+
+    <!-- DOCUMENT TABS (v3.1 multi-document) -->
+    <div id="doc-tabs-bar" class="no-print" aria-label="Open documents">
+        <div id="doc-tabs" role="tablist"></div>
+        <button onclick="newDocument()" class="v31-btn" title="New document">+ New</button>
+        <button onclick="duplicateDocument()" class="v31-btn" title="Duplicate current document">Duplicate</button>
+        <button onclick="openDocManager()" class="v31-btn" title="All documents (Ctrl+Shift+D)"><span id="doc-count">1 document</span></button>
     </div>
 
     <!-- MAIN EDITOR CANVAS WORKSPACE -->
@@ -923,7 +987,8 @@
                 <span id="stat-words">169</span> words
             </button>
             <span class="hidden sm:inline border-l border-gray-300 pl-4"><i class="fa-solid fa-language mr-1"></i><span id="doc-language">English</span></span>
-            <span class="hidden md:inline border-l border-gray-300 pl-4">ComfyOffice Notes v3.0</span>
+            <button onclick="openStatsModal()" class="hidden sm:inline border-l border-gray-300 pl-4 hover:text-blue-600" title="Estimated reading time"><i class="fa-solid fa-book-open mr-1"></i><span id="stat-reading-time">0 min read</span></button>
+            <span class="hidden md:inline border-l border-gray-300 pl-4">ComfyOffice Notes v3.1</span>
             <button onclick="openHistoryModal()" class="hidden md:inline border-l border-gray-300 pl-4 hover:text-blue-600" title="Storage usage, snapshots and backup"><span id="storage-usage">Storage: …</span></button>
             
         </div>
@@ -982,7 +1047,7 @@
 
             <div class="text-xs text-blue-300">
                 <p class="font-semibold">ComfyOffice Notes</p>
-                <p>Version 3.0</p>
+                <p>Version 3.1</p>
             </div>
         </div>
 
@@ -1316,6 +1381,132 @@
             </div>
         </div>
     </div>
+
+
+    <!-- DOCUMENTS MANAGER (v3.1) -->
+    <div id="docs-modal" role="dialog" aria-modal="true" aria-label="All documents" class="fixed inset-0 bg-black/40 z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-xl max-h-[92vh] overflow-y-auto p-5 border border-gray-200">
+            <div class="flex items-center justify-between border-b pb-2 mb-3">
+                <h3 class="font-bold text-gray-800 text-sm"><i class="fa-solid fa-folder-open text-amber-600 mr-2"></i>Documents</h3>
+                <button onclick="closeDocManager()" class="text-gray-400 hover:text-gray-600" aria-label="Close documents"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p class="text-xs text-gray-500 mb-2">Every document is stored locally in this browser (IndexedDB) and autosaved as you type.</p>
+            <div id="docs-list"></div>
+            <div class="mt-4 flex justify-between">
+                <button onclick="newDocument(); closeDocManager();" class="v31-btn v31-btn-primary">+ New document</button>
+                <button onclick="closeDocManager()" class="v31-btn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRINT PREVIEW (v3.1) -->
+    <div id="print-modal" role="dialog" aria-modal="true" aria-label="Print preview" class="fixed inset-0 bg-black/60 z-50 hidden flex flex-col no-print">
+        <div class="bg-white border-b border-gray-300 px-4 py-2 flex flex-wrap items-center gap-2 text-xs">
+            <strong class="text-sm text-gray-800"><i class="fa-solid fa-print text-blue-600 mr-1"></i>Print Preview</strong>
+            <span id="print-page-count" class="text-gray-500"></span>
+            <label class="ml-2">Paper
+                <select id="print-size" onchange="applyPrintSetting('size', this.value)" class="border border-gray-300 rounded px-1.5 py-1">
+                    <option value="letter">Letter</option><option value="a4">A4</option><option value="legal">Legal</option>
+                </select></label>
+            <label>Orientation
+                <select id="print-orient" onchange="applyPrintSetting('orient', this.value)" class="border border-gray-300 rounded px-1.5 py-1">
+                    <option value="portrait">Portrait</option><option value="landscape">Landscape</option>
+                </select></label>
+            <label>Margins
+                <select id="print-margins" onchange="applyPrintSetting('margins', this.value)" class="border border-gray-300 rounded px-1.5 py-1">
+                    <option value="normal">Normal</option><option value="narrow">Narrow</option>
+                    <option value="moderate">Moderate</option><option value="wide">Wide</option>
+                </select></label>
+            <button id="print-zoom" class="v31-btn">Fit width</button>
+            <span class="flex-1"></span>
+            <button onclick="printFromPreview()" class="v31-btn v31-btn-primary"><i class="fa-solid fa-print mr-1"></i>Print</button>
+            <button onclick="closePrintPreview()" class="v31-btn">Close</button>
+        </div>
+        <div id="print-preview-wrap"><iframe id="print-preview-frame" title="Print preview pages"></iframe></div>
+    </div>
+
+    <!-- P2P CO-EDITING (v3.1) -->
+    <div id="p2p-modal" role="dialog" aria-modal="true" aria-label="P2P co-editing" class="fixed inset-0 bg-black/40 z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-lg max-h-[94vh] overflow-y-auto p-5 border border-gray-200">
+            <div class="flex items-center justify-between border-b pb-2 mb-3">
+                <h3 class="font-bold text-gray-800 text-sm"><i class="fa-solid fa-user-group text-green-600 mr-2"></i>Co-edit (P2P, no server)</h3>
+                <button onclick="closeP2P()" class="text-gray-400 hover:text-gray-600" aria-label="Close co-editing"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p class="text-xs text-gray-500 mb-3">Exchange codes with your peer through any channel (chat, email). The connection is direct WebRTC and every message is AES-GCM encrypted with the room password — both sides must enter the same password. Codes contain network candidates, so only share them with your peer.</p>
+            <div class="grid grid-cols-2 gap-2 text-xs mb-3">
+                <label>Your name<input id="p2p-name" type="text" placeholder="e.g. Alex" class="w-full border border-gray-300 rounded px-2 py-1.5 mt-1"></label>
+                <label>Room password<input id="p2p-password" type="password" placeholder="Same on both sides" class="w-full border border-gray-300 rounded px-2 py-1.5 mt-1"></label>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-gray-600 mb-3">
+                <input id="p2p-stun" type="checkbox" checked class="rounded">
+                Use a public STUN server to find a path across networks (uncheck for same-network / LAN-only)
+            </label>
+            <div class="flex flex-wrap gap-2 mb-3">
+                <button onclick="createInvite()" class="v31-btn v31-btn-primary">1. Create invite code (host)</button>
+                <button onclick="createAnswer()" class="v31-btn">Create answer code (guest)</button>
+                <button onclick="acceptAnswer()" class="v31-btn">2. Connect with answer (host)</button>
+            </div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">Code to send to your peer</label>
+            <div class="flex gap-2 mb-3">
+                <textarea id="p2p-out-code" rows="3" readonly class="p2p-code flex-1" placeholder="Your invite / answer code appears here"></textarea>
+                <button id="p2p-copy" class="v31-btn self-start">Copy</button>
+            </div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">Code received from your peer</label>
+            <textarea id="p2p-in-code" rows="3" class="p2p-code mb-3" placeholder="Paste the invite code (guest) or answer code (host) here"></textarea>
+            <div id="p2p-peers" class="mb-2"></div>
+            <p id="p2p-status" class="text-xs text-gray-600 mb-3" role="status">Not connected.</p>
+            <div class="flex flex-wrap gap-2">
+                <button id="p2p-reconnect" onclick="reconnectP2P()" class="v31-btn hidden">Reconnect</button>
+                <button onclick="disconnectP2P()" class="v31-btn">Disconnect</button>
+                <span class="flex-1"></span>
+                <button onclick="closeP2P()" class="v31-btn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TABLE CELL TOOLBAR (v3.1) -->
+    <div id="table-toolbar" class="ctx-toolbar hidden no-print" role="toolbar" aria-label="Table cell tools">
+        <strong id="table-cell-addr">R1C1</strong><span class="ctx-sep"></span>
+        <button onclick="tableOp('row-above')" title="Insert row above">Row ↑+</button>
+        <button onclick="tableOp('row-below')" title="Insert row below (Tab in last cell also adds a row)">Row ↓+</button>
+        <button onclick="tableOp('col-left')" title="Insert column left">Col ←+</button>
+        <button onclick="tableOp('col-right')" title="Insert column right">Col →+</button>
+        <span class="ctx-sep"></span>
+        <button onclick="tableOp('delete-row')" title="Delete row">Del row</button>
+        <button onclick="tableOp('delete-col')" title="Delete column">Del col</button>
+        <span class="ctx-sep"></span>
+        <button onclick="tableOp('merge-right')" title="Merge with cell on the right">Merge →</button>
+        <button onclick="tableOp('merge-down')" title="Merge with cell below">Merge ↓</button>
+        <button onclick="tableOp('split')" title="Split merged cell">Split</button>
+        <span class="ctx-sep"></span>
+        <button onclick="tableOp('header-row')" title="Toggle header row (repeats on each printed page / in DOCX)">Header</button>
+        <button onclick="setCellAlign('left')" title="Align cell left">⇤</button>
+        <button onclick="setCellAlign('center')" title="Align cell center">⇔</button>
+        <button onclick="setCellAlign('right')" title="Align cell right">⇥</button>
+        <input type="color" value="#dbeafe" onchange="setCellShading(this.value)" title="Cell shading">
+        <button onclick="setCellShading('')" title="Clear cell shading">No fill</button>
+        <span class="ctx-sep"></span>
+        <button onclick="tableOp('delete-table')" title="Delete table">Delete table</button>
+    </div>
+
+    <!-- IMAGE TOOLBAR (v3.1) -->
+    <div id="image-toolbar" class="ctx-toolbar hidden no-print" role="toolbar" aria-label="Image tools">
+        <strong>Image</strong><span id="image-width-label"></span><span class="ctx-sep"></span>
+        <input id="image-width-slider" type="range" min="40" max="900" value="300" title="Image width">
+        <button onclick="imageOp('pct',25)">25%</button>
+        <button onclick="imageOp('pct',50)">50%</button>
+        <button onclick="imageOp('pct',75)">75%</button>
+        <button onclick="imageOp('pct',100)">100%</button>
+        <span class="ctx-sep"></span>
+        <button onclick="imageOp('align','left')" title="Float left">⇤</button>
+        <button onclick="imageOp('align','center')" title="Center">⇔</button>
+        <button onclick="imageOp('align','right')" title="Float right">⇥</button>
+        <span class="ctx-sep"></span>
+        <button onclick="imageOp('alt')" title="Edit alt text">Alt text</button>
+        <button onclick="imageOp('caption')" title="Add/remove caption">Caption</button>
+        <button onclick="imageOp('delete')" title="Delete image">Delete</button>
+    </div>
+    <div id="image-resize-handle" class="hidden no-print" title="Drag to resize image"></div>
 
     <div id="toast-container" class="fixed bottom-10 right-5 z-50 space-y-2 pointer-events-none no-print"></div>
 
@@ -2576,7 +2767,7 @@
             const words = latinWords + cjkChars;
             const charsWithSpaces = text.length;
             const charsNoSpaces = text.replace(/\s/g, '').length;
-            const paragraphs = editor.querySelectorAll('p,h1,h2,h3,h4,li,blockquote').length || (text.trim() ? 1 : 0);
+            const paragraphs = editor.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,blockquote').length || (text.trim() ? 1 : 0);
             const sentences = text.split(/[.!?。！？]+/).filter(x => x.trim()).length;
             const readingTime = Math.max(text.trim() ? 1 : 0, Math.ceil(Math.max(latinWords / 200, cjkChars / 500)));
             const pageH = Math.max(400, (document.getElementById('page-container').offsetHeight || 1056) - 128);
@@ -2620,7 +2811,10 @@
             const q = event.target.value.trim().toLowerCase();
             if (!q) return;
             const cmds = [
-                ['print', () => window.print()], ['export pdf', exportToPDF], ['pdf', exportToPDF],
+                ['print preview pages', () => openPrintPreview()], ['export pdf', exportToPDF], ['pdf', exportToPDF],
+                ['documents files open switch new document', () => openDocManager()],
+                ['share collaborate co-edit p2p peer webrtc', () => openP2P()],
+                ['reading time read minutes', openStatsModal],
                 ['save export download', saveDocument], ['find replace search', openFindModal],
                 ['dark mode theme light', toggleDarkMode], ['word count statistics stats', openStatsModal],
                 ['table insert', () => { switchTab('insert'); document.getElementById('table-picker-menu').classList.remove('hidden'); }],
@@ -2631,6 +2825,8 @@
                 ['read aloud speak stop reading', speakText], ['bold', () => execCmd('bold')],
                 ['italic', () => execCmd('italic')], ['underline', () => execCmd('underline')],
                 ['heading 1 h1', () => applyHeading('h1')], ['heading 2 h2', () => applyHeading('h2')],
+                ['heading 3 h3', () => applyHeading('h3')], ['heading 4 h4', () => applyHeading('h4')],
+                ['heading 5 h5', () => applyHeading('h5')], ['heading 6 h6', () => applyHeading('h6')],
                 ['clear formatting', clearFormatting], ['undo', () => execCmd('undo')], ['redo', () => execCmd('redo')],
                 ['select all', () => execCmd('selectAll')], ['paste', pasteText],
                 ['watermark draft confidential', () => { switchTab('layout'); document.getElementById('watermark-select').focus(); }],
@@ -2931,11 +3127,11 @@
                 case 'u': if (!inField) { e.preventDefault(); execCmd('underline'); } break;
                 case 's': e.preventDefault(); saveDocument(); break;
                 case 'f': e.preventDefault(); openFindModal(); break;
-                case 'p': e.preventDefault(); window.print(); break;
+                case 'p': e.preventDefault(); if (typeof openPrintPreview === 'function') openPrintPreview(); else window.print(); break;
             }
         }
     </script>
-    <!-- ComfyOffice Notes v3.0: blocks, markdown, outline, comments, history -->
+    <!-- ComfyOffice Notes v3.0 blocks (kept in v3.1):, markdown, outline, comments, history -->
     <script>
         // ---------- Code blocks + syntax highlighting ----------
         const CODE_KEYWORDS = 'const let var function return if else for while do switch case break continue new class extends super this typeof instanceof in of try catch finally throw async await yield import export from default delete void null undefined true false None True False def lambda pass with as raise global nonlocal print int float double char bool struct enum public private protected static final abstract interface package func go defer chan map range fn mut impl trait match pub use mod echo then fi done esac local readonly declare set unset';
@@ -4032,7 +4228,8 @@
         }
         async function workspaceJson() {
             return JSON.stringify({
-                app: 'ComfyOffice Notes', format: 'comfyoffice-notes-workspace', version: '3.0',
+                app: 'ComfyOffice Notes', format: 'comfyoffice-notes-workspace', version: '3.1',
+                documents: (window.__notesDocs ? window.__notesDocs.exportAll() : null),
                 exportedAt: new Date().toISOString(),
                 document: {
                     title: document.getElementById('doc-title').value,
@@ -4048,6 +4245,11 @@
                 throw new Error('Not a ComfyOffice Notes workspace JSON');
             }
             snapshotForUndo();
+            if (data.documents && window.__notesDocs && await window.__notesDocs.importAll(data.documents)) {
+                userEdited = true; markDirty(); replaceUndoSeq = editSeq;
+                updateStatistics(); highlightAllCodeBlocks(); refreshOutline(); refreshCommentsPanel();
+                return data;
+            }
             document.getElementById('editor').innerHTML = sanitizeHtml(data.document.html);
             if (data.document.title) document.getElementById('doc-title').value = data.document.title;
             if (data.document.settings) applySettings(data.document.settings);
@@ -4254,15 +4456,15 @@ async function importDocx(file){
   }
   // media -> data URLs
   const media={};
-  const mime={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',bmp:'image/bmp',webp:'image/webp',svg:'image/svg+xml',emf:'image/x-emf',wmf:'image/x-wmf'};
+  const mime={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',bmp:'image/bmp',webp:'image/webp',svg:'image/svg+xml',emf:'image/x-emf',wmf:'image/x-wmf',tif:'image/tiff',tiff:'image/tiff',avif:'image/avif',ico:'image/x-icon'};
   for(const path of Object.keys(zip.files)){
     if(/^word\/media\//.test(path)&&!zip.files[path].dir){
       const ext=(path.split('.').pop()||'').toLowerCase();
       if(mime[ext]) media[path]='data:'+mime[ext]+';base64,'+await zip.files[path].async('base64');
     }
   }
-  const resolveTarget=t=>{ if(!t) return null; t=t.replace(/^\//,''); if(t.startsWith('word/')) return t; return 'word/'+t.replace(/^\.\//,''); };
-  const resolvePartTarget=(partPath,t)=>{ if(!t) return null; t=t.replace(/^\//,'');
+  const resolveTarget=t=>{ if(!t) return null; try{ t=decodeURIComponent(t); }catch(e){} t=t.replace(/^\//,''); if(t.startsWith('word/')) return t; return 'word/'+t.replace(/^\.\//,''); };
+  const resolvePartTarget=(partPath,t)=>{ if(!t) return null; try{ t=decodeURIComponent(t); }catch(e){} t=t.replace(/^\//,'');
     if(t.startsWith('word/')) return t;
     const parts=partPath.slice(0,partPath.lastIndexOf('/')).split('/');
     t.split('/').forEach(seg=>{ if(seg==='..') parts.pop(); else if(seg&&seg!=='.') parts.push(seg); });
@@ -5490,6 +5692,21 @@ const rgbHex=c=>{ const m=/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.ex
 async function exportDocxBlob(title){
   if(typeof JSZip==='undefined') throw new Error('ZIP library unavailable');
   const editor=document.getElementById('editor');
+  // v3.1: Word does not reliably embed WebP/AVIF/BMP/TIFF — transcode to PNG for export only
+  const swappedImgs=[];
+  for(const img of editor.querySelectorAll('img')){
+    const src=img.getAttribute('src')||'';
+    if(/^data:image\/(webp|avif|bmp|tiff?|x-icon);/i.test(src)){
+      try{
+        const probe=new Image();
+        await new Promise((res,rej)=>{ probe.onload=res; probe.onerror=rej; probe.src=src; });
+        const cv=document.createElement('canvas');
+        cv.width=probe.naturalWidth||img.clientWidth||300; cv.height=probe.naturalHeight||img.clientHeight||200;
+        cv.getContext('2d').drawImage(probe,0,0);
+        swappedImgs.push([img,src]); img.setAttribute('src',cv.toDataURL('image/png'));
+      }catch(e){ /* keep original; drawingXml falls back to alt text */ }
+    }
+  }
   const zip=new JSZip();
   const rels=[]; const media=[]; let relSeq=10;
   const extraParts=[]; const extraSeq={chart:0,diagram:0,ole:0,embedding:0};
@@ -5503,13 +5720,17 @@ async function exportDocxBlob(title){
   let bookmarkSeq=0; const emittedBookmarks=new Set();
   let activeRels=rels;
   function addRel(type,target,mode){ const id='rId'+(++relSeq); activeRels.push({id,type,target,mode}); return id; }
+  const mediaCache=new Map();
   function imageRel(src){
-    const m=/^data:image\/(png|jpe?g|gif|bmp|webp|svg\+xml|x-emf|x-wmf);base64,(.+)$/.exec(src||'');
+    if(src&&mediaCache.has(src)) return mediaCache.get(src);
+    const m=/^data:image\/(png|jpe?g|gif|bmp|webp|svg\+xml|x-emf|x-wmf|tiff?);base64,(.+)$/.exec(src||'');
     if(!m) return null;
     const ext=m[1]==='jpeg'?'jpg':m[1]==='svg+xml'?'svg':m[1]==='x-emf'?'emf':m[1]==='x-wmf'?'wmf':m[1];
     const name='media/image'+(media.length+1)+'.'+ext;
     media.push({name,data:m[2]});
-    return addRel(R+'/image',name);
+    const rid=addRel(R+'/image',name);
+    mediaCache.set(src,rid);
+    return rid;
   }
   const colorXml=(hex,alpha)=>{
     const h=/^[0-9A-Fa-f]{6}$/.test(hex||'')?hex.toUpperCase():'000000';
@@ -5549,8 +5770,8 @@ async function exportDocxBlob(title){
   }
   function rPrXml(st){
     let x='';
-    if(st.bold) x+='<w:b/>';
-    if(st.italic) x+='<w:i/>';
+    if(st.bold) x+='<w:b/><w:bCs/>';
+    if(st.italic) x+='<w:i/><w:iCs/>';
     if(st.strike) x+='<w:strike/>';
     if(st.underline) x+='<w:u w:val="single"/>';
     if(st.color&&st.color!=='000000') x+='<w:color w:val="'+st.color+'"/>';
@@ -5561,6 +5782,7 @@ async function exportDocxBlob(title){
     if(st.caps) x+='<w:caps/>';
     if(st.smallCaps) x+='<w:smallCaps/>';
     if(st.vert) x+='<w:vertAlign w:val="'+st.vert+'"/>';
+    x+='<w:lang w:val="en-US" w:eastAsia="ja-JP"/>';
     return x?'<w:rPr>'+x+'</w:rPr>':'';
   }
   function styleOf(el,base){
@@ -5987,6 +6209,8 @@ async function exportDocxBlob(title){
       return Math.round(parseFloat(m[1])*(m[2]==='px'?15:20)); };
     let pPr='';
     if(opts.style) pPr+='<w:pStyle w:val="'+opts.style+'"/>';
+    pPr+='<w:keepLines/><w:widowControl/>';
+    if(opts.style&&/^Heading[1-6]$/.test(opts.style)) pPr+='<w:outlineLvl w:val="'+(parseInt(opts.style.slice(7),10)-1)+'"/>';
     if(el.dataset&&el.dataset.keepNext==='1') pPr+='<w:keepNext/>';
     if(opts.numId) pPr+='<w:numPr><w:ilvl w:val="'+opts.ilvl+'"/><w:numId w:val="'+opts.numId+'"/></w:numPr>';
     let borders='';
@@ -6089,8 +6313,9 @@ async function exportDocxBlob(title){
     const cols=Math.max(1,...rowCells.map(cells=>cells.reduce((m,c)=>Math.max(m,c.col+(c.span||1)),0)));
     const colEls=[...table.querySelectorAll(':scope > colgroup > col')];
     const gridCols=Array.from({length:cols},(_,i)=>{
-      const w=colEls[i]?parseFloat(colEls[i].style&&colEls[i].style.width):NaN;
-      return isNaN(w)?Math.floor(9000/cols):Math.round(w*15); });
+      const raw=colEls[i]&&colEls[i].style?String(colEls[i].style.width||''):''; const w=parseFloat(raw);
+      if(isNaN(w)) return Math.floor(9000/cols);
+      return /%$/.test(raw.trim())?Math.round(9000*w/100):Math.round(w*15); });
     const borderXml=(borders,sides)=>sides.map(side=>{
       const b=borders&&borders[side];
       if(!b) return '<w:'+side+' w:val="single" w:sz="4" w:color="D1D5DB"/>';
@@ -6099,12 +6324,13 @@ async function exportDocxBlob(title){
     }).join('');
     const tblBorders=parseDatasetJson(table,'tblBorders');
     const tblCellMar=parseDatasetJson(table,'tblCellMar');
-    let x='<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>'
+    let x='<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'
       +borderXml(tblBorders,['top','left','bottom','right','insideH','insideV'])
       +'</w:tblBorders>'
       +(tblCellMar?'<w:tblCellMar>'+['top','left','bottom','right']
           .filter(side=>tblCellMar[side]!==undefined&&tblCellMar[side]!==null)
           .map(side=>'<w:'+side+' w:w="'+esc(tblCellMar[side])+'" w:type="dxa"/>').join('')+'</w:tblCellMar>':'')
+      +'<w:tblLayout w:type="fixed"/><w:tblLook w:firstRow="1" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/>'
       +(table.dataset&&table.dataset.author!==undefined&&table.classList.contains('docx-tc-change')
           ?'<w:tblPrChange w:id="'+(++revSeq)+'" w:author="'+esc(table.dataset.author||'ComfyOffice Notes')
             +'" w:date="'+esc(table.dataset.date||new Date().toISOString())+'"><w:tblPr/></w:tblPrChange>':'')
@@ -6113,14 +6339,14 @@ async function exportDocxBlob(title){
       const tr=rows[r];
       const isHead=!!(tr&&tr.parentElement&&tr.parentElement.tagName==='THEAD');
       const trChange=tr&&tr.classList&&tr.classList.contains('docx-tc-change');
-      x+='<w:tr>'+((isHead||trChange)?'<w:trPr>'+(isHead?'<w:tblHeader/>':'')
+      x+='<w:tr><w:trPr><w:cantSplit/>'+(isHead?'<w:tblHeader/>':'')
         +(trChange?'<w:trPrChange w:id="'+(++revSeq)+'" w:author="'+esc(tr.dataset.author||'ComfyOffice Notes')
           +'" w:date="'+esc(tr.dataset.date||new Date().toISOString())+'"><w:trPr/></w:trPrChange>':'')
-        +'</w:trPr>':'');
+        +'</w:trPr>';
       cells.forEach(c=>{
         if(c.cont){ x+='<w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc>'; return; }
         const bg=rgbHex(getComputedStyle(c.cell).backgroundColor);
-        const cellW=parseFloat(c.cell.style&&c.cell.style.width);
+        const cellWRaw=c.cell.style?String(c.cell.style.width||''):''; const cellW=parseFloat(cellWRaw);
         const vAlign=(c.cell.style&&c.cell.style.verticalAlign)||'';
         const tcBorders=parseDatasetJson(c.cell,'tcBorders');
         const cellPat=parseDatasetJson(c.cell,'shdPattern');
@@ -6129,7 +6355,7 @@ async function exportDocxBlob(title){
         const revAttrs=' w:id="'+(++revSeq)+'" w:author="'+esc(c.cell.dataset.author||'ComfyOffice Notes')
           +'" w:date="'+esc(c.cell.dataset.date||new Date().toISOString())+'"';
         x+='<w:tc><w:tcPr>'
-          +(!isNaN(cellW)&&cellW>0?'<w:tcW w:w="'+Math.round(cellW*15)+'" w:type="dxa"/>':'')
+          +'<w:tcW w:w="'+(!isNaN(cellW)&&cellW>0?(/%$/.test(cellWRaw.trim())?Math.round(9000*cellW/100):Math.round(cellW*15)):gridCols.slice(c.col,c.col+(c.span||1)).reduce((s,w)=>s+w,0))+'" w:type="dxa"/>'
           +(c.span>1?'<w:gridSpan w:val="'+c.span+'"/>':'')
           +(c.rowspan>1?'<w:vMerge w:val="restart"/>':'')
           +(tcBorders?'<w:tcBorders>'+borderXml(tcBorders,['top','left','bottom','right'])+'</w:tcBorders>':'')
@@ -6426,6 +6652,7 @@ async function exportDocxBlob(title){
     +(hasEven?'<w:evenAndOddHeaders/>':'')
     +notePrXml('footnote')+notePrXml('endnote')
     +(hasToc?'<w:updateFields w:val="true"/>':'')
+    +'<w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/>'
     +'<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>';
   const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
     +'<w:document '+PART_NS+'>'
@@ -6433,10 +6660,10 @@ async function exportDocxBlob(title){
     +'<w:body>'+bodyXml
     +sectPrXml(sectionCount-1,finalMarker?finalMarker.dataset:{},true)
     +'</w:body></w:document>';
-  const heading=(n,sz,col)=>'<w:style w:type="paragraph" w:styleId="Heading'+n+'"><w:name w:val="heading '+n+'"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="'+(n-1)+'"/></w:pPr><w:rPr><w:b/><w:color w:val="'+col+'"/><w:sz w:val="'+sz+'"/></w:rPr></w:style>';
+  const heading=(n,sz,col)=>'<w:style w:type="paragraph" w:styleId="Heading'+n+'"><w:name w:val="heading '+n+'"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="9"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:widowControl/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="'+(n-1)+'"/></w:pPr><w:rPr><w:b/><w:color w:val="'+col+'"/><w:sz w:val="'+sz+'"/></w:rPr></w:style>';
   const stylesXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="'+W+'">'
-    +'<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Yu Gothic"/><w:sz w:val="22"/></w:rPr></w:rPrDefault>'
-    +'<w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
+    +'<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Yu Gothic" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-US" w:eastAsia="ja-JP"/></w:rPr></w:rPrDefault>'
+    +'<w:pPrDefault><w:pPr><w:widowControl/><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
     +'<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
     +heading(1,32,'2E74B5')+heading(2,26,'2E74B5')+heading(3,24,'1F4E79')+heading(4,22,'2E74B5')+heading(5,22,'2E74B5')+heading(6,22,'595959')
     +'<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="720"/></w:pPr><w:rPr><w:i/><w:color w:val="404040"/></w:rPr></w:style>'
@@ -6449,6 +6676,10 @@ async function exportDocxBlob(title){
     +'<w:style w:type="character" w:styleId="EndnoteReference"><w:name w:val="endnote reference"/><w:rPr><w:vertAlign w:val="superscript"/></w:rPr></w:style>'
     +'<w:style w:type="paragraph" w:styleId="CommentText"><w:name w:val="annotation text"/><w:basedOn w:val="Normal"/><w:rPr><w:sz w:val="20"/></w:rPr></w:style>'
     +'<w:style w:type="character" w:styleId="CommentReference"><w:name w:val="annotation reference"/><w:rPr><w:sz w:val="16"/></w:rPr></w:style>'
+    +'<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="60"/></w:pPr><w:rPr><w:sz w:val="56"/><w:szCs w:val="56"/><w:color w:val="1F3864"/></w:rPr></w:style>'
+    +'<w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:rPr><w:sz w:val="28"/><w:color w:val="595959"/></w:rPr></w:style>'
+    +'<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:left="720"/></w:pPr></w:style>'
+    +'<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4" w:color="D1D5DB"/><w:left w:val="single" w:sz="4" w:color="D1D5DB"/><w:bottom w:val="single" w:sz="4" w:color="D1D5DB"/><w:right w:val="single" w:sz="4" w:color="D1D5DB"/><w:insideH w:val="single" w:sz="4" w:color="D1D5DB"/><w:insideV w:val="single" w:sz="4" w:color="D1D5DB"/></w:tblBorders></w:tblPr></w:style>'
     +'<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>'
     +'</w:styles>';
   const lvl=(fmt,text)=>{ let x=''; for(let i=0;i<9;i++) x+='<w:lvl w:ilvl="'+i+'"><w:start w:val="1"/><w:numFmt w:val="'+fmt+'"/><w:lvlText w:val="'+text+'"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="'+(720*(i+1))+'" w:hanging="360"/></w:pPr></w:lvl>'; return x; };
@@ -6465,7 +6696,7 @@ async function exportDocxBlob(title){
   const contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
     +'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
     +'<Default Extension="xml" ContentType="application/xml"/>'
-    +exts.map(e=>'<Default Extension="'+e+'" ContentType="'+(e==='jpg'?'image/jpeg':e==='svg'?'image/svg+xml':e==='emf'?'image/x-emf':e==='wmf'?'image/x-wmf':e==='bin'?'application/vnd.openxmlformats-officedocument.oleObject':e==='xlsx'?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'image/'+e)+'"/>').join('')
+    +exts.map(e=>'<Default Extension="'+e+'" ContentType="'+(e==='jpg'?'image/jpeg':e==='svg'?'image/svg+xml':e==='emf'?'image/x-emf':e==='wmf'?'image/x-wmf':e==='tif'||e==='tiff'?'image/tiff':e==='bin'?'application/vnd.openxmlformats-officedocument.oleObject':e==='xlsx'?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'image/'+e)+'"/>').join('')
     +extraParts.filter(p=>p.contentType).map(p=>'<Override PartName="/'+p.name+'" ContentType="'+p.contentType+'"/>').join('')
     +'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
     +'<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
@@ -6477,17 +6708,26 @@ async function exportDocxBlob(title){
     +hfParts.map(h=>'<Override PartName="/word/'+h.name+'" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.'+h.kind+'+xml"/>').join('')
     +'<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>'
     +'<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+    +'<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>'
     +'</Types>';
   const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
     +'<Relationship Id="rId1" Type="'+R+'/officeDocument" Target="word/document.xml"/>'
-    +'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>';
+    +'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+    +'<Relationship Id="rId3" Type="'+R+'/extended-properties" Target="docProps/app.xml"/></Relationships>';
   const docRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
     +'<Relationship Id="rId1" Type="'+R+'/styles" Target="styles.xml"/>'
     +'<Relationship Id="rId2" Type="'+R+'/numbering" Target="numbering.xml"/>'
     +rels.map(r=>'<Relationship Id="'+r.id+'" Type="'+r.type+'" Target="'+esc(r.target)+'"'+(r.mode?' TargetMode="'+r.mode+'"':'')+'/>').join('')
     +'</Relationships>';
-  const core='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">'
-    +'<dc:title>'+esc(title||'Document')+'</dc:title><dc:creator>ComfyOffice Notes</dc:creator></cp:coreProperties>';
+  const nowIso=new Date().toISOString();
+  const core='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+    +'<dc:title>'+esc(title||'Document')+'</dc:title><dc:creator>ComfyOffice Notes</dc:creator><cp:lastModifiedBy>ComfyOffice Notes</cp:lastModifiedBy>'
+    +'<dcterms:created xsi:type="dcterms:W3CDTF">'+nowIso+'</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">'+nowIso+'</dcterms:modified>'
+    +'<dc:language>en-US</dc:language></cp:coreProperties>';
+  const wordCount=(editor.innerText||'').split(/\s+/).filter(Boolean).length;
+  const appXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">'
+    +'<Application>ComfyOffice Notes</Application><AppVersion>3.1</AppVersion><Words>'+wordCount+'</Words>'
+    +'<Paragraphs>'+editor.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li').length+'</Paragraphs></Properties>';
   zip.file('[Content_Types].xml',contentTypes);
   zip.folder('_rels').file('.rels',rootRels);
   const word=zip.folder('word');
@@ -6516,17 +6756,1105 @@ async function exportDocxBlob(title){
     }
   });
   zip.folder('docProps').file('core.xml',core);
-  return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
+  zip.folder('docProps').file('app.xml',appXml);
+  const outBlob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
+  swappedImgs.forEach(([img,src])=>img.setAttribute('src',src));
+  return outBlob;
 }
 window.__notesDocx={importDocx,exportDocxBlob};
 })();
 
 </script>
 
+    <!-- ComfyOffice Notes v3.1: multi-document, reading time, print preview,
+         H1-H6 / table-cell / image-resize tools, P2P co-editing (manual WebRTC
+         signaling + block-level LWW CRDT-style sync, AES-GCM, presence, reconnect) -->
+    <script>
+    (function () {
+        'use strict';
+        const $ = id => document.getElementById(id);
+        const editorEl = () => $('editor');
+        const uid = p => (p || 'id') + '-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])));
+        function toast(msg, type) { try { showToast(msg, type || 'info'); } catch (e) {} }
+        function touch() { // mark document changed through the existing autosave path
+            try { userEdited = true; markDirty(); updateStatistics(); } catch (e) {}
+            scheduleDocCapture(); scheduleBroadcast();
+        }
+
+        /* ================= Reading time (status bar) ================= */
+        function readingStats() {
+            const text = editorEl().innerText || editorEl().textContent || '';
+            const latin = (text.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g) || []).length;
+            const cjk = (text.match(/[぀-ヿ㐀-鿿豈-﫿]/g) || []).length;
+            const minutes = text.trim() ? Math.max(1, Math.ceil(Math.max(latin / 200, cjk / 500))) : 0;
+            const speak = text.trim() ? Math.max(1, Math.ceil(Math.max(latin / 150, cjk / 350))) : 0;
+            return { latin, cjk, minutes, speak };
+        }
+        function updateReadingTime() {
+            const el = $('stat-reading-time'); if (!el) return;
+            const r = readingStats();
+            el.textContent = r.minutes ? (r.minutes + ' min read') : '0 min read';
+            el.title = 'Estimated reading time ' + r.minutes + ' min (200 wpm / 500 CJK chars per min); speaking time about ' + r.speak + ' min';
+            const m = $('modal-stat-reading-time');
+            if (m) m.textContent = r.minutes + ' min (speaking ~' + r.speak + ' min)';
+        }
+
+        /* ================= Multi-document ================= */
+        const DOCS_KEY = 'comfyoffice-notes-docs-v31';
+        let docsState = null;       // {activeId, docs:[{id,title,html,settings,createdAt,updatedAt}]}
+        let docsReady = false;
+        let captureTimer = null, applyingDoc = false;
+        const activeDoc = () => docsState && docsState.docs.find(d => d.id === docsState.activeId);
+        async function persistDocs() {
+            if (!docsState) return;
+            try { await storagePut(DOCS_KEY, docsState); } catch (e) { /* storage full etc: legacy autosave still holds active doc */ }
+        }
+        function captureActive() {
+            const d = activeDoc(); if (!d || applyingDoc) return;
+            d.title = $('doc-title').value;
+            d.html = cleanEditorHtml();
+            try { d.settings = currentSettings(); } catch (e) {}
+            d.updatedAt = Date.now();
+            renderDocTabs();
+        }
+        function scheduleDocCapture() {
+            if (!docsReady || applyingDoc) return;
+            clearTimeout(captureTimer);
+            captureTimer = setTimeout(() => { captureActive(); persistDocs(); }, 600);
+        }
+        function flushDocs() { if (docsReady) { captureActive(); persistDocs(); } }
+        function renderDocTabs() {
+            const bar = $('doc-tabs'); if (!bar || !docsState) return;
+            bar.innerHTML = '';
+            docsState.docs.forEach(d => {
+                const tab = document.createElement('div');
+                tab.className = 'doc-tab' + (d.id === docsState.activeId ? ' doc-tab-active' : '');
+                tab.title = (d.title || 'Untitled') + ' — click to open, double-click to rename';
+                const label = document.createElement('button');
+                label.type = 'button'; label.className = 'doc-tab-label';
+                label.textContent = (d.title || 'Untitled').replace(/\.(docx?|html?|md|txt)$/i, '');
+                label.addEventListener('click', () => switchDocument(d.id));
+                label.addEventListener('dblclick', () => renameDocument(d.id));
+                const x = document.createElement('button');
+                x.type = 'button'; x.className = 'doc-tab-x'; x.textContent = '×';
+                x.title = 'Delete document'; x.setAttribute('aria-label', 'Delete ' + (d.title || 'document'));
+                x.addEventListener('click', ev => { ev.stopPropagation(); deleteDocument(d.id); });
+                tab.append(label, x);
+                bar.appendChild(tab);
+            });
+            const count = $('doc-count');
+            if (count) count.textContent = docsState.docs.length + (docsState.docs.length === 1 ? ' document' : ' documents');
+        }
+        function loadIntoEditor(d) {
+            applyingDoc = true;
+            try {
+                editorEl().innerHTML = sanitizeHtml(d.html || '<p><br></p>');
+                $('doc-title').value = d.title || 'Untitled.doc';
+                if (d.settings) applySettings(d.settings);
+            } finally { applyingDoc = false; }
+            try { highlightAllCodeBlocks(); } catch (e) {}
+            updateStatistics(); updateReadingTime();
+            try { refreshOutline(); refreshCommentsPanel(); } catch (e) {}
+            hideTableToolbar(); deselectImage();
+            // reset CRDT state for the newly shown document
+            crdtResetAll();
+        }
+        function switchDocument(id) {
+            if (!docsReady || id === docsState.activeId) return;
+            if (p2p.pc || p2p.dc) { disconnectP2P(true); toast('P2P session ended because the document changed', 'warning'); }
+            captureActive();
+            const d = docsState.docs.find(x => x.id === id); if (!d) return;
+            docsState.activeId = id;
+            loadIntoEditor(d);
+            renderDocTabs(); persistDocs();
+            try { userEdited = true; markDirty(); } catch (e) {} // sync legacy autosave to this doc
+            editorEl().focus();
+        }
+        function newDocument(templateHtml, title) {
+            if (!docsReady) return null;
+            if (p2p.pc || p2p.dc) { disconnectP2P(true); toast('P2P session ended because the document changed', 'warning'); }
+            captureActive();
+            const n = docsState.docs.length + 1;
+            const d = { id: uid('doc'), title: title || ('Untitled ' + n + '.doc'),
+                html: templateHtml || '<h1>Untitled</h1><p><br></p>',
+                settings: (() => { try { return currentSettings(); } catch (e) { return null; } })(),
+                createdAt: Date.now(), updatedAt: Date.now() };
+            docsState.docs.push(d); docsState.activeId = d.id;
+            loadIntoEditor(d); renderDocTabs(); persistDocs();
+            try { userEdited = true; markDirty(); } catch (e) {}
+            toggleBackstage(false);
+            editorEl().focus();
+            return d;
+        }
+        function duplicateDocument(id) {
+            if (!docsReady) return;
+            captureActive();
+            const src = docsState.docs.find(d => d.id === (id || docsState.activeId)); if (!src) return;
+            const copy = JSON.parse(JSON.stringify(src));
+            copy.id = uid('doc');
+            copy.title = (src.title || 'Untitled').replace(/(\.[^.]+)?$/, ' copy$1');
+            copy.createdAt = copy.updatedAt = Date.now();
+            docsState.docs.splice(docsState.docs.indexOf(src) + 1, 0, copy);
+            renderDocTabs(); persistDocs(); renderDocManager();
+            toast('Duplicated as ' + copy.title, 'success');
+        }
+        function deleteDocument(id) {
+            if (!docsReady) return;
+            const d = docsState.docs.find(x => x.id === id); if (!d) return;
+            if (!confirm('Delete "' + (d.title || 'Untitled') + '"? This removes it from local storage.')) return;
+            const wasActive = id === docsState.activeId;
+            docsState.docs = docsState.docs.filter(x => x.id !== id);
+            if (!docsState.docs.length) {
+                docsState.docs.push({ id: uid('doc'), title: 'Untitled.doc', html: '<p><br></p>', settings: null, createdAt: Date.now(), updatedAt: Date.now() });
+            }
+            if (wasActive) {
+                docsState.activeId = docsState.docs[0].id;
+                loadIntoEditor(docsState.docs[0]);
+                try { userEdited = true; markDirty(); } catch (e) {}
+            }
+            renderDocTabs(); persistDocs(); renderDocManager();
+        }
+        function renameDocument(id) {
+            const d = docsState && docsState.docs.find(x => x.id === id); if (!d) return;
+            const name = prompt('Document name', d.title || 'Untitled');
+            if (name === null || !name.trim()) return;
+            d.title = name.trim(); d.updatedAt = Date.now();
+            if (id === docsState.activeId) { $('doc-title').value = d.title; try { userEdited = true; markDirty(); } catch (e) {} }
+            renderDocTabs(); persistDocs(); renderDocManager();
+        }
+        function openDocManager() { renderDocManager(); $('docs-modal').classList.remove('hidden'); }
+        function closeDocManager() { $('docs-modal').classList.add('hidden'); }
+        function renderDocManager() {
+            const list = $('docs-list'); if (!list || !docsState) return;
+            captureActive();
+            list.innerHTML = '';
+            [...docsState.docs].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).forEach(d => {
+                const words = (String(d.html || '').replace(/<[^>]+>/g, ' ').match(/\S+/g) || []).length;
+                const row = document.createElement('div'); row.className = 'doc-row';
+                const info = document.createElement('div'); info.className = 'doc-row-info';
+                const t = document.createElement('div'); t.className = 'doc-row-title';
+                t.textContent = (d.title || 'Untitled') + (d.id === docsState.activeId ? '  (open)' : '');
+                const meta = document.createElement('div'); meta.className = 'doc-row-meta';
+                meta.textContent = words + ' words · updated ' + new Date(d.updatedAt || d.createdAt || Date.now()).toLocaleString();
+                info.append(t, meta);
+                const mk = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'v31-btn'; b.textContent = label; b.addEventListener('click', fn); return b; };
+                row.append(info,
+                    mk('Open', () => { switchDocument(d.id); closeDocManager(); }),
+                    mk('Rename', () => renameDocument(d.id)),
+                    mk('Duplicate', () => duplicateDocument(d.id)),
+                    mk('Delete', () => deleteDocument(d.id)));
+                list.appendChild(row);
+            });
+        }
+        async function initDocs() {
+            // wait for the existing autosave restore so migration captures the real document
+            for (let i = 0; i < 60; i++) {
+                try { if (restoreComplete) break; } catch (e) { break; }
+                await new Promise(r => setTimeout(r, 100));
+            }
+            let stored = null;
+            try { stored = await storageGet(DOCS_KEY); } catch (e) {}
+            if (stored && Array.isArray(stored.docs) && stored.docs.length && stored.docs.every(d => d && typeof d.html === 'string')) {
+                docsState = stored;
+                if (!docsState.docs.some(d => d.id === docsState.activeId)) docsState.activeId = docsState.docs[0].id;
+                // legacy autosave mirrors the active doc and may be a few hundred ms fresher
+                const d = activeDoc();
+                d.title = $('doc-title').value; d.html = cleanEditorHtml(); d.updatedAt = Date.now();
+            } else {
+                const d = { id: uid('doc'), title: $('doc-title').value || 'Untitled.doc', html: cleanEditorHtml(),
+                    settings: (() => { try { return currentSettings(); } catch (e) { return null; } })(),
+                    createdAt: Date.now(), updatedAt: Date.now() };
+                docsState = { activeId: d.id, docs: [d] };
+            }
+            docsReady = true;
+            renderDocTabs(); persistDocs(); updateReadingTime(); crdtResetBaseline();
+        }
+        window.__notesDocs = {
+            list: () => docsState ? docsState.docs.map(d => ({ id: d.id, title: d.title, updatedAt: d.updatedAt })) : [],
+            activeId: () => docsState && docsState.activeId,
+            switchDocument, newDocument, duplicateDocument, deleteDocument, renameDocument, openDocManager,
+            exportAll: () => { captureActive(); return docsState ? JSON.parse(JSON.stringify(docsState)) : null; },
+            importAll: async (state) => {
+                if (!state || !Array.isArray(state.docs) || !state.docs.length) return false;
+                docsState = { activeId: state.activeId, docs: state.docs.filter(d => d && typeof d.html === 'string').map(d => ({
+                    id: d.id || uid('doc'), title: d.title || 'Untitled.doc', html: sanitizeHtml(d.html),
+                    settings: d.settings || null, createdAt: d.createdAt || Date.now(), updatedAt: d.updatedAt || Date.now() })) };
+                if (!docsState.docs.some(d => d.id === docsState.activeId)) docsState.activeId = docsState.docs[0].id;
+                docsReady = true;
+                loadIntoEditor(activeDoc()); renderDocTabs(); await persistDocs();
+                return true;
+            }
+        };
+
+        /* ================= Headings H1-H6 ================= */
+        function applyHeadingLevel(n) {
+            if (n >= 1 && n <= 6) applyHeading('h' + n);
+            else applyHeading('p');
+            scheduleDocCapture(); scheduleBroadcast();
+        }
+
+        /* ================= Table cell editing ================= */
+        let currentCell = null;
+        function cellOf(node) {
+            let n = node && node.nodeType !== 1 ? node.parentElement : node;
+            const c = n && n.closest ? n.closest('td,th') : null;
+            return c && editorEl().contains(c) ? c : null;
+        }
+        function tableRows(table) { return [...table.querySelectorAll(':scope > thead > tr, :scope > tbody > tr, :scope > tr')]; }
+        function colIndexOf(cell) {
+            let idx = 0;
+            for (const c of cell.parentElement.children) { if (c === cell) break; idx += c.colSpan || 1; }
+            return idx;
+        }
+        function cellAtCol(row, col) {
+            let idx = 0;
+            for (const c of row.children) { const span = c.colSpan || 1; if (col >= idx && col < idx + span) return c; idx += span; }
+            return null;
+        }
+        function newCellLike(cell) {
+            const td = document.createElement(cell && cell.tagName === 'TH' ? 'th' : 'td');
+            td.className = 'border border-gray-300 p-2 min-w-[50px]';
+            td.innerHTML = '&nbsp;';
+            return td;
+        }
+        function focusCell(cell) {
+            if (!cell) return;
+            editorEl().focus();
+            const sel = window.getSelection(); const range = document.createRange();
+            range.selectNodeContents(cell); range.collapse(true);
+            sel.removeAllRanges(); sel.addRange(range);
+            currentCell = cell; positionTableToolbar();
+        }
+        function tableOp(op) {
+            const cell = currentCell && editorEl().contains(currentCell) ? currentCell : cellOf(window.getSelection().anchorNode);
+            if (!cell) { toast('Place the cursor in a table cell first', 'warning'); return; }
+            const table = cell.closest('table'); const row = cell.parentElement;
+            const rows = tableRows(table); const ri = rows.indexOf(row); const ci = colIndexOf(cell);
+            const colCount = Math.max(...rows.map(r => [...r.children].reduce((s, c) => s + (c.colSpan || 1), 0)));
+            let focusTarget = cell;
+            if (op === 'row-above' || op === 'row-below') {
+                const tr = document.createElement('tr');
+                for (let i = 0; i < colCount; i++) tr.appendChild(newCellLike(cell));
+                row.parentElement.insertBefore(tr, op === 'row-above' ? row : row.nextSibling);
+                focusTarget = tr.children[Math.min(ci, tr.children.length - 1)];
+            } else if (op === 'col-left' || op === 'col-right') {
+                rows.forEach(r => {
+                    const ref = cellAtCol(r, ci);
+                    const td = newCellLike(ref || cell);
+                    if (!ref) r.appendChild(td);
+                    else if (op === 'col-left') r.insertBefore(td, ref);
+                    else r.insertBefore(td, ref.nextSibling);
+                });
+                focusTarget = cellAtCol(rows[ri], op === 'col-left' ? ci : ci + 1) || cell;
+            } else if (op === 'delete-row') {
+                if (rows.length <= 1) { table.remove(); hideTableToolbar(); touch(); return; }
+                const next = rows[ri + 1] || rows[ri - 1];
+                row.remove(); focusTarget = cellAtCol(next, ci) || next.children[0];
+            } else if (op === 'delete-col') {
+                if (colCount <= 1) { table.remove(); hideTableToolbar(); touch(); return; }
+                rows.forEach(r => { const c = cellAtCol(r, ci); if (c) { if ((c.colSpan || 1) > 1) c.colSpan -= 1; else c.remove(); } });
+                const r2 = tableRows(table)[Math.min(ri, rows.length - 1)];
+                focusTarget = r2 && (cellAtCol(r2, ci) || r2.children[r2.children.length - 1]);
+            } else if (op === 'merge-right') {
+                const next = cell.nextElementSibling;
+                if (!next) { toast('No cell to the right to merge with', 'warning'); return; }
+                cell.colSpan = (cell.colSpan || 1) + (next.colSpan || 1);
+                if (next.textContent.replace(/ /g, '').trim()) cell.innerHTML += ' ' + next.innerHTML;
+                next.remove();
+            } else if (op === 'merge-down') {
+                const belowRow = rows[ri + 1];
+                const below = belowRow && cellAtCol(belowRow, ci);
+                if (!below || below === cell) { toast('No cell below to merge with', 'warning'); return; }
+                cell.rowSpan = (cell.rowSpan || 1) + (below.rowSpan || 1);
+                if (below.textContent.replace(/ /g, '').trim()) cell.innerHTML += '<br>' + below.innerHTML;
+                below.remove();
+            } else if (op === 'split') {
+                if ((cell.colSpan || 1) > 1) {
+                    const span = cell.colSpan; cell.colSpan = 1;
+                    for (let i = 1; i < span; i++) row.insertBefore(newCellLike(cell), cell.nextSibling);
+                } else if ((cell.rowSpan || 1) > 1) {
+                    const span = cell.rowSpan; cell.rowSpan = 1;
+                    for (let i = 1; i < span && rows[ri + i]; i++) {
+                        const r = rows[ri + i]; const ref = cellAtCol(r, ci);
+                        r.insertBefore(newCellLike(cell), ref || null);
+                    }
+                } else { toast('Cell is not merged', 'warning'); return; }
+            } else if (op === 'header-row') {
+                const first = rows[0]; if (!first) return;
+                const toTh = ![...first.children].every(c => c.tagName === 'TH');
+                [...first.children].forEach(c => {
+                    const n = document.createElement(toTh ? 'th' : 'td');
+                    n.className = c.className; n.innerHTML = c.innerHTML;
+                    if (c.colSpan > 1) n.colSpan = c.colSpan;
+                    if (c.rowSpan > 1) n.rowSpan = c.rowSpan;
+                    if (c.getAttribute('style')) n.setAttribute('style', c.getAttribute('style'));
+                    c.replaceWith(n); if (c === cell) focusTarget = n;
+                });
+                // keep thead semantics for DOCX header repeat
+                let thead = table.querySelector(':scope > thead');
+                if (toTh && !thead) {
+                    thead = document.createElement('thead');
+                    table.insertBefore(thead, table.firstChild); thead.appendChild(first);
+                } else if (!toTh && thead && first.parentElement === thead) {
+                    let tbody = table.querySelector(':scope > tbody');
+                    if (!tbody) { tbody = document.createElement('tbody'); table.appendChild(tbody); }
+                    tbody.insertBefore(first, tbody.firstChild); if (!thead.children.length) thead.remove();
+                }
+            } else if (op === 'delete-table') {
+                if (!confirm('Delete this table?')) return;
+                table.remove(); hideTableToolbar(); touch(); return;
+            }
+            touch();
+            if (focusTarget && editorEl().contains(focusTarget)) focusCell(focusTarget);
+            positionTableToolbar();
+        }
+        function setCellShading(color) {
+            const cell = currentCell; if (!cell) return;
+            if (color) cell.style.backgroundColor = color; else cell.style.removeProperty('background-color');
+            touch();
+        }
+        function setCellAlign(align) {
+            const cell = currentCell; if (!cell) return;
+            cell.style.textAlign = align; touch(); positionTableToolbar();
+        }
+        function positionTableToolbar() {
+            const bar = $('table-toolbar'); if (!bar) return;
+            if (!currentCell || !editorEl().contains(currentCell)) { bar.classList.add('hidden'); return; }
+            const r = currentCell.getBoundingClientRect();
+            bar.classList.remove('hidden');
+            const bw = bar.offsetWidth || 520;
+            bar.style.left = Math.max(8, Math.min(window.innerWidth - bw - 8, r.left)) + 'px';
+            bar.style.top = Math.max(8, r.top - (bar.offsetHeight || 36) - 6) + 'px';
+            const addr = $('table-cell-addr');
+            if (addr) {
+                const rows = tableRows(currentCell.closest('table'));
+                addr.textContent = 'R' + (rows.indexOf(currentCell.parentElement) + 1) + 'C' + (colIndexOf(currentCell) + 1);
+            }
+        }
+        function hideTableToolbar() { currentCell = null; const b = $('table-toolbar'); if (b) b.classList.add('hidden'); }
+
+        /* ================= Image resize / edit ================= */
+        let selectedImg = null;
+        function deselectImage() {
+            if (selectedImg) selectedImg.classList.remove('v31-img-selected');
+            selectedImg = null;
+            const bar = $('image-toolbar'); if (bar) bar.classList.add('hidden');
+            const h = $('image-resize-handle'); if (h) h.classList.add('hidden');
+        }
+        function selectImage(img) {
+            deselectImage();
+            selectedImg = img;
+            img.classList.add('v31-img-selected');
+            positionImageTools();
+        }
+        function positionImageTools() {
+            const bar = $('image-toolbar'), handle = $('image-resize-handle');
+            if (!selectedImg || !editorEl().contains(selectedImg)) { deselectImage(); return; }
+            const r = selectedImg.getBoundingClientRect();
+            bar.classList.remove('hidden'); handle.classList.remove('hidden');
+            const bw = bar.offsetWidth || 460;
+            bar.style.left = Math.max(8, Math.min(window.innerWidth - bw - 8, r.left)) + 'px';
+            bar.style.top = Math.max(8, r.top - (bar.offsetHeight || 38) - 6) + 'px';
+            handle.style.left = (r.right - 9) + 'px';
+            handle.style.top = (r.bottom - 9) + 'px';
+            const slider = $('image-width-slider'), label = $('image-width-label');
+            if (slider) slider.value = Math.round(r.width);
+            if (label) label.textContent = Math.round(r.width) + '×' + Math.round(r.height) + 'px';
+        }
+        function resizeImageTo(px) {
+            if (!selectedImg) return;
+            const maxW = editorEl().clientWidth - 32;
+            const w = Math.max(40, Math.min(maxW, Math.round(px)));
+            selectedImg.style.width = w + 'px';
+            selectedImg.style.height = 'auto';
+            selectedImg.setAttribute('width', String(w));
+            selectedImg.removeAttribute('height');
+            positionImageTools();
+        }
+        function imageOp(op, arg) {
+            if (!selectedImg) return;
+            const img = selectedImg;
+            if (op === 'pct') {
+                const wrap = img.closest('div,p,figure') || editorEl();
+                resizeImageTo((wrap.clientWidth || editorEl().clientWidth) * arg / 100);
+            } else if (op === 'align') {
+                const wrap = img.closest('div,p,figure');
+                img.style.float = arg === 'left' || arg === 'right' ? arg : '';
+                img.style.display = arg === 'center' ? 'block' : 'inline-block';
+                img.style.marginLeft = arg === 'center' ? 'auto' : (arg === 'right' ? '12px' : '');
+                img.style.marginRight = arg === 'center' ? 'auto' : (arg === 'left' ? '12px' : '');
+                if (wrap && arg === 'center') wrap.style.textAlign = 'center';
+            } else if (op === 'alt') {
+                const alt = prompt('Image alt text (also used as the DOCX picture description)', img.alt || '');
+                if (alt === null) return;
+                img.alt = alt;
+            } else if (op === 'caption') {
+                const wrap = img.parentElement;
+                let cap = wrap && wrap.querySelector(':scope > p, :scope > figcaption');
+                if (cap && cap !== img) { cap.remove(); }
+                else {
+                    cap = document.createElement('p');
+                    cap.className = 'text-xs text-gray-500 mt-1 italic';
+                    cap.textContent = img.alt && img.alt !== 'Inserted image' ? img.alt : 'Figure: caption';
+                    img.after(cap);
+                }
+            } else if (op === 'delete') {
+                const wrap = img.parentElement;
+                if (wrap && wrap.children.length <= 2 && wrap !== editorEl()) wrap.remove(); else img.remove();
+                deselectImage(); touch(); return;
+            }
+            touch(); positionImageTools();
+        }
+        function initImageDrag() {
+            const handle = $('image-resize-handle'); if (!handle) return;
+            handle.addEventListener('pointerdown', e => {
+                if (!selectedImg) return;
+                e.preventDefault(); e.stopPropagation();
+                const startX = e.clientX, startW = selectedImg.getBoundingClientRect().width;
+                const move = ev => resizeImageTo(startW + (ev.clientX - startX));
+                const up = () => {
+                    document.removeEventListener('pointermove', move);
+                    document.removeEventListener('pointerup', up);
+                    touch();
+                };
+                document.addEventListener('pointermove', move);
+                document.addEventListener('pointerup', up);
+            });
+        }
+
+        /* ================= Print preview ================= */
+        let printZoomFit = true;
+        function printSettings() {
+            let pw = 816, ph = 1056;
+            try { [pw, ph] = pageDimensions(); } catch (e) {}
+            const marginPx = { narrow: 48, moderate: 72, wide: 120, normal: 96 }[marginKey] || 96;
+            return { pw, ph, marginPx };
+        }
+        function buildPrintPreview() {
+            const { pw, ph, marginPx } = printSettings();
+            // split top-level blocks into pages at explicit page breaks
+            const clone = editorEl().cloneNode(true);
+            clone.querySelectorAll('.word-highlight').forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
+            clone.querySelectorAll('.v31-img-selected').forEach(m => m.classList.remove('v31-img-selected'));
+            const pages = [[]];
+            [...clone.childNodes].forEach(node => {
+                if (node.nodeType === 1 && node.classList && node.classList.contains('page-break')) pages.push([]);
+                else pages[pages.length - 1].push(node);
+            });
+            const wm = (typeof watermarkText !== 'undefined' && watermarkText !== 'NONE')
+                ? '<div class="wm">' + esc(watermarkText) + '</div>' : '';
+            const css =
+                '@page{size:' + (pw / 96) + 'in ' + (ph / 96) + 'in;margin:0}' +
+                '*{box-sizing:border-box}body{margin:0;background:#525659;font-family:"Segoe UI",Arial,sans-serif;color:#242424}' +
+                '.sheet{background:#fff;margin:18px auto;box-shadow:0 2px 12px rgba(0,0,0,.45);position:relative;overflow:hidden;' +
+                'width:' + pw + 'px;min-height:' + ph + 'px;padding:' + marginPx + 'px}' +
+                '.sheet .pageno{position:absolute;bottom:22px;left:0;right:0;text-align:center;font-size:11px;color:#888}' +
+                '.wm{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%) rotate(-45deg);font-size:80px;font-weight:900;color:rgba(200,200,200,.35);white-space:nowrap;pointer-events:none}' +
+                'h1{font-size:1.9rem}h2{font-size:1.5rem}h3{font-size:1.25rem}h4{font-size:1.1rem}h5,h6{font-size:1rem}' +
+                'table{border-collapse:collapse;width:100%}td,th{border:1px solid #d1d5db;padding:8px 12px;text-align:left}' +
+                'img{max-width:100%;height:auto}blockquote{border-left:4px solid #0f6cbd;padding-left:1rem;color:#4b5563;font-style:italic}' +
+                'pre.code-block{background:#1e1e2e;color:#e6e6f0;border-radius:8px;padding:1rem;overflow-x:auto;white-space:pre-wrap}' +
+                '.callout{border-left:4px solid #2563eb;background:#eff6ff;padding:.8rem 1rem;margin:1rem 0}' +
+                '.footnotes{border-top:1px solid #d1d5db;margin-top:2rem;padding-top:.75rem;font-size:.8rem}' +
+                '.docx-header,.docx-footer{color:#4b5563;font-size:.85rem}.docx-final-section{display:none}' +
+                '.toc-box ul{list-style:none;padding-left:0}.page-break{display:none}' +
+                '@media print{body{background:#fff}.sheet{box-shadow:none;margin:0;width:auto;min-height:auto;break-after:page}.sheet:last-child{break-after:auto}.pageno{display:none}}';
+            const body = pages.map((nodes, i) => {
+                const holder = document.createElement('div');
+                nodes.forEach(n => holder.appendChild(n.cloneNode(true)));
+                return '<section class="sheet">' + wm + sanitizeHtml(holder.innerHTML) +
+                    '<div class="pageno">' + (i + 1) + ' / ' + pages.length + '</div></section>';
+            }).join('');
+            return { html: '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' +
+                esc($('doc-title').value || 'Document') + '</title><style>' + css + '</style></head><body>' + body + '</body></html>',
+                pageCount: pages.length, pw, ph };
+        }
+        function refreshPrintPreview() {
+            const frame = $('print-preview-frame'); if (!frame) return;
+            const built = buildPrintPreview();
+            frame.srcdoc = built.html;
+            $('print-page-count').textContent = built.pageCount + (built.pageCount === 1 ? ' page' : ' pages') +
+                ' · ' + (pageSizeKey || 'letter').toUpperCase() + ' ' + pageOrientation;
+            const wrap = $('print-preview-wrap');
+            const scale = printZoomFit ? Math.min(1, (wrap.clientWidth - 24) / built.pw) : 1;
+            frame.style.width = built.pw + 'px';
+            frame.style.height = '100%';
+            frame.style.transform = 'scale(' + scale + ')';
+            frame.style.transformOrigin = 'top center';
+            // sync controls
+            $('print-size').value = pageSizeKey; $('print-orient').value = pageOrientation; $('print-margins').value = marginKey;
+        }
+        function openPrintPreview() {
+            $('print-modal').classList.remove('hidden');
+            refreshPrintPreview();
+        }
+        function closePrintPreview() { $('print-modal').classList.add('hidden'); }
+        function printFromPreview() {
+            const frame = $('print-preview-frame');
+            try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+            catch (e) { closePrintPreview(); window.print(); }
+        }
+        function applyPrintSetting(kind, value) {
+            const was = applyingSettings; applyingSettings = true;
+            try {
+                if (kind === 'size') { $('page-size-select').value = value; changePageSize(value); }
+                if (kind === 'orient') { $('orientation-select').value = value; changeOrientation(value); }
+                if (kind === 'margins') { $('margin-select').value = value; changeMargins(value); }
+            } finally { applyingSettings = was; }
+            try { userEdited = true; markDirty(); } catch (e) {}
+            scheduleDocCapture();
+            refreshPrintPreview();
+        }
+
+        /* ================= P2P co-editing =================
+           Manual WebRTC signaling (copy/paste codes, no server), AES-GCM
+           encrypted data channel (PBKDF2 key from the room password),
+           block-level last-writer-wins CRDT-style sync with tombstones,
+           presence + remote caret markers, ICE-restart reconnect. */
+        const SITE_ID = uid('site');
+        const SITE_COLORS = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#db2777'];
+        const siteColor = SITE_COLORS[Math.floor(Math.random() * SITE_COLORS.length)];
+        const p2p = { pc: null, dc: null, role: null, roomId: null, key: null,
+            peers: new Map(), sendChain: Promise.resolve(), chunks: new Map(),
+            heartbeat: null, applyingRemote: false, decryptFails: 0, wantReconnect: false };
+        const crdt = { clock: 0, blocks: new Map(), baseline: new Map(), titleClock: 0, titleSite: SITE_ID, syncedOnce: false };
+        let broadcastTimer = null;
+
+        function blockHash(s) {
+            let h1 = 5381, h2 = 52711;
+            for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = ((h1 << 5) + h1 + c) >>> 0; h2 = ((h2 << 5) - h2 + c) >>> 0; }
+            return h1.toString(36) + h2.toString(36);
+        }
+        function ensureBlockIds() {
+            // Before the first sync, ids are deterministic (content hash + occurrence)
+            // so both peers starting from the same document merge instead of duplicating it.
+            // Blocks created after syncing get random ids.
+            const ed = editorEl();
+            [...ed.childNodes].forEach(node => {
+                let el = null;
+                if (node.nodeType === 3 && node.textContent.trim()) {
+                    el = document.createElement('p');
+                    ed.insertBefore(el, node); el.appendChild(node);
+                } else if (node.nodeType === 1) el = node;
+                if (!el || el.dataset.crdtId) return;
+                if (crdt.syncedOnce) { el.dataset.crdtId = uid('b'); return; }
+                const base = 'b-' + blockHash(el.outerHTML);
+                let occ = 1;
+                while (ed.querySelector(':scope > [data-crdt-id="' + base + '-' + occ + '"]')) occ++;
+                el.dataset.crdtId = base + '-' + occ;
+            });
+        }
+        function blockHtml(el) {
+            const clone = el.cloneNode(true);
+            clone.querySelectorAll('.word-highlight').forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
+            clone.classList && clone.classList.remove('v31-img-selected');
+            return sanitizeHtml(clone.outerHTML);
+        }
+        function currentBlocks() {
+            ensureBlockIds();
+            return [...editorEl().children].filter(el => el.dataset.crdtId)
+                .map((el, i, arr) => ({ id: el.dataset.crdtId, html: blockHtml(el),
+                    afterId: i ? arr[i - 1].dataset.crdtId : null }));
+        }
+        function crdtResetAll() {
+            crdt.clock = 0; crdt.blocks = new Map(); crdt.titleClock = 0;
+            crdt.titleSite = SITE_ID; crdt.syncedOnce = false; crdt.initialSyncDone = false;
+            crdtResetBaseline();
+        }
+        function crdtResetBaseline() {
+            crdt.baseline = new Map();
+            try {
+                [...editorEl().children].forEach(el => {
+                    if (el.dataset && el.dataset.crdtId) crdt.baseline.set(el.dataset.crdtId, blockHtml(el));
+                });
+            } catch (e) {}
+        }
+        function newer(clock, site, known) {
+            return !known || clock > known.clock || (clock === known.clock && String(site) > String(known.site));
+        }
+        function scheduleBroadcast() {
+            if (!p2p.dc || p2p.dc.readyState !== 'open' || p2p.applyingRemote) return;
+            clearTimeout(broadcastTimer);
+            broadcastTimer = setTimeout(broadcastLocalChanges, 300);
+        }
+        function broadcastLocalChanges() {
+            if (!p2p.dc || p2p.dc.readyState !== 'open') return;
+            const blocks = currentBlocks();
+            const ops = [];
+            const seen = new Set();
+            blocks.forEach(b => {
+                seen.add(b.id);
+                if (crdt.baseline.get(b.id) !== b.html) {
+                    crdt.clock++;
+                    crdt.blocks.set(b.id, { clock: crdt.clock, site: SITE_ID, deleted: false });
+                    ops.push({ id: b.id, html: b.html, afterId: b.afterId, clock: crdt.clock, site: SITE_ID });
+                }
+            });
+            [...crdt.baseline.keys()].forEach(id => {
+                if (!seen.has(id)) {
+                    crdt.clock++;
+                    crdt.blocks.set(id, { clock: crdt.clock, site: SITE_ID, deleted: true });
+                    ops.push({ id, deleted: true, clock: crdt.clock, site: SITE_ID });
+                }
+            });
+            crdt.baseline = new Map(blocks.map(b => [b.id, b.html]));
+            if (ops.length) p2pSend({ kind: 'ops', ops });
+        }
+        function sendFullSync() {
+            // stamp edits/deletions made while disconnected so they win over stale copies
+            const pre = currentBlocks(); const preIds = new Set(pre.map(b => b.id));
+            pre.forEach(b => {
+                if (crdt.baseline.has(b.id) && crdt.baseline.get(b.id) !== b.html) {
+                    crdt.clock++;
+                    crdt.blocks.set(b.id, { clock: crdt.clock, site: SITE_ID, deleted: false });
+                }
+            });
+            [...crdt.baseline.keys()].forEach(id => {
+                if (!preIds.has(id) && !(crdt.blocks.get(id) || {}).deleted) {
+                    crdt.clock++;
+                    crdt.blocks.set(id, { clock: crdt.clock, site: SITE_ID, deleted: true });
+                }
+            });
+            const blocks = pre.map(b => {
+                const known = crdt.blocks.get(b.id);
+                return { ...b, clock: known ? known.clock : 0, site: known ? known.site : SITE_ID };
+            });
+            const tombstones = [...crdt.blocks.entries()]
+                .filter(([, v]) => v.deleted)
+                .map(([id, v]) => ({ id, deleted: true, clock: v.clock, site: v.site }));
+            crdt.baseline = new Map(blocks.map(b => [b.id, b.html]));
+            p2pSend({ kind: 'sync', role: p2p.role, ops: [...blocks, ...tombstones],
+                title: $('doc-title').value, titleClock: crdt.titleClock, titleSite: crdt.titleSite });
+        }
+        function selectionAnchor() {
+            const sel = window.getSelection();
+            if (!sel.rangeCount || !editorEl().contains(sel.anchorNode)) return null;
+            let n = sel.anchorNode.nodeType !== 1 ? sel.anchorNode.parentElement : sel.anchorNode;
+            while (n && n.parentElement !== editorEl()) n = n.parentElement;
+            if (!n || !n.dataset.crdtId) return null;
+            // text offset of caret within the block
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            range.setEnd(sel.anchorNode, sel.anchorOffset);
+            return { blockId: n.dataset.crdtId, offset: range.toString().length };
+        }
+        function restoreSelection(anchor) {
+            if (!anchor) return;
+            const block = editorEl().querySelector('[data-crdt-id="' + CSS.escape(anchor.blockId) + '"]');
+            if (!block) return;
+            const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+            let remaining = anchor.offset, node = null;
+            while (walker.nextNode()) {
+                node = walker.currentNode;
+                if (remaining <= node.textContent.length) break;
+                remaining -= node.textContent.length;
+            }
+            const sel = window.getSelection(); const range = document.createRange();
+            if (node) range.setStart(node, Math.min(remaining, node.textContent.length));
+            else { range.selectNodeContents(block); range.collapse(false); }
+            range.collapse(true);
+            sel.removeAllRanges(); sel.addRange(range);
+        }
+        function applyRemoteOps(ops, titleInfo) {
+            if (!Array.isArray(ops)) return;
+            const anchor = selectionAnchor();
+            p2p.applyingRemote = true;
+            try {
+                ops.slice().sort((a, b) => (a.clock - b.clock) || String(a.site).localeCompare(String(b.site))).forEach(op => {
+                    if (!op || !op.id) return;
+                    crdt.clock = Math.max(crdt.clock, op.clock || 0);
+                    const known = crdt.blocks.get(op.id);
+                    const existingEl = editorEl().querySelector(':scope > [data-crdt-id="' + CSS.escape(op.id) + '"]');
+                    if (!newer(op.clock || 0, op.site || '', known)) return;
+                    crdt.blocks.set(op.id, { clock: op.clock || 0, site: op.site || '', deleted: !!op.deleted });
+                    const existing = existingEl;
+                    if (op.deleted) { if (existing) existing.remove(); return; }
+                    const holder = document.createElement('div');
+                    holder.innerHTML = sanitizeHtml(op.html || '<p><br></p>');
+                    const el = holder.firstElementChild || document.createElement('p');
+                    el.dataset.crdtId = op.id;
+                    if (existing) existing.replaceWith(el);
+                    else {
+                        const after = op.afterId && editorEl().querySelector(':scope > [data-crdt-id="' + CSS.escape(op.afterId) + '"]');
+                        if (after) after.after(el); else editorEl().appendChild(el);
+                    }
+                });
+                if (titleInfo && titleInfo.title && newer(titleInfo.titleClock || 0, titleInfo.titleSite || '',
+                        { clock: crdt.titleClock, site: crdt.titleSite })) {
+                    crdt.titleClock = titleInfo.titleClock || 0; crdt.titleSite = titleInfo.titleSite || '';
+                    $('doc-title').value = titleInfo.title;
+                }
+            } finally { p2p.applyingRemote = false; }
+            restoreSelection(anchor);
+            crdtResetBaseline();
+            try { userEdited = true; markDirty(); updateStatistics(); } catch (e) {}
+            updateReadingTime(); scheduleDocCapture(); renderPresence();
+        }
+        /* ---- crypto + transport ---- */
+        const b64encode = buf => {
+            const bytes = new Uint8Array(buf); let bin = '';
+            for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+            return btoa(bin);
+        };
+        const b64decode = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+        function b64urlEncode(str) {
+            return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+        function b64urlDecode(s) {
+            s = String(s).trim().replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+            while (s.length % 4) s += '=';
+            return decodeURIComponent(escape(atob(s)));
+        }
+        async function deriveKey(password, roomId) {
+            const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+            return crypto.subtle.deriveKey(
+                { name: 'PBKDF2', salt: new TextEncoder().encode('comfyoffice-notes:' + roomId), iterations: 120000, hash: 'SHA-256' },
+                base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        }
+        function p2pSend(obj) {
+            if (!p2p.dc || p2p.dc.readyState !== 'open' || !p2p.key) return;
+            p2p.sendChain = p2p.sendChain.then(async () => {
+                const iv = crypto.getRandomValues(new Uint8Array(12));
+                const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, p2p.key,
+                    new TextEncoder().encode(JSON.stringify(obj)));
+                const payload = JSON.stringify({ iv: b64encode(iv), ct: b64encode(ct) });
+                const CHUNK = 60000, id = uid('m');
+                const total = Math.ceil(payload.length / CHUNK);
+                for (let i = 0; i < total; i++) {
+                    if (!p2p.dc || p2p.dc.readyState !== 'open') return;
+                    p2p.dc.send(JSON.stringify({ chunk: id, i, total, data: payload.slice(i * CHUNK, (i + 1) * CHUNK) }));
+                }
+            }).catch(() => {});
+        }
+        async function onP2PMessage(raw) {
+            let msg;
+            try { msg = JSON.parse(raw); } catch (e) { return; }
+            if (msg.chunk) {
+                let entry = p2p.chunks.get(msg.chunk);
+                if (!entry) { entry = { parts: new Array(msg.total), got: 0, total: msg.total }; p2p.chunks.set(msg.chunk, entry); }
+                if (entry.parts[msg.i] === undefined) { entry.parts[msg.i] = msg.data; entry.got++; }
+                if (entry.got < entry.total) return;
+                p2p.chunks.delete(msg.chunk);
+                msg = JSON.parse(entry.parts.join(''));
+            }
+            let obj;
+            try {
+                const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64decode(msg.iv) }, p2p.key, b64decode(msg.ct));
+                obj = JSON.parse(new TextDecoder().decode(plain));
+            } catch (e) {
+                p2p.decryptFails++;
+                setP2PStatus('Could not decrypt peer messages — check that both sides use the same room password.');
+                return;
+            }
+            if (obj.kind === 'ops') applyRemoteOps(obj.ops);
+            else if (obj.kind === 'sync') { applyRemoteOps(obj.ops, obj); crdt.initialSyncDone = true; }
+            else if (obj.kind === 'title') applyRemoteOps([], obj);
+            else if (obj.kind === 'presence') {
+                p2p.peers.set(obj.site, { name: obj.name || 'Peer', color: obj.color || '#2563eb',
+                    blockId: obj.blockId, offset: obj.offset, seen: Date.now() });
+                renderPresence();
+            } else if (obj.kind === 'bye') {
+                p2p.peers.delete(obj.site); renderPresence();
+            }
+        }
+        function myName() { return ($('p2p-name').value || '').trim() || 'Anonymous'; }
+        function sendPresence() {
+            const a = selectionAnchor();
+            p2pSend({ kind: 'presence', site: SITE_ID, name: myName(), color: siteColor,
+                blockId: a && a.blockId, offset: a && a.offset });
+        }
+        function renderPresence() {
+            const list = $('p2p-peers');
+            const now = Date.now();
+            [...p2p.peers.entries()].forEach(([site, p]) => { if (now - p.seen > 20000) p2p.peers.delete(site); });
+            if (list) {
+                list.innerHTML = '';
+                const me = document.createElement('span'); me.className = 'presence-chip';
+                me.innerHTML = '<i style="background:' + siteColor + '"></i>' + esc(myName()) + ' (you)';
+                list.appendChild(me);
+                p2p.peers.forEach(p => {
+                    const chip = document.createElement('span'); chip.className = 'presence-chip';
+                    chip.innerHTML = '<i style="background:' + esc(p.color) + '"></i>' + esc(p.name);
+                    list.appendChild(chip);
+                });
+            }
+            const headerChip = $('presence-chip');
+            if (headerChip) {
+                const n = p2p.peers.size;
+                headerChip.classList.toggle('hidden', !(p2p.dc && p2p.dc.readyState === 'open'));
+                headerChip.textContent = n ? ('● ' + (n + 1) + ' editing') : '● connected';
+            }
+            // remote caret markers (overlay outside the editable DOM)
+            document.querySelectorAll('.remote-caret').forEach(el => el.remove());
+            const page = $('page-container'); if (!page) return;
+            const pageRect = page.getBoundingClientRect();
+            p2p.peers.forEach(p => {
+                if (!p.blockId) return;
+                const block = editorEl().querySelector(':scope > [data-crdt-id="' + CSS.escape(p.blockId) + '"]');
+                if (!block) return;
+                const r = block.getBoundingClientRect();
+                const marker = document.createElement('div');
+                marker.className = 'remote-caret no-print';
+                marker.style.borderColor = p.color;
+                marker.style.top = (r.top - pageRect.top) + 'px';
+                marker.style.height = Math.max(18, r.height) + 'px';
+                const tag = document.createElement('span');
+                tag.textContent = p.name; tag.style.background = p.color;
+                marker.appendChild(tag);
+                page.appendChild(marker);
+            });
+        }
+        function setP2PStatus(text) { const el = $('p2p-status'); if (el) el.textContent = text; }
+        function rtcConfig() {
+            return $('p2p-stun').checked
+                ? { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+                : { iceServers: [] };
+        }
+        function waitIce(pc) {
+            return new Promise(resolve => {
+                if (pc.iceGatheringState === 'complete') return resolve();
+                const timer = setTimeout(resolve, 5000);
+                pc.addEventListener('icegatheringstatechange', () => {
+                    if (pc.iceGatheringState === 'complete') { clearTimeout(timer); resolve(); }
+                });
+            });
+        }
+        function wirePeerConnection(pc) {
+            pc.addEventListener('connectionstatechange', () => {
+                const st = pc.connectionState;
+                if (st === 'connected') { setP2PStatus('Connected. Edits sync automatically (AES-GCM encrypted).'); p2p.wantReconnect = false; }
+                else if (st === 'disconnected' || st === 'failed') {
+                    setP2PStatus('Connection ' + st + '. Use Reconnect to exchange a fresh code — your document and pending edits are kept.');
+                    $('p2p-reconnect').classList.remove('hidden');
+                    renderPresence();
+                } else setP2PStatus('Connection state: ' + st);
+            });
+        }
+        function wireDataChannel(dc) {
+            p2p.dc = dc;
+            dc.addEventListener('open', () => {
+                crdt.syncedOnce = true;
+                setP2PStatus('Connected. Edits sync automatically (AES-GCM encrypted).');
+                $('p2p-reconnect').classList.add('hidden');
+                sendFullSync(); sendPresence();
+                clearInterval(p2p.heartbeat);
+                p2p.heartbeat = setInterval(() => { sendPresence(); renderPresence(); }, 5000);
+                renderPresence();
+            });
+            dc.addEventListener('message', e => onP2PMessage(e.data));
+            dc.addEventListener('close', () => {
+                clearInterval(p2p.heartbeat);
+                setP2PStatus('Peer disconnected. Use Reconnect to exchange a fresh code — edits made meanwhile will merge.');
+                $('p2p-reconnect').classList.remove('hidden');
+                renderPresence();
+            });
+        }
+        async function prepareSession(roomId) {
+            const password = $('p2p-password').value;
+            if (!password || password.length < 4) throw new Error('Set a room password (4+ characters) — both sides must use the same one.');
+            if (!window.RTCPeerConnection) throw new Error('WebRTC is not available in this browser.');
+            if (!crypto.subtle) throw new Error('WebCrypto is not available (needs a secure context).');
+            ensureBlockIds();
+            // seed equal-clock entries so simultaneous first syncs resolve
+            // deterministically by site id on both sides (no divergence)
+            currentBlocks().forEach(b => {
+                if (!crdt.blocks.has(b.id)) crdt.blocks.set(b.id, { clock: 0, site: SITE_ID, deleted: false });
+            });
+            if (!crdt.baseline.size) crdtResetBaseline();
+            p2p.roomId = roomId;
+            p2p.key = await deriveKey(password, roomId);
+            p2p.decryptFails = 0;
+        }
+        async function createInvite() {
+            try {
+                disconnectP2P(true);
+                const roomId = uid('room');
+                await prepareSession(roomId);
+                p2p.role = 'host';
+                const pc = new RTCPeerConnection(rtcConfig());
+                p2p.pc = pc; wirePeerConnection(pc);
+                wireDataChannel(pc.createDataChannel('comfyoffice-notes'));
+                await pc.setLocalDescription(await pc.createOffer());
+                setP2PStatus('Gathering network candidates…');
+                await waitIce(pc);
+                $('p2p-out-code').value = b64urlEncode(JSON.stringify(
+                    { v: 1, app: 'comfyoffice-notes', role: 'offer', roomId, sdp: pc.localDescription }));
+                setP2PStatus('Invite code ready. Send it to your peer, then paste their answer code below.');
+            } catch (e) { setP2PStatus(e.message); toast(e.message, 'warning'); }
+        }
+        async function acceptAnswer() {
+            try {
+                if (!p2p.pc) throw new Error('Create an invite code first.');
+                const data = JSON.parse(b64urlDecode($('p2p-in-code').value));
+                if (data.app !== 'comfyoffice-notes' || data.role !== 'answer') throw new Error('That is not an answer code.');
+                await p2p.pc.setRemoteDescription(data.sdp);
+                setP2PStatus('Answer accepted — connecting…');
+            } catch (e) { setP2PStatus('Could not accept answer: ' + e.message); }
+        }
+        async function createAnswer() {
+            try {
+                const data = JSON.parse(b64urlDecode($('p2p-in-code').value));
+                if (data.app !== 'comfyoffice-notes' || data.role !== 'offer') throw new Error('That is not an invite code.');
+                disconnectP2P(true);
+                await prepareSession(data.roomId);
+                p2p.role = 'guest';
+                const pc = new RTCPeerConnection(rtcConfig());
+                p2p.pc = pc; wirePeerConnection(pc);
+                pc.addEventListener('datachannel', e => wireDataChannel(e.channel));
+                await pc.setRemoteDescription(data.sdp);
+                await pc.setLocalDescription(await pc.createAnswer());
+                setP2PStatus('Gathering network candidates…');
+                await waitIce(pc);
+                $('p2p-out-code').value = b64urlEncode(JSON.stringify(
+                    { v: 1, app: 'comfyoffice-notes', role: 'answer', roomId: data.roomId, sdp: pc.localDescription }));
+                setP2PStatus('Answer code ready. Send it back to the host; the session starts when they paste it.');
+            } catch (e) { setP2PStatus('Could not create answer: ' + e.message); toast(e.message, 'warning'); }
+        }
+        async function reconnectP2P() {
+            // ICE restart when possible; otherwise a fresh manual exchange.
+            // CRDT state is kept either way, so offline edits merge on resync.
+            p2p.wantReconnect = true;
+            if (p2p.role === 'host') {
+                if (p2p.pc && p2p.pc.signalingState !== 'closed') {
+                    try {
+                        await p2p.pc.setLocalDescription(await p2p.pc.createOffer({ iceRestart: true }));
+                        await waitIce(p2p.pc);
+                        $('p2p-out-code').value = b64urlEncode(JSON.stringify(
+                            { v: 1, app: 'comfyoffice-notes', role: 'offer', roomId: p2p.roomId, sdp: p2p.pc.localDescription }));
+                        setP2PStatus('Reconnect invite ready (ICE restart). Send it to your peer and paste their new answer.');
+                        return;
+                    } catch (e) { /* fall through to fresh invite */ }
+                }
+                await createInvite();
+            } else {
+                setP2PStatus('Ask the host for a fresh invite code, paste it above, then choose “Create answer code”.');
+                $('p2p-in-code').focus();
+            }
+        }
+        function disconnectP2P(silent) {
+            try { if (p2p.dc && p2p.dc.readyState === 'open') p2pSend({ kind: 'bye', site: SITE_ID }); } catch (e) {}
+            clearInterval(p2p.heartbeat);
+            try { p2p.dc && p2p.dc.close(); } catch (e) {}
+            try { p2p.pc && p2p.pc.close(); } catch (e) {}
+            p2p.pc = null; p2p.dc = null; p2p.peers.clear();
+            document.querySelectorAll('.remote-caret').forEach(el => el.remove());
+            renderPresence();
+            if (!silent) setP2PStatus('Disconnected.');
+        }
+        function openP2P() { $('p2p-modal').classList.remove('hidden'); renderPresence(); }
+        function closeP2P() { $('p2p-modal').classList.add('hidden'); }
+        window.__notesP2P = { createInvite, createAnswer, acceptAnswer, reconnectP2P, disconnectP2P,
+            state: () => ({ role: p2p.role, dc: p2p.dc && p2p.dc.readyState, peers: p2p.peers.size, clock: crdt.clock }) };
+
+        /* ================= Init / wiring ================= */
+        Object.assign(window, {
+            openDocManager, closeDocManager, newDocument, duplicateDocument,
+            openPrintPreview, closePrintPreview, printFromPreview, refreshPrintPreview, applyPrintSetting,
+            openP2P, closeP2P, createInvite, createAnswer, acceptAnswer, reconnectP2P,
+            disconnectP2P: () => disconnectP2P(false),
+            tableOp, setCellShading, setCellAlign, imageOp, resizeImageTo, applyHeadingLevel
+        });
+        window.addEventListener('DOMContentLoaded', () => {
+            const ed = editorEl();
+            initDocs();
+            initImageDrag();
+            updateReadingTime();
+            let rtTimer = null;
+            ed.addEventListener('input', () => {
+                clearTimeout(rtTimer);
+                rtTimer = setTimeout(updateReadingTime, 250);
+                scheduleDocCapture(); scheduleBroadcast();
+            });
+            $('doc-title').addEventListener('input', () => {
+                scheduleDocCapture();
+                if (p2p.dc && p2p.dc.readyState === 'open' && !p2p.applyingRemote) {
+                    crdt.titleClock = ++crdt.clock; crdt.titleSite = SITE_ID;
+                    p2pSend({ kind: 'title', title: $('doc-title').value, titleClock: crdt.titleClock, titleSite: SITE_ID });
+                }
+            });
+            // capture template/import/snapshot replacements into the active document
+            let mutTimer = null;
+            new MutationObserver(() => {
+                if (applyingDoc || p2p.applyingRemote) return;
+                clearTimeout(mutTimer);
+                mutTimer = setTimeout(() => { scheduleDocCapture(); scheduleBroadcast(); updateReadingTime(); }, 500);
+            }).observe(ed, { childList: true, subtree: true, characterData: true });
+            window.addEventListener('beforeunload', flushDocs);
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushDocs(); });
+            // table / image contextual tools
+            ed.addEventListener('click', e => {
+                const img = e.target.closest && e.target.closest('img');
+                if (img && ed.contains(img)) { selectImage(img); hideTableToolbar(); return; }
+                deselectImage();
+                const cell = cellOf(e.target);
+                if (cell) { currentCell = cell; positionTableToolbar(); }
+                else hideTableToolbar();
+            });
+            ed.addEventListener('keyup', () => {
+                const cell = cellOf(window.getSelection().anchorNode);
+                if (cell) { currentCell = cell; positionTableToolbar(); }
+            });
+            document.addEventListener('selectionchange', () => {
+                if (p2p.dc && p2p.dc.readyState === 'open') {
+                    clearTimeout(window.__presenceTimer);
+                    window.__presenceTimer = setTimeout(sendPresence, 400);
+                }
+            });
+            const scroller = $('editor-container');
+            if (scroller) scroller.addEventListener('scroll', () => { positionTableToolbar(); positionImageTools(); renderPresence(); }, { passive: true });
+            window.addEventListener('resize', () => { positionTableToolbar(); positionImageTools(); renderPresence(); });
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape') { closePrintPreview(); closeP2P(); closeDocManager(); hideTableToolbar(); deselectImage(); }
+                if ((e.ctrlKey || e.metaKey) && e.altKey && /^[0-6]$/.test(e.key)) {
+                    e.preventDefault(); applyHeadingLevel(parseInt(e.key, 10));
+                }
+                if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
+                    e.preventDefault(); openDocManager();
+                }
+                if (selectedImg && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && document.activeElement === ed) {
+                    // only when caret is not in text next to the image: use Alt+arrows to resize
+                    if (e.altKey) { e.preventDefault(); resizeImageTo(selectedImg.getBoundingClientRect().width + (e.key === 'ArrowRight' ? 20 : -20)); touch(); }
+                }
+                if (e.key === 'Tab' && currentCell && ed.contains(currentCell) && document.activeElement === ed) {
+                    const cell = cellOf(window.getSelection().anchorNode);
+                    if (cell) {
+                        const cells = [...cell.closest('table').querySelectorAll('td,th')];
+                        const idx = cells.indexOf(cell);
+                        const next = cells[idx + (e.shiftKey ? -1 : 1)];
+                        e.preventDefault();
+                        if (next) focusCell(next);
+                        else if (!e.shiftKey) { tableOp('row-below'); }
+                    }
+                }
+            });
+            const slider = $('image-width-slider');
+            if (slider) {
+                slider.addEventListener('input', () => resizeImageTo(parseInt(slider.value, 10)));
+                slider.addEventListener('change', touch);
+            }
+            const zoomBtn = $('print-zoom');
+            if (zoomBtn) zoomBtn.addEventListener('click', () => {
+                printZoomFit = !printZoomFit;
+                zoomBtn.textContent = printZoomFit ? 'Fit width' : '100%';
+                refreshPrintPreview();
+            });
+            const copyBtn = $('p2p-copy');
+            if (copyBtn) copyBtn.addEventListener('click', async () => {
+                const code = $('p2p-out-code').value;
+                if (!code) { toast('No code to copy yet', 'warning'); return; }
+                try { await navigator.clipboard.writeText(code); toast('Code copied', 'success'); }
+                catch (e) { $('p2p-out-code').select(); document.execCommand('copy'); toast('Code copied', 'success'); }
+            });
+            renderPresence();
+        });
+    })();
+    </script>
+
 <!-- comfy-update-check -->
 <script>
 (function () {
-  var CURRENT_VERSION = "3.0";
+  var CURRENT_VERSION = "3.1";
   var REPO = "ComfyOffice";
   var FALLBACK_URL = "https://github.com/TheComfyProject/" + REPO + "/releases/latest";
   function showBanner(text, url, subtle) {
