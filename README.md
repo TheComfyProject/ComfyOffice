@@ -9,7 +9,7 @@
 Documents, spreadsheets, presentations, and PDFs: right in your browser.
 No install. No account. No server. Works offline.
 
-[![Version](https://img.shields.io/badge/version-3.3-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v3.3)
+[![Version](https://img.shields.io/badge/version-3.4-blue)](https://github.com/TheComfyProject/ComfyOffice/releases/tag/v3.4)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-orange)](https://thecomfyproject.github.io/ComfyOffice/)
 [![Offline](https://img.shields.io/badge/works-offline-success)](#getting-started)
@@ -36,13 +36,14 @@ No install. No account. No server. Works offline.
 - **P2P co-editing:** all four apps can co-edit peer-to-peer over WebRTC with manual code exchange (no signaling server) and AES-GCM encryption. It is implemented but **not yet verified between real devices** — see Known Limitations.
 - **No AI features:** ComfyOffice does not include AI writing, AI generation, or AI analysis features, and it does not send your documents to an AI service.
 
-## What is new in v3.3
+## What is new in v3.4
 
-- PDF icons unified to SVG, inline text annotation editing, Japanese FreeText and CJK form appearance, XFA dataset editing, image recompression.
-- Notes icon skew fixed, chart and SmartArt rendering, EMF/WMF rendering, code/callout/to-do DOCX styling.
-- Grids dynamic array spill display and filter views saved into XLSX.
-- Slides SmartArt and group preservation in PPTX, master slide decoration import.
-- Save message unified as Save locally (time) in all apps.
+- Real-time collaboration rebuilt in all four apps: operation-log CRDT with unique op IDs, vector clocks, causal metadata, deduplication, tombstones, and deterministic convergence under duplicate and out-of-order delivery.
+- Offline editing queue persisted in IndexedDB: edits made while disconnected survive reload and resend on reconnect, with ack-based cleanup, exponential-backoff reconnection, and connection-state display.
+- Rooms with invite links (room ID only in the link), participant lists with colors, and live presence: remote cursors and selections in Notes, active cells in Grids, current slide in Slides, current page in PDF.
+- Replaceable signaling: manual code exchange by default, optional user-supplied WebSocket relay and optional STUN/TURN, all off by default. AES-GCM encryption, replay protection, input validation, rate limiting, and a diagnostics panel in every app.
+- PDF collaboration syncs annotations, bookmarks, and form values only; the PDF binary is never sent, and document hash mismatches hold operations until you override.
+- Collaboration docs added: COLLABORATION_ARCHITECTURE.md, COLLABORATION_PROTOCOL.md, COLLABORATION_SECURITY.md, COLLABORATION_DEPLOYMENT.md, COLLABORATION_TESTING.md.
 
 ## The Apps
 
@@ -175,7 +176,7 @@ ComfyOffice is a personal project, not a full replacement for a commercial offic
 - **Grids:** dynamic array spill display is not supported. Filter views are an in-app convenience and are not saved into `.xlsx` files, so they do not reappear when the file is opened elsewhere or re-imported. VBA macros are preserved but never executed.
 - **Slides:** SmartArt is exported as grouped shapes, so its layout cannot be changed in PowerPoint. Grouped elements are expanded into their individual shapes when exported to `.pptx`, so the grouping itself is not preserved in the PPTX file. Real PowerPoint rendering has not been verified. Master-slide decorations are not imported.
 - **PDF:** Japanese text in FreeText annotations depends on the appearance stream (AP) generated for the annotation, and may not render as expected in every viewer. Fonts are not embedded for newly added CJK text, so other viewers substitute a font of their own and the result can look different. XFA forms and JavaScript embedded in a PDF are not supported: XFA form content may not display or fill correctly, and PDF JavaScript is never executed. Compression only restructures the PDF file structure; it does not recompress images or remove embedded fonts, so files dominated by large images may barely shrink.
-- **P2P co-editing is experimental and not yet verified on real devices.** It is implemented in all four apps (WebRTC, manual code exchange with no signaling server, AES-GCM encryption, CRDT-style last-writer-wins sync), but it has not been tested end-to-end between two real devices on real networks. Connection setup is manual (copy/paste codes), there is no TURN relay so some NAT/firewall combinations may fail to connect, and simultaneous edits to the exact same spot resolve last-writer-wins, so one change can overwrite the other. There is still **no cloud sync**: outside a live P2P session, documents live in one browser on one device unless you export and move them yourself.
+- **P2P co-editing is experimental and not yet verified on real devices.** It is implemented in all four apps (WebRTC, manual code exchange with no signaling server, AES-GCM encryption, operation-log CRDT sync with offline queueing), but it has not been tested end-to-end between two real devices on real networks. Connection setup is manual (copy/paste codes), TURN is bring-your-own and off by default, so some NAT/firewall combinations may fail to connect without it, and simultaneous edits to the exact same spot resolve last-writer-wins, so one change can overwrite the other. There is still **no cloud sync**: outside a live P2P session, documents live in one browser on one device unless you export and move them yourself.
 - **No AI features.** There is no AI writing assistance, generation, or analysis in any of the four apps.
 - **Mobile support is minimal.** The layouts adapt to small screens and basic touch input works, but the apps are designed primarily for desktop use with a mouse and keyboard.
 - **Very large documents** may become slow, since everything is rendered and stored locally in a single page.
